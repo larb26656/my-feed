@@ -289,8 +289,8 @@ func (s *Service) GetDeletionSource(ctx context.Context, id uuid.UUID) (sourceap
 	if err != nil {
 		return "", err
 	}
-	if src.Type == domain.TypeManual {
-		return "", domain.ErrManualSourceImmutable.New("manual sources cannot be deleted")
+	if err := src.CanDelete(); err != nil {
+		return "", err
 	}
 	return sourceapi.SourceType(src.Type), nil
 }
@@ -304,8 +304,8 @@ func (s *Service) PrepareDeletion(ctx context.Context, id uuid.UUID) (string, er
 	if err != nil {
 		return "", err
 	}
-	if src.Type == domain.TypeManual {
-		return "", domain.ErrManualSourceImmutable.New("manual sources cannot be deleted")
+	if err := src.CanDelete(); err != nil {
+		return "", err
 	}
 	return src.ProfileImageID, nil
 }

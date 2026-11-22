@@ -56,3 +56,7 @@ type PageResponse struct {
 	Data    []sourceResponse `json:"data"`
 	Meta    httpx.PageMeta   `json:"meta"`
 }
+
+type deletionPreviewResponse struct {
+	EntryCount int `json:"entryCount"`
+}

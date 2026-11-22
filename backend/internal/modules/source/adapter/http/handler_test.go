@@ -503,15 +503,24 @@ func TestDeletionPreviewCountsOnlySourceEntriesAndCapsAt100(t *testing.T) {
 }
 
 func TestDeleteSourceRemovesEntriesAndPreservesOthers(t *testing.T) {
-	router := api.New(t)
+	pool := testkit.NewDatabase(t)
+	router := api.NewWithPool(t, t.TempDir(), pool)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
 	other := createRSSSource(t, router, "Other", "https://example.test/other")
+	otherEntry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": other.ID, "title": "Other", "link": "https://example.test/other-entry"}, 201))
+	testkit.Request(t, router, "POST", "/api/v1/entries/"+otherEntry.ID+"/save", nil, 200)
+	job, otherJob := uuid.NewString(), uuid.NewString()
+	_, err := pool.Exec(`INSERT INTO fetch_jobs (id, source_id, status, attempt, next_attempt_at) VALUES (?, ?, 'pending', 1, '2099-01-01T00:00:00Z'), (?, ?, 'succeeded', 1, NULL)`, job, src.ID, otherJob, other.ID)
+	require.NoError(t, err)
 	entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": "https://example.test/entry"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/entries/"+entry.ID+"/save", nil, 200)
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID, nil, 404)
 	testkit.Request(t, router, "GET", "/api/v1/entries/"+entry.ID, nil, 404)
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+other.ID, nil, 200)
+	testkit.Request(t, router, "GET", "/api/v1/entries/"+otherEntry.ID, nil, 200)
+	testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+job, nil, 404)
+	testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+otherJob, nil, 200)
 }
 
 func TestDeleteSourceRunningJobConflictAndRetry(t *testing.T) {

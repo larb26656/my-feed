@@ -152,3 +152,11 @@ func (s *Source) SetProfileImage(id string) error {
 	s.ProfileImageID = id
 	return nil
 }
+
+// CanDelete enforces the Source deletion invariant.
+func (s *Source) CanDelete() error {
+	if s.Type == TypeManual {
+		return ErrManualSourceImmutable.New("manual sources cannot be deleted")
+	}
+	return nil
+}

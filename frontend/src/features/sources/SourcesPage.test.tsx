@@ -555,3 +555,100 @@ test("confirms deletion, offers a retry after a running job, and refreshes sourc
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	expect(screen.queryByRole("button", { name: "Actions for News" })).toBeNull();
 });
+
+test("requires a fresh preview after reopening the deletion dialog", async () => {
+	const sources = [
+		{
+			id: "news",
+			name: "News",
+			type: "rss",
+			active: true,
+			rssUrl: "https://example.test",
+		},
+	];
+	let attempts = 0;
+	let resolvePreview!: (response: Response) => void;
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.includes("deletion-preview")) {
+				if (++attempts === 1) return okJson({ entryCount: 1 });
+				return new Promise<Response>((resolve) => {
+					resolvePreview = resolve;
+				});
+			}
+			if (isSourcesList(url)) {
+				const result = filterSources(url, sources);
+				return okJson(result.data, result.meta);
+			}
+			return failJson("NOT_FOUND", "Not found");
+		}),
+	);
+	const user = userEvent.setup();
+	renderPage();
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for News" }),
+	);
+	await user.click(screen.getByRole("menuitem", { name: "Delete source" }));
+	await screen.findByRole("link", { name: "1" });
+	await user.click(screen.getByRole("button", { name: "Cancel" }));
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for News" }),
+	);
+	await user.click(screen.getByRole("menuitem", { name: "Delete source" }));
+	expect(
+		(screen.getByRole("button", { name: "Delete Source" }) as HTMLButtonElement)
+			.disabled,
+	).toBe(true);
+	resolvePreview(okJson({ entryCount: 2 }));
+	await screen.findByRole("link", { name: "2" });
+	expect(
+		(screen.getByRole("button", { name: "Delete Source" }) as HTMLButtonElement)
+			.disabled,
+	).toBe(false);
+});
+
+test("offers deletion for YouTube and inactive sources but not the manual source", async () => {
+	const sources = [
+		{ id: "manual", name: "Saved links", type: "manual", active: true },
+		{
+			id: "video",
+			name: "Video",
+			type: "youtube",
+			active: true,
+			youtubeChannelId: "UC1234567890123456789012",
+		},
+		{
+			id: "old",
+			name: "Old",
+			type: "rss",
+			active: false,
+			rssUrl: "https://example.test",
+		},
+	];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (isSourcesList(url)) {
+				const result = filterSources(url, sources);
+				return okJson(result.data, result.meta);
+			}
+			return failJson("NOT_FOUND", "Not found");
+		}),
+	);
+	const user = userEvent.setup();
+	renderPage();
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for Video" }),
+	);
+	expect(screen.getByRole("menuitem", { name: "Delete source" })).toBeTruthy();
+	expect(
+		screen.queryByRole("button", { name: "Actions for Saved links" }),
+	).toBeNull();
+	await user.keyboard("{Escape}");
+	await user.click(screen.getByRole("tab", { name: "Inactive" }));
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for Old" }),
+	);
+	expect(screen.getByRole("menuitem", { name: "Delete source" })).toBeTruthy();
+});

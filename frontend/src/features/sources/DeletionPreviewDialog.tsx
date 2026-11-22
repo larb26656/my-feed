@@ -43,7 +43,10 @@ export function DeletionPreviewDialog({
 			onClose();
 		},
 	});
-	const count = preview.data?.entryCount;
+	const count =
+		preview.isFetchedAfterMount && !preview.isFetching && !preview.isError
+			? preview.data?.entryCount
+			: undefined;
 	return (
 		<Dialog
 			open
@@ -58,7 +61,9 @@ export function DeletionPreviewDialog({
 						Deletion is permanent and includes Saved Entries.
 					</DialogDescription>
 				</DialogHeader>
-				{preview.isPending && <p>Loading Entry count...</p>}
+				{(preview.isPending || preview.isFetching) && (
+					<p>Loading Entry count...</p>
+				)}
 				{preview.isError && (
 					<div role="alert">
 						<p>Could not load Entry count. Please try again.</p>

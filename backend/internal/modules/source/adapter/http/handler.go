@@ -310,10 +310,6 @@ func (h *Handler) removeProfileImage(c *gin.Context) {
 	c.JSON(http.StatusOK, httpx.Success(toSourceResponse(src)))
 }
 
-type deletionPreviewResponse struct {
-	EntryCount int `json:"entryCount"`
-}
-
 // @Summary Preview Source deletion
 // @Tags Sources
 // @Produce json
