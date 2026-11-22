@@ -294,3 +294,35 @@ func (s *Service) GetDeletionSource(ctx context.Context, id uuid.UUID) (sourceap
 	}
 	return sourceapi.SourceType(src.Type), nil
 }
+
+func (s *Service) WithDeletionTx(tx database.Transaction) sourceapi.Deletion {
+	return &Service{repo: s.repo.WithTx(tx), files: s.files, imageMu: s.imageMu}
+}
+
+func (s *Service) PrepareDeletion(ctx context.Context, id uuid.UUID) (string, error) {
+	src, err := s.repo.GetSourceByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if src.Type == domain.TypeManual {
+		return "", domain.ErrManualSourceImmutable.New("manual sources cannot be deleted")
+	}
+	return src.ProfileImageID, nil
+}
+
+func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteForSource(ctx, id)
+}
+
+func (s *Service) CleanupDeletedImage(ctx context.Context, id string) {
+	if id == "" {
+		return
+	}
+	if s.files == nil {
+		slog.Error("cleanup deleted source profile image", "error", "file storage unavailable")
+		return
+	}
+	if err := s.files.Delete(ctx, id); err != nil {
+		slog.Error("cleanup deleted source profile image", "error", err)
+	}
+}

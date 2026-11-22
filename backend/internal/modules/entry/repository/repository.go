@@ -30,5 +30,6 @@ type Repository interface {
 	CountSavedEntries(ctx context.Context) (int, error)
 	CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error)
 	UpdateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
+	DeleteForSource(ctx context.Context, id uuid.UUID) error
 	WithTx(tx database.Transaction) Repository
 }

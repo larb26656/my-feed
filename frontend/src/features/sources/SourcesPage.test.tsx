@@ -502,3 +502,56 @@ test("retries a failed preview and shows zero without a link", async () => {
 	expect(await screen.findByText("Entries to remove: 0")).toBeTruthy();
 	expect(screen.queryByRole("link", { name: "0" })).toBeNull();
 });
+
+test("confirms deletion, offers a retry after a running job, and refreshes sources", async () => {
+	let exists = true;
+	let deletes = 0;
+	const sources = [
+		{
+			id: "news",
+			name: "News",
+			type: "rss",
+			active: true,
+			rssUrl: "https://example.test",
+		},
+	];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.includes("deletion-preview")) return okJson({ entryCount: 1 });
+			if (init?.method === "DELETE") {
+				deletes++;
+				if (deletes === 1)
+					return new Response(
+						JSON.stringify({
+							success: false,
+							error: { code: "CONFLICT", message: "Running" },
+						}),
+						{ status: 409, headers: { "Content-Type": "application/json" } },
+					);
+				exists = false;
+				return new Response(null, { status: 204 });
+			}
+			if (isSourcesList(url)) {
+				const result = filterSources(url, exists ? sources : []);
+				return okJson(result.data, result.meta);
+			}
+			return failJson(404, "NOT_FOUND", "Not found");
+		}),
+	);
+	const user = userEvent.setup();
+	renderPage();
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for News" }),
+	);
+	await user.click(screen.getByRole("menuitem", { name: "Delete source" }));
+	await screen.findByRole("link", { name: "1" });
+	expect(deletes).toBe(0);
+	await user.click(screen.getByRole("button", { name: "Delete Source" }));
+	expect((await screen.findByRole("alert")).textContent).toContain(
+		"Try again after it finishes",
+	);
+	await user.click(screen.getByRole("button", { name: "Delete Source" }));
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(screen.queryByRole("button", { name: "Actions for News" })).toBeNull();
+});

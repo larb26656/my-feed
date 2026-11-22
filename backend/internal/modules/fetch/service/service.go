@@ -354,3 +354,21 @@ func (s *Service) failOrRetry(ctx context.Context, job *domain.FetchJob, cause e
 	}
 	return job, cause
 }
+
+func (s *Service) WithDeletionTx(tx database.Transaction) fetchapi.Deletion {
+	cp := *s
+	cp.repo = s.repo.WithTx(tx)
+	return &cp
+}
+
+func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	job, err := s.repo.GetUnfinishedFetchJobBySourceID(ctx, id)
+	if err != nil {
+		if ae, ok := err.(*apperr.AppError); !ok || ae.Code != apperr.ResourceNotFound.Code {
+			return err
+		}
+	} else if job.Status == domain.StatusRunning {
+		return domain.ErrConflict.New("a Fetch Job is running; retry after it finishes")
+	}
+	return s.repo.DeleteForSource(ctx, id)
+}

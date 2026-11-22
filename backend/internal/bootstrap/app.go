@@ -130,6 +130,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 
 	sourceLifecycle := sourcelifecycle.New(pool, sourceService, fetchService)
 	sourceHandler := sourcehttp.NewHandler(sourceService, sourceLifecycle)
+	sourceHandler.SetDeletion(sourcelifecycle.NewDeletion(pool, sourceService, entryService, fetchService))
 	sourceHandler.SetDeletionPreview(sourcelifecycle.NewPreview(sourceService, entryService))
 	sourceHandler.RegisterRoutes(protected.Group("/sources"))
 	entryhttp.NewHandler(entryService).RegisterRoutes(protected.Group("/entries"))

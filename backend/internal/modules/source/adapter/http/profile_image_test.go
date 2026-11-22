@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http/httptest"
@@ -230,4 +231,34 @@ func TestReplacementDatabaseFailurePreservesExistingImage(t *testing.T) {
 	require.NotContains(t, failed.Body.String(), "injected failure")
 	require.Equal(t, 200, got.Code)
 	require.Equal(t, data.Bytes(), got.Body.Bytes())
+}
+
+func TestDeleteSourceCleansImageAndSucceedsWhenCleanupFails(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(fmt.Sprintf("cleanup-fails-%v", fail), func(t *testing.T) {
+			dir := t.TempDir()
+			router := api.NewWithUploads(t, dir)
+			src := createRSSSource(t, router, "News", "https://example.test/image-delete")
+			var buf bytes.Buffer
+			require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+			upload := httptest.NewRecorder()
+			router.ServeHTTP(upload, httptest.NewRequest("PUT", "/api/v1/sources/"+src.ID+"/profile-image", bytes.NewReader(buf.Bytes())))
+			require.Equal(t, 200, upload.Code)
+			files, err := os.ReadDir(dir)
+			require.NoError(t, err)
+			require.Len(t, files, 1)
+			file := filepath.Join(dir, files[0].Name())
+			if fail {
+				require.NoError(t, os.Remove(file))
+				require.NoError(t, os.Mkdir(file, 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(file, "block"), []byte("x"), 0o600))
+			}
+			testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
+			testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID, nil, 404)
+			if !fail {
+				_, err = os.Stat(file)
+				require.True(t, os.IsNotExist(err))
+			}
+		})
+	}
 }

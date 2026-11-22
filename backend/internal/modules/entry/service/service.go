@@ -15,6 +15,7 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type Service struct {
@@ -274,4 +275,12 @@ func isConflict(err error) bool {
 
 func (s *Service) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
 	return s.repo.CountForSourceDeletion(ctx, sourceID)
+}
+
+func (s *Service) WithDeletionTx(tx database.Transaction) entryapi.Deletion {
+	return &Service{repo: s.repo.WithTx(tx), sources: s.sources}
+}
+
+func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteForSource(ctx, id)
 }

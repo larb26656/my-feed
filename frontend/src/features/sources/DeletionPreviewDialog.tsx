@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
 import {
@@ -9,7 +9,8 @@ import {
 	DialogTitle,
 } from "#/components/ui/dialog";
 import type { Source } from "#/features/feed/types";
-import { api } from "#/lib/api";
+import { api, isApiError } from "#/lib/api";
+import { entryKeys, fetchJobKeys, sourceKeys } from "#/lib/query-keys";
 
 export function DeletionPreviewDialog({
 	source,
@@ -29,12 +30,25 @@ export function DeletionPreviewDialog({
 		retry: false,
 		staleTime: 0,
 	});
+	const queryClient = useQueryClient();
+	const deletion = useMutation({
+		mutationFn: () => api<void>(`/sources/${source.id}`, { method: "DELETE" }),
+		onSuccess: async () => {
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: sourceKeys.all }),
+				queryClient.invalidateQueries({ queryKey: entryKeys.root }),
+				queryClient.invalidateQueries({ queryKey: entryKeys.savedCount }),
+				queryClient.invalidateQueries({ queryKey: fetchJobKeys.root }),
+			]);
+			onClose();
+		},
+	});
 	const count = preview.data?.entryCount;
 	return (
 		<Dialog
 			open
 			onOpenChange={(open) => {
-				if (!open) onClose();
+				if (!open && !deletion.isPending) onClose();
 			}}
 		>
 			<DialogContent>
@@ -71,9 +85,29 @@ export function DeletionPreviewDialog({
 						)}
 					</p>
 				)}
-				<div className="flex justify-end">
-					<Button variant="outline" onClick={onClose}>
+				{deletion.isError && (
+					<p role="alert">
+						{isApiError(deletion.error) && deletion.error.status === 409
+							? "A Fetch Job is running. Try again after it finishes."
+							: "Could not delete Source. Please try again."}
+					</p>
+				)}
+				<div className="flex justify-end gap-2">
+					<Button
+						variant="outline"
+						onClick={onClose}
+						disabled={deletion.isPending}
+					>
 						Cancel
+					</Button>
+					<Button
+						variant="destructive"
+						disabled={
+							count === undefined || preview.isError || deletion.isPending
+						}
+						onClick={() => deletion.mutate()}
+					>
+						Delete Source
 					</Button>
 				</div>
 			</DialogContent>

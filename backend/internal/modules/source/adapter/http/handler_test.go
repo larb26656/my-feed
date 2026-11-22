@@ -501,3 +501,57 @@ func TestDeletionPreviewCountsOnlySourceEntriesAndCapsAt100(t *testing.T) {
 	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+all[0].ID+"/deletion-preview", nil, 409)
 }
+
+func TestDeleteSourceRemovesEntriesAndPreservesOthers(t *testing.T) {
+	router := api.New(t)
+	src := createRSSSource(t, router, "News", "https://example.test/news")
+	other := createRSSSource(t, router, "Other", "https://example.test/other")
+	entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": "https://example.test/entry"}, 201))
+	testkit.Request(t, router, "POST", "/api/v1/entries/"+entry.ID+"/save", nil, 200)
+	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
+	testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID, nil, 404)
+	testkit.Request(t, router, "GET", "/api/v1/entries/"+entry.ID, nil, 404)
+	testkit.Request(t, router, "GET", "/api/v1/sources/"+other.ID, nil, 200)
+}
+
+func TestDeleteSourceRunningJobConflictAndRetry(t *testing.T) {
+	pool := testkit.NewDatabase(t)
+	router := api.NewWithPool(t, t.TempDir(), pool)
+	src := createRSSSource(t, router, "News", "https://example.test/news")
+	entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": "https://example.test/one"}, 201))
+	job := uuid.NewString()
+	_, err := pool.Exec(`INSERT INTO fetch_jobs (id, source_id, status) VALUES (?, ?, 'running')`, job, src.ID)
+	require.NoError(t, err)
+	path := "/api/v1/sources/" + src.ID
+	testkit.Request(t, router, "DELETE", path, nil, 409)
+	testkit.Request(t, router, "GET", path, nil, 200)
+	testkit.Request(t, router, "GET", "/api/v1/entries/"+entry.ID, nil, 200)
+	testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+job, nil, 200)
+	_, err = pool.Exec(`UPDATE fetch_jobs SET status='succeeded' WHERE id=?`, job)
+	require.NoError(t, err)
+	testkit.Request(t, router, "DELETE", path, nil, 204)
+	testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+job, nil, 404)
+}
+
+func TestDeleteSourceGuardsAndDeactivatedSource(t *testing.T) {
+	router := api.New(t)
+	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+all[0].ID, nil, 409)
+	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+uuid.NewString(), nil, 404)
+	src := createRSSSource(t, router, "News", "https://example.test/news")
+	testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID+"/deletion-preview", nil, 200)
+	entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Added later", "link": "https://example.test/later"}, 201))
+	testkit.Request(t, router, "POST", "/api/v1/sources/"+src.ID+"/deactivate", nil, 200)
+	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
+	testkit.Request(t, router, "GET", "/api/v1/entries/"+entry.ID, nil, 404)
+	createRSSSource(t, router, "News again", "https://example.test/news")
+}
+
+func TestDeleteYouTubeSourceRemovesPendingFetchJob(t *testing.T) {
+	router := api.New(t)
+	src := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]string{"name": "Channel", "type": "youtube", "youtubeChannelId": "UC1234567890123456789012"}, 201))
+	jobs := decodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/", nil, 200))
+	require.Len(t, jobs, 1)
+	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
+	testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+jobs[0].ID, nil, 404)
+}

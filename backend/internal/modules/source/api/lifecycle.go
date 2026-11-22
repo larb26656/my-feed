@@ -40,3 +40,13 @@ type TransactionalLifecycle interface {
 	Lifecycle
 	WithTx(tx database.Transaction) Lifecycle
 }
+
+// Deletion provides Source-owned operations within the caller's transaction.
+type Deletion interface {
+	PrepareDeletion(context.Context, uuid.UUID) (string, error)
+	DeleteForSource(context.Context, uuid.UUID) error
+}
+type TransactionalDeletion interface {
+	WithDeletionTx(database.Transaction) Deletion
+	CleanupDeletedImage(context.Context, string)
+}

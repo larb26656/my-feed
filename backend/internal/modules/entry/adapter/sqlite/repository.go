@@ -158,3 +158,8 @@ func (r *Repository) CountForSourceDeletion(ctx context.Context, sourceID uuid.U
 	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM entries WHERE source_id = ? LIMIT 100)`, sourceID.String()).Scan(&count)
 	return count, err
 }
+
+func (r *Repository) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	_, err := r.q.ExecContext(ctx, `DELETE FROM entries WHERE source_id = ?`, id.String())
+	return err
+}
