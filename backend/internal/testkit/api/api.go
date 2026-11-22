@@ -13,6 +13,7 @@ import (
 	sourcehttp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/http"
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
+	sourcelifecycle "github.com/larb26656/my-feed/backend/internal/modules/sourcelifecycle/service"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/stretchr/testify/require"
@@ -35,7 +36,9 @@ func NewWithUploads(t testing.TB, uploads string) *gin.Engine {
 	require.NoError(t, err)
 	entries := entrysvc.New(entrysqlite.NewRepository(pool.DB), sources)
 	router := httpx.NewRouter()
-	sourcehttp.NewHandler(sources, sources).RegisterRoutes(router.Group("/api/v1/sources"))
+	sourceHandler := sourcehttp.NewHandler(sources, sources)
+	sourceHandler.SetDeletionPreview(sourcelifecycle.NewPreview(sources, entries))
+	sourceHandler.RegisterRoutes(router.Group("/api/v1/sources"))
 	entryhttp.NewHandler(entries).RegisterRoutes(router.Group("/api/v1/entries"))
 	return router
 }

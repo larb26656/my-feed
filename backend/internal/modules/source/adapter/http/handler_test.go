@@ -462,3 +462,42 @@ func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.Erro
 	require.False(t, result.Success)
 	return result.Error
 }
+
+func TestDeletionPreviewOfEmptySource(t *testing.T) {
+	router := api.New(t)
+	src := createRSSSource(t, router, "News", "https://example.test/news")
+	got := decodeSuccess[struct {
+		EntryCount int `json:"entryCount"`
+	}](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID+"/deletion-preview", nil, 200))
+	require.Equal(t, 0, got.EntryCount)
+}
+
+func TestDeletionPreviewCountsOnlySourceEntriesAndCapsAt100(t *testing.T) {
+	router := api.New(t)
+	src := createRSSSource(t, router, "News", "https://example.test/news")
+	other := createRSSSource(t, router, "Other", "https://example.test/other")
+	path := "/api/v1/sources/" + src.ID + "/deletion-preview"
+	testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": other.ID, "title": "Other", "link": "https://example.test/other"}, 201)
+	var first string
+	for i := 0; i < 101; i++ {
+		entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": fmt.Sprintf("https://example.test/%d", i)}, 201))
+		if i == 0 {
+			first = entry.ID
+			testkit.Request(t, router, "POST", "/api/v1/entries/"+first+"/save", nil, 200)
+		}
+		if i == 98 || i == 99 || i == 100 {
+			got := decodeSuccess[struct {
+				EntryCount int `json:"entryCount"`
+			}](t, testkit.Request(t, router, "GET", path, nil, 200))
+			want := i + 1
+			if want > 100 {
+				want = 100
+			}
+			require.Equal(t, want, got.EntryCount)
+		}
+	}
+	testkit.Request(t, router, "GET", "/api/v1/entries/"+first, nil, 200)
+	testkit.Request(t, router, "GET", "/api/v1/sources/"+uuid.NewString()+"/deletion-preview", nil, 404)
+	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	testkit.Request(t, router, "GET", "/api/v1/sources/"+all[0].ID+"/deletion-preview", nil, 409)
+}

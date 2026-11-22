@@ -283,3 +283,14 @@ func (s *Service) GetProfileImage(ctx context.Context, id uuid.UUID) ([]byte, er
 	}
 	return data, nil
 }
+
+func (s *Service) GetDeletionSource(ctx context.Context, id uuid.UUID) (sourceapi.SourceType, error) {
+	src, err := s.repo.GetSourceByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if src.Type == domain.TypeManual {
+		return "", domain.ErrManualSourceImmutable.New("manual sources cannot be deleted")
+	}
+	return sourceapi.SourceType(src.Type), nil
+}

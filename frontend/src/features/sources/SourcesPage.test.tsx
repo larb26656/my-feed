@@ -431,3 +431,74 @@ test("closes the source dialog with Escape and restores focus", async () => {
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
+
+test("opens a read-only deletion preview", async () => {
+	const sources = [
+		{
+			id: "news",
+			name: "News",
+			type: "rss",
+			active: true,
+			rssUrl: "https://example.test",
+		},
+	];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.includes("deletion-preview")) return okJson({ entryCount: 100 });
+			if (isSourcesList(url)) {
+				const result = filterSources(url, sources);
+				return okJson(result.data, result.meta);
+			}
+			return failJson("NOT_FOUND", "Not found");
+		}),
+	);
+	const user = userEvent.setup();
+	renderPage();
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for News" }),
+	);
+	await user.click(screen.getByRole("menuitem", { name: "Delete source" }));
+	const link = await screen.findByRole("link", { name: "+99" });
+	expect(link.getAttribute("href")).toBe("/sources/news");
+	expect(link.getAttribute("target")).toBe("_blank");
+	await user.click(screen.getByRole("button", { name: "Cancel" }));
+	expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("retries a failed preview and shows zero without a link", async () => {
+	const sources = [
+		{
+			id: "empty",
+			name: "Empty",
+			type: "rss",
+			active: true,
+			rssUrl: "https://example.test",
+		},
+	];
+	let attempts = 0;
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.includes("deletion-preview"))
+				return ++attempts === 1
+					? failJson("INTERNAL_SERVER_ERROR", "Failed")
+					: okJson({ entryCount: 0 });
+			if (isSourcesList(url)) {
+				const result = filterSources(url, sources);
+				return okJson(result.data, result.meta);
+			}
+			return failJson("NOT_FOUND", "Not found");
+		}),
+	);
+	const user = userEvent.setup();
+	renderPage();
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for Empty" }),
+	);
+	await user.click(screen.getByRole("menuitem", { name: "Delete source" }));
+	expect(await screen.findByRole("alert")).toBeTruthy();
+	await user.click(screen.getByRole("button", { name: "Try again" }));
+	expect(await screen.findByText("Entries to remove: 0")).toBeTruthy();
+	expect(screen.queryByRole("link", { name: "0" })).toBeNull();
+});

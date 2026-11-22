@@ -152,3 +152,9 @@ func nullableTime(v sql.NullInt64) *time.Time {
 	t := time.Unix(0, v.Int64).UTC()
 	return &t
 }
+
+func (r *Repository) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
+	var count int
+	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM entries WHERE source_id = ? LIMIT 100)`, sourceID.String()).Scan(&count)
+	return count, err
+}

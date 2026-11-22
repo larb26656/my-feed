@@ -1,4 +1,4 @@
-import { Camera, Ellipsis, Pencil, Power } from "lucide-react";
+import { Camera, Ellipsis, Pencil, Power, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import type { Source } from "#/features/feed/types";
@@ -10,6 +10,7 @@ type SourcesItemProps = {
 	onEdit: (source: Source) => void;
 	onImage: (source: Source) => void;
 	onToggleActive: (source: Source) => void;
+	onDelete: (source: Source) => void;
 };
 
 export function SourcesItem({
@@ -19,6 +20,7 @@ export function SourcesItem({
 	onEdit,
 	onImage,
 	onToggleActive,
+	onDelete,
 }: SourcesItemProps) {
 	const [menuOpen, setMenuOpen] = useState(false);
 
@@ -84,6 +86,17 @@ export function SourcesItem({
 							: source.active
 								? "Deactivate source"
 								: "Activate source"}
+					</button>
+					<button
+						type="button"
+						role="menuitem"
+						className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-muted"
+						onClick={() => {
+							setMenuOpen(false);
+							onDelete(source);
+						}}
+					>
+						<Trash2 size={14} /> Delete source
 					</button>
 				</div>
 			)}

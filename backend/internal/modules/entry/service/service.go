@@ -271,3 +271,7 @@ func isConflict(err error) bool {
 	var ae *apperr.AppError
 	return errors.As(err, &ae) && ae.Code == apperr.ResourceConflict.Code
 }
+
+func (s *Service) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
+	return s.repo.CountForSourceDeletion(ctx, sourceID)
+}

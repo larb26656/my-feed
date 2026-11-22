@@ -8,6 +8,7 @@ import { Button } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { toastManager } from "#/components/ui/toaster";
 import type { Source } from "#/features/feed/types";
+import { DeletionPreviewDialog } from "#/features/sources/DeletionPreviewDialog";
 import { ProfileImageDialog } from "#/features/sources/ProfileImageDialog";
 import { SourceDialog } from "#/features/sources/SourceDialog";
 import { SourcesItem } from "#/features/sources/SourcesItem";
@@ -56,6 +57,7 @@ export function SourcesPage({ focusSourceId }: { focusSourceId?: string }) {
 	const [sorting, setSorting] = useState<SortingState>([
 		{ id: "name", desc: false },
 	]);
+	const [deleting, setDeleting] = useState<Source | null>(null);
 	const [imageSource, setImageSource] = useState<Source | null>(null);
 	const [editing, setEditing] = useState<Source | null>(null);
 	const [showForm, setShowForm] = useState(false);
@@ -158,6 +160,7 @@ export function SourcesPage({ focusSourceId }: { focusSourceId?: string }) {
 					activationSourceId={activationMutation.variables?.id}
 					onEdit={openEdit}
 					onImage={setImageSource}
+					onDelete={setDeleting}
 					onToggleActive={(item) => {
 						activationMutation.reset();
 						activationMutation.mutate(
@@ -229,6 +232,12 @@ export function SourcesPage({ focusSourceId }: { focusSourceId?: string }) {
 				<Button onClick={openCreate}>Add Source</Button>
 			</div>
 
+			{deleting && (
+				<DeletionPreviewDialog
+					source={deleting}
+					onClose={() => setDeleting(null)}
+				/>
+			)}
 			{imageSource && (
 				<ProfileImageDialog
 					source={imageSource}

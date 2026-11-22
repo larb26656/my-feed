@@ -28,6 +28,7 @@ type Repository interface {
 	GetEntryBySourceAndLink(ctx context.Context, sourceID uuid.UUID, link string) (*domain.Entry, error)
 	ListEntries(ctx context.Context, after *EntryListCursor, criteria EntryListCriteria, limit int) ([]*domain.Entry, error)
 	CountSavedEntries(ctx context.Context) (int, error)
+	CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error)
 	UpdateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
 	WithTx(tx database.Transaction) Repository
 }

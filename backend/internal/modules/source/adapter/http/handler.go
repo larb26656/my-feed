@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"io"
 	"net/http"
 
@@ -13,14 +14,21 @@ import (
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 )
 
+type deletionPreview interface {
+	CountForSourceDeletion(context.Context, uuid.UUID) (int, error)
+}
+
 type Handler struct {
 	svc       *service.Service
 	lifecycle sourceapi.Lifecycle
+	preview   deletionPreview
 }
 
 func NewHandler(svc *service.Service, lifecycle sourceapi.Lifecycle) *Handler {
 	return &Handler{svc: svc, lifecycle: lifecycle}
 }
+
+func (h *Handler) SetDeletionPreview(preview deletionPreview) { h.preview = preview }
 
 func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/", h.createSource)
@@ -28,6 +36,7 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/", h.listSources)
 	r.GET("", h.listSources)
 	r.GET("/:id", h.getSource)
+	r.GET("/:id/deletion-preview", h.deletionPreview)
 	r.PATCH("/:id", h.updateSource)
 	r.PUT("/:id/profile-image", h.replaceProfileImage)
 	r.GET("/:id/profile-image", h.getProfileImage)
@@ -288,4 +297,32 @@ func (h *Handler) removeProfileImage(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, httpx.Success(toSourceResponse(src)))
+}
+
+type deletionPreviewResponse struct {
+	EntryCount int `json:"entryCount"`
+}
+
+// @Summary Preview Source deletion
+// @Tags Sources
+// @Produce json
+// @Param id path string true "Source ID" format(uuid)
+// @Success 200 {object} httpx.SuccessResponse[deletionPreviewResponse]
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Router /api/v1/sources/{id}/deletion-preview [get]
+func (h *Handler) deletionPreview(c *gin.Context) {
+	id, err := parseID(c, "invalid source id")
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	count, err := h.preview.CountForSourceDeletion(c.Request.Context(), id)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, httpx.Success(deletionPreviewResponse{EntryCount: count}))
 }
