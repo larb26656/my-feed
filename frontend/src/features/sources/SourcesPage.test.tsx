@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	QueryClient,
+	QueryClientProvider,
+	useQuery,
+} from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { api } from "#/lib/api";
 import { failJson, okJson } from "#/lib/api/test-helpers";
+import { entryKeys, fetchJobKeys } from "#/lib/query-keys";
 import { SourcesPage } from "./SourcesPage";
 
 vi.mock("@tanstack/react-router", () => ({
@@ -651,4 +657,91 @@ test("offers deletion for YouTube and inactive sources but not the manual source
 		await screen.findByRole("button", { name: "Actions for Old" }),
 	);
 	expect(screen.getByRole("menuitem", { name: "Delete source" })).toBeTruthy();
+});
+
+test("prevents duplicate confirmation and refreshes affected views after deletion", async () => {
+	let deleted = false;
+	let deletes = 0;
+	let finishDelete!: (response: Response) => void;
+	const sources = [
+		{
+			id: "news",
+			name: "News",
+			type: "rss",
+			active: true,
+			rssUrl: "https://example.test",
+		},
+	];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.includes("deletion-preview")) return okJson({ entryCount: 1 });
+			if (init?.method === "DELETE") {
+				deletes++;
+				return new Promise<Response>((resolve) => {
+					finishDelete = resolve;
+				});
+			}
+			if (isSourcesList(url)) {
+				const result = filterSources(url, deleted ? [] : sources);
+				return okJson(result.data, result.meta);
+			}
+			if (url.includes("/entries") || url.includes("/fetch-jobs"))
+				return okJson(deleted ? "after" : "before");
+			return failJson(404, "NOT_FOUND", "Not found");
+		}),
+	);
+	function OtherViews() {
+		const entries = useQuery({
+			queryKey: [...entryKeys.root, "saved-list"],
+			queryFn: async () => (await api<string>("/entries/?savedOnly=true")).data,
+		});
+		const saved = useQuery({
+			queryKey: entryKeys.savedCount,
+			queryFn: async () => (await api<string>("/entries/saved-count")).data,
+		});
+		const jobs = useQuery({
+			queryKey: [...fetchJobKeys.root, "history"],
+			queryFn: async () => (await api<string>("/fetch-jobs/")).data,
+		});
+		return (
+			<div>
+				<span>Entries: {entries.data}</span>
+				<span>Saved count: {saved.data}</span>
+				<span>Jobs: {jobs.data}</span>
+			</div>
+		);
+	}
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<SourcesPage />
+			<OtherViews />
+		</QueryClientProvider>,
+	);
+	const user = userEvent.setup();
+	await screen.findByText("Entries: before");
+	await screen.findByText("Saved count: before");
+	await screen.findByText("Jobs: before");
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for News" }),
+	);
+	await user.click(screen.getByRole("menuitem", { name: "Delete source" }));
+	await screen.findByRole("link", { name: "1" });
+	const confirm = screen.getByRole("button", {
+		name: "Delete Source",
+	}) as HTMLButtonElement;
+	await user.click(confirm);
+	expect(confirm.disabled).toBe(true);
+	await user.click(confirm);
+	expect(deletes).toBe(1);
+	deleted = true;
+	finishDelete(new Response(null, { status: 204 }));
+	await screen.findByText("Entries: after");
+	await screen.findByText("Saved count: after");
+	await screen.findByText("Jobs: after");
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(screen.queryByRole("button", { name: "Actions for News" })).toBeNull();
 });
