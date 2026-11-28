@@ -407,6 +407,16 @@ test("continues Balanced pages and starts over when switching modes", async () =
 					{ id: "news", name: "News", type: "rss", active: true },
 				]);
 			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			if (url.includes("/entries/one/read"))
+				return okJson({
+					id: "one",
+					sourceId: "news",
+					title: "First entry",
+					link: "https://example.com",
+					description: "",
+					createdAt: "2025-01-01T00:00:00Z",
+					readAt: "2025-01-02T00:00:00Z",
+				});
 			const params = new URL(url, "http://localhost").searchParams;
 			if (params.get("mode") !== "balanced")
 				return okJson([], { pageSize: 10 });
@@ -442,6 +452,17 @@ test("continues Balanced pages and starts over when switching modes", async () =
 	expect(await screen.findByText("First entry")).toBeTruthy();
 	await userEvent.click(screen.getByRole("button", { name: "Load more" }));
 	expect(await screen.findByText("Second entry")).toBeTruthy();
+	const feedCallsBeforeMutation = calls.filter((url) =>
+		url.includes("/feed?"),
+	).length;
+	await userEvent.click(
+		screen.getByRole("button", { name: "Mark First entry as read" }),
+	);
+	await screen.findByRole("button", { name: "Mark First entry as unread" });
+	expect(calls.filter((url) => url.includes("/feed?"))).toHaveLength(
+		feedCallsBeforeMutation,
+	);
+	expect(screen.getByText("Second entry")).toBeTruthy();
 	expect(
 		calls.some(
 			(url) => url.includes("mode=balanced") && url.includes("cursor=next"),

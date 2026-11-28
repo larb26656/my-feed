@@ -257,6 +257,9 @@ func isConflict(err error) bool {
 }
 
 func (s *Service) ListBalanced(ctx context.Context, pageSize int, token string) (*ListEntriesResult, error) {
+	if pageSize < 1 || pageSize > 100 {
+		return nil, apperr.InvalidInput.New("invalid page size")
+	}
 	initial := time.Now().UTC()
 	var after *repository.BalancedPosition
 	if token != "" {
@@ -270,13 +273,13 @@ func (s *Service) ListBalanced(ctx context.Context, pageSize int, token string) 
 	}
 	rows, err := s.repo.ListBalanced(ctx, initial, after, pageSize+1)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list balanced feed: %w", err)
 	}
 	result := &ListEntriesResult{Entries: make([]*domain.Entry, 0, pageSize)}
 	if len(rows) > pageSize {
 		raw, err := json.Marshal(rows[pageSize-1].Position)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("encode balanced feed cursor: %w", err)
 		}
 		token = base64.RawURLEncoding.EncodeToString(raw)
 		result.NextCursor = &token
