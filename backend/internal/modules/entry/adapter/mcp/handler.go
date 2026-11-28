@@ -63,6 +63,16 @@ type submitToPushSourceOutput struct {
 	Body        string  `json:"body" jsonschema:"Markdown body"`
 }
 
+type replaceEntryBodyInput struct {
+	EntryID string `json:"entryId" jsonschema:"required,Existing Entry id"`
+	Body    string `json:"body" jsonschema:"required,Replacement Markdown body"`
+}
+
+type replaceEntryBodyOutput struct {
+	ID   string `json:"id" jsonschema:"Stable Entry id"`
+	Body string `json:"body" jsonschema:"Revised Markdown body"`
+}
+
 // NewHandler builds a Streamable HTTP MCP handler with Entry tools.
 func NewHandler(entries *service.Service) *Handler {
 	h := &Handler{svc: entries}
@@ -105,6 +115,18 @@ func NewHandler(entries *service.Service) *Handler {
 			},
 		},
 	}, h.submitToPushSource)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "replace_entry_body",
+		Description: "Replace the Markdown body of an existing Entry from any Source. Preserves Entry identity, Source, link, description, recorded time, and read/Saved state.",
+		InputSchema: &jsonschema.Schema{
+			Type:     "object",
+			Required: []string{"entryId", "body"},
+			Properties: map[string]*jsonschema.Schema{
+				"entryId": {Type: "string", Description: "Existing Entry id"},
+				"body":    {Type: "string", Description: "Replacement Markdown body"},
+			},
+		},
+	}, h.replaceEntryBody)
 	h.Handler = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
 	}, &mcp.StreamableHTTPOptions{
@@ -152,6 +174,24 @@ func (h *Handler) submitToPushSource(ctx context.Context, _ *mcp.CallToolRequest
 		Link:        link,
 		Description: result.Entry.Description,
 		Body:        result.Entry.Body,
+	}, nil
+}
+
+func (h *Handler) replaceEntryBody(ctx context.Context, _ *mcp.CallToolRequest, in replaceEntryBodyInput) (*mcp.CallToolResult, replaceEntryBodyOutput, error) {
+	entryID, err := uuid.Parse(strings.TrimSpace(in.EntryID))
+	if err != nil {
+		return nil, replaceEntryBodyOutput{}, apperr.InvalidInput.New("entryId must be a UUID")
+	}
+	entry, err := h.svc.ReplaceEntryBody(ctx, service.ReplaceEntryBodyInput{
+		EntryID: entryID,
+		Body:    in.Body,
+	})
+	if err != nil {
+		return nil, replaceEntryBodyOutput{}, err
+	}
+	return nil, replaceEntryBodyOutput{
+		ID:   entry.ID.String(),
+		Body: entry.Body,
 	}, nil
 }
 

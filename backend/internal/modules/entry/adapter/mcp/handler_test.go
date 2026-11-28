@@ -358,6 +358,149 @@ func TestSubmitToPushSourceRequiresBodyOrURL(t *testing.T) {
 	require.Contains(t, toolErrorText(t, result), "body or link")
 }
 
+func TestReplaceEntryBodyToolReplacesMarkdownAndPreservesState(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	entries, sources := newEntryService(t)
+	dest, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "Reports", Type: "push", Config: map[string]any{}})
+	require.NoError(t, err)
+	session := connectMCP(t, entries)
+
+	tools, err := session.ListTools(ctx, nil)
+	require.NoError(t, err)
+	var replace *mcp.Tool
+	for _, tool := range tools.Tools {
+		if tool.Name == "replace_entry_body" {
+			replace = tool
+			break
+		}
+	}
+	require.NotNil(t, replace)
+	rawSchema, err := json.Marshal(replace.InputSchema)
+	require.NoError(t, err)
+	var schema struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+		Required   []string                   `json:"required"`
+	}
+	require.NoError(t, json.Unmarshal(rawSchema, &schema))
+	require.ElementsMatch(t, []string{"entryId", "body"}, schema.Required)
+	for _, field := range []string{"entryId", "body"} {
+		require.Contains(t, schema.Properties, field)
+	}
+
+	created, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "submit_to_push_source",
+		Arguments: map[string]any{
+			"sourceId":    dest.ID.String(),
+			"title":       "Keep title",
+			"description": "Keep description",
+			"link":        "https://example.test/keep",
+			"body":        "# Before",
+		},
+	})
+	require.NoError(t, err)
+	require.False(t, created.IsError)
+	entryID := uuid.MustParse(decodeToolOutput[submitPushOut](t, created).ID)
+
+	read, err := entries.MarkEntryRead(ctx, entryID)
+	require.NoError(t, err)
+	saved, err := entries.MarkEntrySaved(ctx, entryID)
+	require.NoError(t, err)
+	require.NotNil(t, read.ReadAt)
+	require.NotNil(t, saved.SavedAt)
+
+	// Act
+	replaced, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "replace_entry_body",
+		Arguments: map[string]any{
+			"entryId": entryID.String(),
+			"body":    "## Revised\n\nNew content.",
+		},
+	})
+	require.NoError(t, err)
+	require.False(t, replaced.IsError)
+
+	// Assert: revised body readable; identity, metadata, read/Saved preserved.
+	out := decodeToolOutput[replaceBodyOut](t, replaced)
+	require.Equal(t, entryID.String(), out.ID)
+	require.Equal(t, "## Revised\n\nNew content.", out.Body)
+
+	stored, err := entries.GetEntry(ctx, entryID)
+	require.NoError(t, err)
+	require.Equal(t, dest.ID, stored.SourceID)
+	require.Equal(t, "Keep title", stored.Title)
+	require.Equal(t, "https://example.test/keep", stored.Link)
+	require.Equal(t, "Keep description", stored.Description)
+	require.Equal(t, "## Revised\n\nNew content.", stored.Body)
+	require.Equal(t, *read.ReadAt, *stored.ReadAt)
+	require.Equal(t, *saved.SavedAt, *stored.SavedAt)
+}
+
+func TestReplaceEntryBodyToolWorksForAnySource(t *testing.T) {
+	ctx := context.Background()
+	entries, sources := newEntryService(t)
+	rssSrc, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "News", Type: "rss", Config: map[string]any{"url": "https://example.test/rss"}})
+	require.NoError(t, err)
+	ingested, err := entries.IngestEntry(ctx, entrysvc.IngestEntryInput{
+		SourceID:    rssSrc.ID,
+		Title:       "Fetched",
+		Link:        "https://example.test/fetched",
+		Description: "From feed",
+	})
+	require.NoError(t, err)
+	require.Empty(t, ingested.Entry.Body)
+	session := connectMCP(t, entries)
+
+	replaced, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "replace_entry_body",
+		Arguments: map[string]any{
+			"entryId": ingested.Entry.ID.String(),
+			"body":    "# Added later",
+		},
+	})
+	require.NoError(t, err)
+	require.False(t, replaced.IsError)
+
+	out := decodeToolOutput[replaceBodyOut](t, replaced)
+	require.Equal(t, ingested.Entry.ID.String(), out.ID)
+	require.Equal(t, "# Added later", out.Body)
+
+	stored, err := entries.GetEntry(ctx, ingested.Entry.ID)
+	require.NoError(t, err)
+	require.Equal(t, rssSrc.ID, stored.SourceID)
+	require.Equal(t, "Fetched", stored.Title)
+	require.Equal(t, "https://example.test/fetched", stored.Link)
+	require.Equal(t, "# Added later", stored.Body)
+}
+
+func TestReplaceEntryBodyToolRejectsMissingAndInvalidEntryIDs(t *testing.T) {
+	ctx := context.Background()
+	entries, _ := newEntryService(t)
+	session := connectMCP(t, entries)
+
+	missing, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "replace_entry_body",
+		Arguments: map[string]any{
+			"entryId": "00000000-0000-4000-8000-000000000099",
+			"body":    "# Missing",
+		},
+	})
+	require.NoError(t, err)
+	require.True(t, missing.IsError)
+	require.Contains(t, toolErrorText(t, missing), "not found")
+
+	invalid, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "replace_entry_body",
+		Arguments: map[string]any{
+			"entryId": "not-a-uuid",
+			"body":    "# Bad",
+		},
+	})
+	require.NoError(t, err)
+	require.True(t, invalid.IsError)
+	require.Contains(t, toolErrorText(t, invalid), "entryId")
+}
+
 func connectMCP(t *testing.T, entries *entrysvc.Service) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
@@ -406,6 +549,11 @@ type submitPushOut struct {
 	Link        string `json:"link"`
 	Description string `json:"description"`
 	Body        string `json:"body"`
+}
+
+type replaceBodyOut struct {
+	ID   string `json:"id"`
+	Body string `json:"body"`
 }
 
 func decodeToolOutput[T any](t *testing.T, result *mcp.CallToolResult) T {
