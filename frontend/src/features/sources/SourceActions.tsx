@@ -1,4 +1,4 @@
-import { Camera, Copy, Ellipsis, Pencil, Power } from "lucide-react";
+import { Camera, Copy, Ellipsis, Pencil, Power, Trash2 } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import {
 	DropdownMenu,
@@ -16,6 +16,7 @@ export type SourceActionHandlers = {
 	onEdit: (source: Source) => void;
 	onImage: (source: Source) => void;
 	onToggleActive: (source: Source) => void;
+	onDelete: (source: Source) => void;
 };
 
 type SourceActionsProps = SourceActionHandlers & {
@@ -30,6 +31,7 @@ export function SourceActions({
 	onEdit,
 	onImage,
 	onToggleActive,
+	onDelete,
 	appearance = "outline",
 }: SourceActionsProps) {
 	if (source.type === "manual") return null;
@@ -96,6 +98,13 @@ export function SourceActions({
 					>
 						<Power />
 						{activationLabel}
+					</DropdownMenuItem>
+					<DropdownMenuItem
+						variant="destructive"
+						onClick={() => onDelete(source)}
+					>
+						<Trash2 />
+						Delete source
 					</DropdownMenuItem>
 				</DropdownMenuGroup>
 			</DropdownMenuContent>

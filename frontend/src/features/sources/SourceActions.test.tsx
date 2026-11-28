@@ -15,6 +15,7 @@ test("Copy Source ID is available for Push Sources and hidden for fetchable Sour
 		onEdit: vi.fn(),
 		onImage: vi.fn(),
 		onToggleActive: vi.fn(),
+		onDelete: vi.fn(),
 	};
 	const user = userEvent.setup();
 

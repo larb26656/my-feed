@@ -214,3 +214,8 @@ func parseTime(value string) (time.Time, error) {
 	}
 	return t.UTC(), nil
 }
+
+func (r *Repository) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	_, err := r.q.ExecContext(ctx, `DELETE FROM fetch_jobs WHERE source_id = ?`, id.String())
+	return err
+}

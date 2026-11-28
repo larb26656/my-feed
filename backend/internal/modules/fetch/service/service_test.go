@@ -884,3 +884,5 @@ func TestExecuteReadyFetchJobsStillEnforcesOneUnfinishedPerSource(t *testing.T) 
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusPending, stored.Status)
 }
+
+func (f *fakeRepo) DeleteForSource(context.Context, uuid.UUID) error { return nil }
