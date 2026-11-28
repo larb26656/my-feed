@@ -27,7 +27,7 @@ _Avoid_: source kind, provider, connector
 A named Source created by the reader to receive Entries submitted by an external producer such as an AI workflow. It accepts submissions while active and retains its Entries when deactivated.
 
 **Pushed Entry**:
-An Entry submitted to a Push Source, such as a standalone summary with optional reference links. Submitting the same producer-assigned Entry identifier to the same Push Source updates the existing Entry and preserves its read and Saved state.
+An Entry submitted to a Push Source, such as a standalone summary with optional reference links. A linkless submission creates a new Entry. A submission with an existing link returns the Entry that owns the link.
 
 **Entry Body**:
 The full content of an Entry that the reader can open inside My Feed, with an optional link to the original. The Entry description is the short summary shown in the stream.
