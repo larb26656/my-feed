@@ -219,3 +219,16 @@ func TestReplaceEntryBodyRequiresAuthentication(t *testing.T) {
 	app.Router.ServeHTTP(allowed, allowedReq)
 	require.NotEqual(t, http.StatusUnauthorized, allowed.Code)
 }
+
+func TestSourceDeletionRoutesRequireAuthentication(t *testing.T) {
+	app := newTestApp(t, "test-secret")
+	defer app.Close()
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/sources/00000000-0000-0000-0000-000000000001/deletion-preview"},
+		{http.MethodDelete, "/api/v1/sources/00000000-0000-0000-0000-000000000001"},
+	} {
+		w := httptest.NewRecorder()
+		app.Router.ServeHTTP(w, httptest.NewRequest(route.method, route.path, nil))
+		require.Equal(t, http.StatusUnauthorized, w.Code)
+	}
+}

@@ -16,5 +16,6 @@ type Repository interface {
 	ListSourcesPage(ctx context.Context, criteria SourceListCriteria, sort SourceListSort, page SourcePage) ([]*domain.Source, int64, error)
 	UpdateSource(ctx context.Context, s *domain.Source) error
 	SetProfileImage(ctx context.Context, id uuid.UUID, imageID string) error
+	DeleteForSource(ctx context.Context, id uuid.UUID) error
 	WithTx(tx database.Transaction) Repository
 }

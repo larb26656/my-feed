@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/push"
 	rss "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
@@ -15,13 +16,18 @@ import (
 	entryhttp "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/http"
 	entrysqlite "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/sqlite"
 	entrysvc "github.com/larb26656/my-feed/backend/internal/modules/entry/service"
+	fetchhttp "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/http"
+	fetchsqlite "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/sqlite"
+	fetchsvc "github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
 	filestorage "github.com/larb26656/my-feed/backend/internal/modules/file/service"
 	sourcehttp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/http"
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
+	sourcelifecycle "github.com/larb26656/my-feed/backend/internal/modules/sourcelifecycle/service"
 	typehttp "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/http"
 	typeapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/stretchr/testify/require"
@@ -51,9 +57,19 @@ func NewWithDefinitions(t testing.TB, uploads string, extra ...typeapi.Definitio
 	return engine
 }
 
+func NewWithPool(t testing.TB, uploads string, pool *database.Pool) *gin.Engine {
+	t.Helper()
+	engine, _ := newEngineWithPool(t, uploads, pool)
+	return engine
+}
+
 func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.Engine, *sql.DB) {
 	t.Helper()
-	pool := testkit.NewDatabase(t)
+	return newEngineWithPool(t, uploads, testkit.NewDatabase(t), extra...)
+}
+
+func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra ...typeapi.Definition) (*gin.Engine, *sql.DB) {
+	t.Helper()
 	sourceRepo := sourcesqlite.NewRepository(pool.DB)
 	sources := sourcesvc.New(sourceRepo)
 	sources.SetFileStorage(filestorage.New(uploads))
@@ -61,8 +77,11 @@ func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.
 	require.NoError(t, err)
 	entries := entrysvc.New(entrysqlite.NewRepository(pool.DB), sources)
 	router := httpx.NewRouter()
-	handler := sourcehttp.NewHandler(sources, sources)
-	handler.RegisterRoutes(router.Group("/api/v1/sources"))
+	fetch := fetchsvc.New(fetchsqlite.NewRepository(pool.DB), sources, nil, nil, nil, time.Minute, time.Minute)
+	sourceHandler := sourcehttp.NewHandler(sources, sourcelifecycle.New(pool, sources, fetch))
+	sourceHandler.SetDeletion(sourcelifecycle.NewDeletion(pool, sources, entries, fetch))
+	sourceHandler.SetDeletionPreview(sourcelifecycle.NewPreview(sources, entries))
+	sourceHandler.RegisterRoutes(router.Group("/api/v1/sources"))
 	typeRegistry, err := typesvc.New(append([]typeapi.Definition{rss.Definition(http.DefaultClient), sourceyoutube.Definition(http.DefaultClient), push.Definition()}, extra...)...)
 	require.NoError(t, err)
 	sources.SetSourceTypes(typeRegistry)
@@ -71,5 +90,6 @@ func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.
 	entryHandler := entryhttp.NewHandler(entries)
 	entryHandler.RegisterRoutes(router.Group("/api/v1/entries"))
 	entryHandler.RegisterFeedRoutes(router.Group("/api/v1"))
+	fetchhttp.NewHandler(fetch).RegisterRoutes(router.Group("/api/v1/fetch-jobs"))
 	return router, pool.DB
 }

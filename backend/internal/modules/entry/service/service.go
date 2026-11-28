@@ -11,11 +11,13 @@ import (
 
 	"github.com/google/uuid"
 
+	entryapi "github.com/larb26656/my-feed/backend/internal/modules/entry/api"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/repository"
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type Service struct {
@@ -411,4 +413,16 @@ func (s *Service) listBalanced(ctx context.Context, in ListFeedInput) (*ListEntr
 		result.Entries = append(result.Entries, row.Entry)
 	}
 	return result, nil
+}
+
+func (s *Service) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
+	return s.repo.CountForSourceDeletion(ctx, sourceID)
+}
+
+func (s *Service) WithDeletionTx(tx database.Transaction) entryapi.Deletion {
+	return &Service{repo: s.repo.WithTx(tx), sources: s.sources}
+}
+
+func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteForSource(ctx, id)
 }

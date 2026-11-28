@@ -268,6 +268,11 @@ func (r *Repository) SetProfileImage(ctx context.Context, id uuid.UUID, imageID 
 	return nil
 }
 
+func (r *Repository) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	_, err := r.q.ExecContext(ctx, `DELETE FROM sources WHERE id = ?`, id.String())
+	return err
+}
+
 func sourceConfig(s *domain.Source) (string, string) {
 	encoded, _ := json.Marshal(s.Config)
 	return string(encoded), s.Key

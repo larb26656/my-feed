@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toastManager } from "#/components/ui/toaster";
 import type { Source } from "#/features/feed/types";
 import { useSetSourceActive } from "#/hooks/queries";
+import { DeletionPreviewDialog } from "./DeletionPreviewDialog";
 import { ProfileImageDialog } from "./ProfileImageDialog";
 import type { SourceActionHandlers } from "./SourceActions";
 import { SourceDialog } from "./SourceDialog";
@@ -9,6 +10,7 @@ import { SourceDialog } from "./SourceDialog";
 export function useSourceActions() {
 	const [imageSource, setImageSource] = useState<Source | null>(null);
 	const [editing, setEditing] = useState<Source | null>(null);
+	const [deleting, setDeleting] = useState<Source | null>(null);
 	const [showForm, setShowForm] = useState(false);
 	const mutation = useSetSourceActive();
 	const actions: SourceActionHandlers = {
@@ -32,6 +34,7 @@ export function useSourceActions() {
 				},
 			);
 		},
+		onDelete: setDeleting,
 	};
 	return {
 		actions,
@@ -41,6 +44,12 @@ export function useSourceActions() {
 		},
 		dialogs: (
 			<>
+				{deleting && (
+					<DeletionPreviewDialog
+						source={deleting}
+						onClose={() => setDeleting(null)}
+					/>
+				)}
 				{imageSource && (
 					<ProfileImageDialog
 						source={imageSource}

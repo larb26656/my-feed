@@ -18,3 +18,10 @@ type SourceLifecycle interface {
 type TransactionalSourceLifecycle interface {
 	WithTx(tx database.Transaction) SourceLifecycle
 }
+
+type Deletion interface {
+	DeleteForSource(context.Context, uuid.UUID) error
+}
+type TransactionalDeletion interface {
+	WithDeletionTx(database.Transaction) Deletion
+}
