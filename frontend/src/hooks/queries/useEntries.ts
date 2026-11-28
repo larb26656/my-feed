@@ -29,7 +29,10 @@ export function useEntries(filters: EntryFilters) {
 	});
 }
 
-export function useFeed(mode: "newest" | "oldest", generation: number) {
+export function useFeed(
+	mode: "balanced" | "newest" | "oldest",
+	generation: number,
+) {
 	return useInfiniteQuery({
 		queryKey: [...entryKeys.root, "feed", mode, generation],
 		initialPageParam: null as string | null,

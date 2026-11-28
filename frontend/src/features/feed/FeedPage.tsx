@@ -8,7 +8,7 @@ import { useFeed } from "#/hooks/queries";
 import { FeedEntries } from "./FeedEntries";
 
 export function FeedPage() {
-	const [mode, setMode] = useState<"newest" | "oldest">("newest");
+	const [mode, setMode] = useState<"balanced" | "newest" | "oldest">("newest");
 	const [generation, setGeneration] = useState(0);
 	const query = useFeed(mode, generation);
 	return (
@@ -18,13 +18,20 @@ export function FeedPage() {
 				<Tabs
 					value={mode}
 					onValueChange={(value) => {
-						setMode(value as "newest" | "oldest");
+						setMode(value as "balanced" | "newest" | "oldest");
 						setGeneration((n) => n + 1);
 					}}
 				>
 					<TabsList className="mx-4 md:mx-0">
-						<TabsTrigger value="newest">Newest first</TabsTrigger>
-						<TabsTrigger value="oldest">Oldest first</TabsTrigger>
+						<TabsTrigger className="text-xs sm:text-sm" value="balanced">
+							Balanced by source
+						</TabsTrigger>
+						<TabsTrigger className="text-xs sm:text-sm" value="newest">
+							Newest first
+						</TabsTrigger>
+						<TabsTrigger className="text-xs sm:text-sm" value="oldest">
+							Oldest first
+						</TabsTrigger>
 					</TabsList>
 					<TabsContent value={mode}>
 						<FeedEntries

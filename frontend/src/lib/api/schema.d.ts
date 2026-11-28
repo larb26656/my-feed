@@ -885,7 +885,7 @@ export interface paths {
             parameters: {
                 query?: {
                     /** @description Feed mode */
-                    mode?: "newest" | "oldest";
+                    mode?: "balanced" | "newest" | "oldest";
                     /** @description Continuation cursor */
                     cursor?: string;
                     /** @description Page size */

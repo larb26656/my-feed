@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -252,4 +254,36 @@ func isNotFound(err error) bool {
 func isConflict(err error) bool {
 	var ae *apperr.AppError
 	return errors.As(err, &ae) && ae.Code == apperr.ResourceConflict.Code
+}
+
+func (s *Service) ListBalanced(ctx context.Context, pageSize int, token string) (*ListEntriesResult, error) {
+	initial := time.Now().UTC()
+	var after *repository.BalancedPosition
+	if token != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(token)
+		var p repository.BalancedPosition
+		if err != nil || json.Unmarshal(raw, &p) != nil || p.Initial.IsZero() || p.SortAt.IsZero() || p.ID == uuid.Nil || p.Group < 0 || p.Group > 1 || (p.Group == 0 && p.Rank < 1) || (p.Group == 1 && p.Rank != 0) {
+			return nil, apperr.InvalidInput.New("Invalid Feed cursor")
+		}
+		initial = p.Initial
+		after = &p
+	}
+	rows, err := s.repo.ListBalanced(ctx, initial, after, pageSize+1)
+	if err != nil {
+		return nil, err
+	}
+	result := &ListEntriesResult{Entries: make([]*domain.Entry, 0, pageSize)}
+	if len(rows) > pageSize {
+		raw, err := json.Marshal(rows[pageSize-1].Position)
+		if err != nil {
+			return nil, err
+		}
+		token = base64.RawURLEncoding.EncodeToString(raw)
+		result.NextCursor = &token
+		rows = rows[:pageSize]
+	}
+	for _, row := range rows {
+		result.Entries = append(result.Entries, row.Entry)
+	}
+	return result, nil
 }

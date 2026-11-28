@@ -358,7 +358,7 @@ test.each([
 	await waitFor(() => expect(entryRequests).toBeGreaterThan(before));
 });
 
-test("switches chronological Feed modes", async () => {
+test("switches Feed modes", async () => {
 	const calls: string[] = [];
 	vi.stubGlobal(
 		"fetch",
@@ -381,8 +381,78 @@ test("switches chronological Feed modes", async () => {
 	await waitFor(() =>
 		expect(calls.some((url) => url.includes("/feed?mode=newest"))).toBe(true),
 	);
+	await userEvent.click(
+		screen.getByRole("tab", { name: "Balanced by source" }),
+	);
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("/feed?mode=balanced"))).toBe(true),
+	);
 	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
 	await waitFor(() =>
 		expect(calls.some((url) => url.includes("/feed?mode=oldest"))).toBe(true),
+	);
+});
+
+test("continues Balanced pages and starts over when switching modes", async () => {
+	const calls: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			calls.push(url);
+			if (url.includes("/sources/"))
+				return okJson([
+					{ id: "news", name: "News", type: "rss", active: true },
+				]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			const params = new URL(url, "http://localhost").searchParams;
+			if (params.get("mode") !== "balanced")
+				return okJson([], { pageSize: 10 });
+			const second = params.has("cursor");
+			return okJson(
+				[
+					{
+						id: second ? "two" : "one",
+						sourceId: "news",
+						title: second ? "Second entry" : "First entry",
+						link: "https://example.com",
+						description: "",
+						createdAt: "2025-01-01T00:00:00Z",
+					},
+				],
+				second ? { pageSize: 10 } : { pageSize: 10, nextCursor: "next" },
+			);
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await userEvent.click(
+		screen.getByRole("tab", { name: "Balanced by source" }),
+	);
+	expect(await screen.findByText("First entry")).toBeTruthy();
+	await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+	expect(await screen.findByText("Second entry")).toBeTruthy();
+	expect(
+		calls.some(
+			(url) => url.includes("mode=balanced") && url.includes("cursor=next"),
+		),
+	).toBe(true);
+	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
+	await userEvent.click(
+		screen.getByRole("tab", { name: "Balanced by source" }),
+	);
+	await waitFor(() =>
+		expect(
+			calls.filter(
+				(url) => url.includes("mode=balanced") && !url.includes("cursor="),
+			).length,
+		).toBe(2),
 	);
 });

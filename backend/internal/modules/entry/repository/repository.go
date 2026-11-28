@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
@@ -13,6 +14,7 @@ type Repository interface {
 	GetEntryByID(ctx context.Context, id uuid.UUID) (*domain.Entry, error)
 	GetEntryByLink(ctx context.Context, link string) (*domain.Entry, error)
 	ListEntries(ctx context.Context, after *EntryListCursor, criteria EntryListCriteria, sort EntryListSort, limit int) ([]*domain.Entry, error)
+	ListBalanced(ctx context.Context, initial time.Time, after *BalancedPosition, limit int) ([]BalancedRow, error)
 	CountSavedEntries(ctx context.Context) (int, error)
 	UpdateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
 	WithTx(tx database.Transaction) Repository
