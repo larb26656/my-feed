@@ -228,6 +228,124 @@ func TestSubmitDuringDeactivateRaceRejectsInactiveDestination(t *testing.T) {
 	require.Empty(t, page.Data)
 }
 
+func TestLinklessMarkdownSubmissionsEachCreateSeparateEntries(t *testing.T) {
+	router := api.New(t)
+	sourceID := createPushSource(t, router, "Daily")
+	payload := map[string]any{
+		"sourceId": sourceID, "title": "Report", "description": "Same shape", "body": "## Same markdown",
+	}
+
+	first := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", payload, 201))
+	second := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", payload, 201))
+
+	require.Equal(t, "created", first.Outcome)
+	require.Equal(t, "created", second.Outcome)
+	require.NotEqual(t, first.Entry.ID, second.Entry.ID)
+
+	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/?sourceId="+sourceID, nil, 200))
+	require.Len(t, page.Data, 2)
+	require.ElementsMatch(t, []string{first.Entry.ID, second.Entry.ID}, idsOf(page.Data))
+}
+
+func TestPushSubmitRequiresBodyOrURL(t *testing.T) {
+	router := api.New(t)
+	sourceID := createPushSource(t, router, "Needs content")
+
+	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+		"sourceId": sourceID, "title": "Empty", "description": "No content",
+	}, 400))
+	require.Equal(t, "VALIDATION", failure.Code)
+	require.Contains(t, failure.Message, "body or link")
+
+	blankBody := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+		"sourceId": sourceID, "title": "Blank", "body": "   ", "link": "",
+	}, 400))
+	require.Equal(t, "VALIDATION", blankBody.Code)
+}
+
+func TestURLDuplicateKeepsAlreadyExistsWhenBodyIsAlsoSubmitted(t *testing.T) {
+	router := api.New(t)
+	sourceID := createPushSource(t, router, "Owner")
+	original := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+		"sourceId": sourceID, "title": "Original", "description": "Keep", "link": "https://example.test/dup-body", "body": "# Keep body",
+	}, 201))
+
+	dup := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+		"sourceId": sourceID, "title": "Changed", "description": "Nope", "link": "https://example.test/dup-body", "body": "# Changed body",
+	}, 200))
+
+	require.Equal(t, "already_exists", dup.Outcome)
+	require.Equal(t, original.Entry.ID, dup.Entry.ID)
+	require.Equal(t, "Original", dup.Entry.Title)
+	require.Equal(t, "Keep", dup.Entry.Description)
+	require.NotNil(t, dup.Entry.Body)
+	require.Equal(t, "# Keep body", *dup.Entry.Body)
+}
+
+func TestURLOnlyPushSubmissionLeavesBodyAbsent(t *testing.T) {
+	router := api.New(t)
+	sourceID := createPushSource(t, router, "Links")
+	created := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+		"sourceId": sourceID, "title": "URL only", "link": "https://example.test/url-only",
+	}, 201))
+
+	require.Nil(t, created.Entry.Body)
+	got := decodeSuccess[entry](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+created.Entry.ID, nil, 200))
+	require.Nil(t, got.Body)
+	require.Equal(t, "https://example.test/url-only", got.Link)
+}
+
+func TestHistoricalEntriesRemainReadableWithoutBody(t *testing.T) {
+	router := api.New(t)
+	rssID := rssSource(t, router)
+	created := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]any{
+		"sourceId": rssID, "title": "Fetched", "link": "https://example.test/historical", "description": "From feed",
+	}, 201))
+
+	require.Nil(t, created.Body)
+	got := decodeSuccess[entry](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+created.ID, nil, 200))
+	require.Nil(t, got.Body)
+	require.Equal(t, "Fetched", got.Title)
+}
+
+func TestSubmittingMarkdownBodyToPushSourceIsReadableWithoutURL(t *testing.T) {
+	router := api.New(t)
+	sourceID := createPushSource(t, router, "Reports")
+	markdown := "# Briefing\n\nSee [docs](https://example.test/docs)."
+
+	created := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+		"sourceId":    sourceID,
+		"title":       "Standalone report",
+		"description": "Short blurb",
+		"body":        markdown,
+	}, 201))
+
+	require.Equal(t, "created", created.Outcome)
+	require.Empty(t, created.Entry.Link)
+	require.NotNil(t, created.Entry.Body)
+	require.Equal(t, markdown, *created.Entry.Body)
+
+	got := decodeSuccess[entry](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+created.Entry.ID, nil, 200))
+	require.NotNil(t, got.Body)
+	require.Equal(t, markdown, *got.Body)
+	require.Equal(t, "Short blurb", got.Description)
+	require.Empty(t, got.Link)
+
+	onSource := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/?sourceId="+sourceID, nil, 200))
+	require.Len(t, onSource.Data, 1)
+	require.NotNil(t, onSource.Data[0].Body)
+	require.Equal(t, markdown, *onSource.Data[0].Body)
+
+	feed := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=newest", nil, 200))
+	require.Contains(t, idsOf(feed.Data), created.Entry.ID)
+	for _, e := range feed.Data {
+		if e.ID == created.Entry.ID {
+			require.NotNil(t, e.Body)
+			require.Equal(t, markdown, *e.Body)
+		}
+	}
+}
+
 func TestPushSubmitLeavesSaveLinkAndIngestRefreshBehaviorIntact(t *testing.T) {
 	router := api.New(t)
 	pushID := createPushSource(t, router, "Push")

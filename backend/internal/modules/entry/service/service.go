@@ -63,7 +63,8 @@ func (s *Service) IngestEntry(ctx context.Context, in IngestEntryInput) (*Ingest
 	})
 }
 
-// SubmitToPushSource records a URL Entry on an active Push Source.
+// SubmitToPushSource records an Entry on an active Push Source.
+// Require at least Body or Link. Linkless submissions always create a new Entry.
 // An existing URL returns already_exists with the owning Entry and does not refresh metadata or Source.
 func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceInput) (*SubmitToPushSourceResult, error) {
 	src, err := s.requireActivePushSource(ctx, in.SourceID)
@@ -71,25 +72,29 @@ func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceI
 		return nil, err
 	}
 	link := strings.TrimSpace(in.Link)
-	if link == "" {
-		return nil, apperr.InvalidInput.New("link is required")
+	body := strings.TrimSpace(in.Body)
+	if link == "" && body == "" {
+		return nil, apperr.InvalidInput.New("body or link is required")
 	}
 	meta := domain.EntryMetadata{
 		Title:       in.Title,
 		Link:        link,
 		Description: in.Description,
+		Body:        body,
 	}
 	entry, err := domain.NewEntry(src.ID, meta)
 	if err != nil {
 		return nil, err
 	}
 
-	existing, err := s.repo.GetEntryByLink(ctx, link)
-	if err == nil {
-		return &SubmitToPushSourceResult{Entry: existing, Outcome: SubmitOutcomeAlreadyExists}, nil
-	}
-	if !isNotFound(err) {
-		return nil, err
+	if link != "" {
+		existing, err := s.repo.GetEntryByLink(ctx, link)
+		if err == nil {
+			return &SubmitToPushSourceResult{Entry: existing, Outcome: SubmitOutcomeAlreadyExists}, nil
+		}
+		if !isNotFound(err) {
+			return nil, err
+		}
 	}
 
 	// Re-check destination so a deactivate racing the write is rejected.
@@ -101,10 +106,10 @@ func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceI
 	if err == nil {
 		return &SubmitToPushSourceResult{Entry: created, Outcome: SubmitOutcomeCreated}, nil
 	}
-	if !isConflict(err) {
+	if link == "" || !isConflict(err) {
 		return nil, err
 	}
-	existing, err = s.repo.GetEntryByLink(ctx, link)
+	existing, err := s.repo.GetEntryByLink(ctx, link)
 	if err != nil {
 		return nil, err
 	}

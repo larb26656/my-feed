@@ -22,7 +22,7 @@ func TestNewEntryTrimsMetadata(t *testing.T) {
 	sourceID := uuid.New()
 	thumbnail := "https://example.test/photo.png"
 	published := time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC)
-	metadata := domain.EntryMetadata{Title: " News ", Link: " https://example.test/a ", Description: " Summary ", Thumbnail: &thumbnail, PublishedAt: &published}
+	metadata := domain.EntryMetadata{Title: " News ", Link: " https://example.test/a ", Description: " Summary ", Body: " # Hello ", Thumbnail: &thumbnail, PublishedAt: &published}
 
 	// Act
 	entry, err := domain.NewEntry(sourceID, metadata)
@@ -32,8 +32,18 @@ func TestNewEntryTrimsMetadata(t *testing.T) {
 	require.Equal(t, "News", entry.Title)
 	require.Equal(t, "https://example.test/a", entry.Link)
 	require.Equal(t, "Summary", entry.Description)
+	require.Equal(t, "# Hello", entry.Body)
 	require.Equal(t, &thumbnail, entry.Thumbnail)
 	require.Equal(t, &published, entry.PublishedAt)
+}
+
+func TestRefreshMetadataPreservesBody(t *testing.T) {
+	entry := newEntry(t)
+	entry.Body = "# Keep"
+	err := entry.RefreshMetadata(domain.EntryMetadata{Title: "Updated", Link: entry.Link, Description: "New", Body: "# Ignore"})
+	require.NoError(t, err)
+	require.Equal(t, "# Keep", entry.Body)
+	require.Equal(t, "Updated", entry.Title)
 }
 
 func TestNewEntryHasAnIdentityAndStartsUnreadAndUnsaved(t *testing.T) {
