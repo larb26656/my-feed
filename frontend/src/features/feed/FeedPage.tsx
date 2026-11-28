@@ -1,49 +1,49 @@
 import { Link } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { useState } from "react";
 import { NoDataState } from "#/components/NoDataState";
 import { PullToRefresh } from "#/components/PullToRefresh";
 import { buttonVariants } from "#/components/ui/button";
-import { useEntries } from "#/hooks/queries";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
+import { useFeed } from "#/hooks/queries";
 import { FeedEntries } from "./FeedEntries";
-import { FeedSort } from "./FeedSort";
-import { useFeedSort } from "./useFeedSort";
 
 export function FeedPage() {
-	const sort = useFeedSort("publishedAtSort");
-	const query = useEntries({
-		sortField: sort.sortField,
-		sortDirection: sort.sortDirection,
-	});
+	const [mode, setMode] = useState<"newest" | "oldest">("newest");
+	const [generation, setGeneration] = useState(0);
+	const query = useFeed(mode, generation);
 	return (
 		<PullToRefresh onRefresh={() => query.refetch()}>
 			<section className="mx-auto max-w-6xl md:px-5 md:py-7">
 				<h1 className="sr-only">My Feed</h1>
-				<div className="mb-4 flex items-center justify-end gap-3 px-4 py-2 md:px-0">
-					<FeedSort {...sort} />
-					<div className="h-6 border-l border-border/70" aria-hidden="true" />
-					<Link
-						to="/record-link"
-						aria-label="Save Link"
-						className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-					>
-						<Plus />
-					</Link>
-				</div>
-				<FeedEntries
-					query={query}
-					emptyState={
-						<NoDataState
-							illustration="feed"
-							title="Nothing to read yet"
-							description="Add sources to follow or save links you want to read here"
-							action={
-								<Link to="/record-link" className={buttonVariants()}>
-									Save Link
-								</Link>
+				<Tabs
+					value={mode}
+					onValueChange={(value) => {
+						setMode(value as "newest" | "oldest");
+						setGeneration((n) => n + 1);
+					}}
+				>
+					<TabsList className="mx-4 md:mx-0">
+						<TabsTrigger value="newest">Newest first</TabsTrigger>
+						<TabsTrigger value="oldest">Oldest first</TabsTrigger>
+					</TabsList>
+					<TabsContent value={mode}>
+						<FeedEntries
+							query={query}
+							emptyState={
+								<NoDataState
+									illustration="feed"
+									title="Nothing to read yet"
+									description="Add sources to follow or save links you want to read here"
+									action={
+										<Link to="/record-link" className={buttonVariants()}>
+											Save Link
+										</Link>
+									}
+								/>
 							}
 						/>
-					}
-				/>
+					</TabsContent>
+				</Tabs>
 			</section>
 		</PullToRefresh>
 	);

@@ -279,48 +279,8 @@ test("keeps Saved entries in saved-time order from the API", async () => {
 	);
 });
 
-test("requests the selected sort direction from the API", async () => {
-	const calls: string[] = [];
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (url: string) => {
-			calls.push(url);
-			if (url.includes("/sources/")) return okJson([]);
-			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
-			return okJson([], { pageSize: 10 });
-		}),
-	);
-	const client = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	render(
-		<QueryClientProvider client={client}>
-			<FeedProvider>
-				<FeedPage />
-			</FeedProvider>
-		</QueryClientProvider>,
-	);
-	await waitFor(() =>
-		expect(calls.some((url) => url.includes("publishedAtSort=desc"))).toBe(
-			true,
-		),
-	);
-	await userEvent
-		.setup()
-		.click(screen.getByRole("combobox", { name: "Sort entries" }));
-	await userEvent
-		.setup()
-		.click(await screen.findByRole("option", { name: "Oldest first" }));
-	await waitFor(() =>
-		expect(calls.some((url) => url.includes("publishedAtSort=asc"))).toBe(true),
-	);
-	expect(
-		screen.queryByRole("combobox", { name: "Sort entries by" }),
-	).toBeNull();
-});
-
 test.each([
-	{ name: "Feed", page: <FeedPage />, hasAdd: true },
+	{ name: "Feed", page: <FeedPage />, hasAdd: false },
 	{ name: "Saved", page: <SavedPage />, hasAdd: false },
 	{ name: "Source", page: <SourceFeedPage sourceId="news" />, hasAdd: false },
 ])("shows the appropriate toolbar on $name", async ({ name, page, hasAdd }) => {
@@ -343,7 +303,10 @@ test.each([
 			<FeedProvider>{page}</FeedProvider>
 		</QueryClientProvider>,
 	);
-	expect(screen.getByRole("combobox", { name: "Sort entries" })).toBeTruthy();
+	if (name === "Feed")
+		expect(screen.getByRole("tab", { name: "Newest first" })).toBeTruthy();
+	else
+		expect(screen.getByRole("combobox", { name: "Sort entries" })).toBeTruthy();
 	expect(Boolean(screen.queryByLabelText("Save Link"))).toBe(hasAdd);
 	await screen.findByText(
 		name === "Saved" ? "No saved entries yet" : "Nothing to read yet",
@@ -352,11 +315,11 @@ test.each([
 	expect(empty.textContent).toContain(
 		name === "Saved" ? "No saved entries yet" : "Nothing to read yet",
 	);
-	expect(Boolean(empty.querySelector("a"))).toBe(hasAdd);
+	expect(Boolean(empty.querySelector("a"))).toBe(name === "Feed");
 });
 
 test.each([
-	{ name: "Feed toolbar", page: <FeedPage />, target: "Sort entries" },
+	{ name: "Feed toolbar", page: <FeedPage />, target: "Newest first" },
 	{ name: "Saved toolbar", page: <SavedPage />, target: "Sort entries" },
 	{
 		name: "Source header",
@@ -393,4 +356,33 @@ test.each([
 	fireEvent.touchMove(element, { touches: [{ clientX: 0, clientY: 180 }] });
 	fireEvent.touchEnd(element);
 	await waitFor(() => expect(entryRequests).toBeGreaterThan(before));
+});
+
+test("switches chronological Feed modes", async () => {
+	const calls: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			calls.push(url);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("/feed?mode=newest"))).toBe(true),
+	);
+	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("/feed?mode=oldest"))).toBe(true),
+	);
 });

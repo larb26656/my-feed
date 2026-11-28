@@ -828,3 +828,45 @@ func TestLinkComparisonTrimsWhitespaceButPreservesQueryStrings(t *testing.T) {
 	require.NotEqual(t, first.ID, different.ID)
 	require.Equal(t, "https://example.test/a?version=1", first.Link)
 }
+
+func TestFeedDefaultsToNewestAndRejectsInvalidModes(t *testing.T) {
+	router := api.New(t)
+	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed", nil, 200))
+	require.Empty(t, page.Data)
+	testkit.Request(t, router, "GET", "/api/v1/feed?mode=invalid", nil, 400)
+}
+
+func TestFeedChronologicalPaginationAndCursorIsolation(t *testing.T) {
+	router := api.New(t)
+	source := rssSource(t, router)
+	var tied []string
+	for i := 0; i < 2; i++ {
+		e := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Tied", "link": fmt.Sprintf("https://example.test/tie-%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
+		tied = append(tied, e.ID)
+	}
+	sort.Strings(tied)
+	newer := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Newer", "link": "https://example.test/newer", "publishedAt": "2026-01-01T00:00:00Z"}, 201))
+	unknown := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Unknown", "link": "https://example.test/unknown"}, 201))
+	for _, tc := range []struct {
+		mode     string
+		expected []string
+	}{{"newest", []string{newer.ID, tied[0], tied[1], unknown.ID}}, {"oldest", []string{tied[0], tied[1], newer.ID, unknown.ID}}} {
+		first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+tc.mode+"&pageSize=2", nil, 200))
+		require.Equal(t, tc.expected[:2], idsOf(first.Data))
+		require.NotEmpty(t, first.Meta.NextCursor)
+		cursor := url.QueryEscape(first.Meta.NextCursor)
+		second := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+tc.mode+"&pageSize=2&cursor="+cursor, nil, 200))
+		require.Equal(t, tc.expected[2:], idsOf(second.Data))
+		require.Empty(t, second.Meta.NextCursor)
+		other := "oldest"
+		if tc.mode == other {
+			other = "newest"
+		}
+		require.Equal(t, "VALIDATION", decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+other+"&cursor="+cursor, nil, 400)).Code)
+		testkit.Request(t, router, "GET", "/api/v1/entries?cursor="+cursor, nil, 400)
+	}
+	entries := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries?pageSize=1", nil, 200))
+	for _, query := range []string{"pageSize=0", "pageSize=101", "cursor=bad", "cursor=" + url.QueryEscape(entries.Meta.NextCursor)} {
+		require.Equal(t, "VALIDATION", decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?"+query, nil, 400)).Code)
+	}
+}

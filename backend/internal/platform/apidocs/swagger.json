@@ -1471,6 +1471,70 @@
                 ]
             }
         },
+        "/api/v1/feed": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Feed mode",
+                        "in": "query",
+                        "name": "mode",
+                        "schema": {
+                            "default": "newest",
+                            "enum": [
+                                "newest",
+                                "oldest"
+                            ],
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Continuation cursor",
+                        "in": "query",
+                        "name": "cursor",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "pageSize",
+                        "schema": {
+                            "default": 10,
+                            "maximum": 100,
+                            "minimum": 1,
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/internal_modules_entry_adapter_http.CursorResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    }
+                },
+                "summary": "List the chronological Feed",
+                "tags": [
+                    "Feed"
+                ]
+            }
+        },
         "/api/v1/fetch-jobs": {
             "get": {
                 "parameters": [

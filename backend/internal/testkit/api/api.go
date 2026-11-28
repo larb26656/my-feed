@@ -67,6 +67,8 @@ func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.
 	sources.SetSourceTypes(typeRegistry)
 	sources.SetObtainer(typeRegistry)
 	typehttp.RegisterRoutes(router.Group("/api/v1"), typeRegistry)
-	entryhttp.NewHandler(entries).RegisterRoutes(router.Group("/api/v1/entries"))
+	entryHandler := entryhttp.NewHandler(entries)
+	entryHandler.RegisterRoutes(router.Group("/api/v1/entries"))
+	entryHandler.RegisterFeedRoutes(router.Group("/api/v1"))
 	return router, pool.DB
 }

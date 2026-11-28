@@ -2,7 +2,9 @@ package http
 
 import (
 	"context"
+	"encoding/base64"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -32,6 +34,68 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/:id/clear-read", h.clearEntryRead)
 	r.POST("/:id/save", h.markEntrySaved)
 	r.POST("/:id/clear-save", h.clearEntrySaved)
+}
+
+// RegisterFeedRoutes mounts the reader's chronological Feed.
+func (h *Handler) RegisterFeedRoutes(r *gin.RouterGroup) {
+	r.GET("/feed", h.listFeed)
+}
+
+// @Summary List the chronological Feed
+// @Tags Feed
+// @Produce json
+// @Param mode query string false "Feed mode" Enums(newest, oldest) default(newest)
+// @Param cursor query string false "Continuation cursor"
+// @Param pageSize query int false "Page size" minimum(1) maximum(100) default(10)
+// @Success 200 {object} CursorResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Router /api/v1/feed [get]
+func (h *Handler) listFeed(c *gin.Context) {
+	req := httpx.NewCursorPageOption()
+	if err := c.ShouldBindQuery(&req); err != nil {
+		_ = c.Error(apperr.InvalidInput.Wrap(err, "Invalid Feed query"))
+		return
+	}
+	mode := c.DefaultQuery("mode", "newest")
+	if mode != "newest" && mode != "oldest" {
+		_ = c.Error(apperr.InvalidInput.New("Invalid Feed mode"))
+		return
+	}
+	input := service.ListEntriesInput{PageSize: &req.PageSize}
+	input.Sort.PublishedAtSort = "desc"
+	if mode == "oldest" {
+		input.Sort.PublishedAtSort = "asc"
+	}
+	if req.Cursor != "" {
+		decoded, err := base64.RawURLEncoding.DecodeString(req.Cursor)
+		prefix := "feed:" + mode + ":"
+		if err != nil || !strings.HasPrefix(string(decoded), prefix) {
+			_ = c.Error(apperr.InvalidInput.New("Invalid Feed cursor"))
+			return
+		}
+		req.Cursor = strings.TrimPrefix(string(decoded), prefix)
+		if req.Cursor == "" {
+			_ = c.Error(apperr.InvalidInput.New("Invalid Feed cursor"))
+			return
+		}
+	}
+	if req.Cursor != "" {
+		input.Cursor = &req.Cursor
+	}
+	page, err := h.svc.ListEntries(c.Request.Context(), input)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	items := make([]entryResponse, 0, len(page.Entries))
+	for _, entry := range page.Entries {
+		items = append(items, toEntryResponse(entry))
+	}
+	var next string
+	if page.NextCursor != nil {
+		next = base64.RawURLEncoding.EncodeToString([]byte("feed:" + mode + ":" + *page.NextCursor))
+	}
+	c.JSON(http.StatusOK, httpx.Cursor(items, req.PageSize, next))
 }
 
 // @Summary Count saved Entries

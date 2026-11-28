@@ -29,6 +29,21 @@ export function useEntries(filters: EntryFilters) {
 	});
 }
 
+export function useFeed(mode: "newest" | "oldest", generation: number) {
+	return useInfiniteQuery({
+		queryKey: [...entryKeys.root, "feed", mode, generation],
+		initialPageParam: null as string | null,
+		queryFn: async ({ pageParam }): Promise<EntryPage> => {
+			const params = new URLSearchParams({ mode });
+			if (pageParam) params.set("cursor", pageParam);
+			const result = await api<Entry[], EntryPage["meta"]>(`/feed?${params}`);
+			return { data: result.data, meta: result.meta ?? { pageSize: 10 } };
+		},
+		getNextPageParam: (last) => last.meta.nextCursor || undefined,
+		refetchOnMount: "always",
+	});
+}
+
 export function useSavedCount() {
 	return useQuery({
 		queryKey: entryKeys.savedCount,
