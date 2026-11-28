@@ -207,17 +207,25 @@ func linkArg(link string) any {
 	return link
 }
 
-func (r *Repository) ListBalanced(ctx context.Context, initial time.Time, after *repository.BalancedPosition, limit int) ([]repository.BalancedRow, error) {
+// Changing these ranking parameters requires a new balanced cursor version.
+const (
+	recentWindow  = 48 * time.Hour
+	rankingWindow = 6 * time.Hour
+	penalty       = 15 * time.Minute
+	maxPenalty    = 2 * time.Hour
+)
+
+func (r *Repository) ListBalanced(ctx context.Context, initial time.Time, after *repository.BalancedFeedCursor, limit int) ([]repository.BalancedRow, error) {
 	query := `WITH eligible AS (SELECT *, COALESCE(published_at, created_at) AS sort_at FROM entries WHERE created_at <= ?),
- recent AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY source_id ORDER BY sort_at DESC, id ASC) AS source_rank FROM eligible WHERE sort_at >= ?),
- ordered AS (SELECT *, 0 AS feed_group FROM recent UNION ALL SELECT *, 0 AS source_rank, 1 AS feed_group FROM eligible WHERE sort_at < ?)
- SELECT ` + entryColumns + `, feed_group, source_rank, sort_at FROM ordered`
-	args := []any{initial.UnixNano(), initial.Add(-7 * 24 * time.Hour).UnixNano(), initial.Add(-7 * 24 * time.Hour).UnixNano()}
+ recent AS (SELECT *, ROW_NUMBER() OVER (PARTITION BY source_id, sort_at / ? ORDER BY sort_at DESC, id ASC) AS source_rank FROM eligible WHERE sort_at >= ?),
+ ordered AS (SELECT *, 0 AS feed_group, sort_at - MIN(MIN(source_rank - 1, ? / ? + 1) * ?, ?) AS score FROM recent UNION ALL SELECT *, 0 AS source_rank, 1 AS feed_group, sort_at AS score FROM eligible WHERE sort_at < ?)
+ SELECT ` + entryColumns + `, feed_group, score, sort_at FROM ordered`
+	args := []any{initial.UnixNano(), int64(rankingWindow), initial.Add(-recentWindow).UnixNano(), int64(maxPenalty), int64(penalty), int64(penalty), int64(maxPenalty), initial.Add(-recentWindow).UnixNano()}
 	if after != nil {
-		query += ` WHERE feed_group > ? OR (feed_group = ? AND (source_rank > ? OR (source_rank = ? AND (sort_at < ? OR (sort_at = ? AND id > ?)))))`
-		args = append(args, after.Group, after.Group, after.Rank, after.Rank, after.SortAt.UnixNano(), after.SortAt.UnixNano(), after.ID.String())
+		query += ` WHERE feed_group > ? OR (feed_group = ? AND (score < ? OR (score = ? AND (sort_at < ? OR (sort_at = ? AND id > ?)))))`
+		args = append(args, after.Group, after.Group, after.Score, after.Score, after.SortAt.UnixNano(), after.SortAt.UnixNano(), after.ID.String())
 	}
-	query += ` ORDER BY feed_group ASC, source_rank ASC, sort_at DESC, id ASC LIMIT ?`
+	query += ` ORDER BY feed_group ASC, score DESC, sort_at DESC, id ASC LIMIT ?`
 	args = append(args, limit)
 	rows, err := r.q.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -226,23 +234,23 @@ func (r *Repository) ListBalanced(ctx context.Context, initial time.Time, after 
 	defer func() { _ = rows.Close() }()
 	out := make([]repository.BalancedRow, 0, limit)
 	for rows.Next() {
-		var group, rank int
-		var sortAt int64
-		e, err := scanEntry(balancedScanner{rows, &group, &rank, &sortAt})
+		var group int
+		var score, sortAt int64
+		e, err := scanEntry(balancedScanner{rows, &group, &score, &sortAt})
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, repository.BalancedRow{Entry: e, Position: repository.BalancedPosition{Initial: initial, Group: group, Rank: rank, SortAt: time.Unix(0, sortAt).UTC(), ID: e.ID}})
+		out = append(out, repository.BalancedRow{Entry: e, Position: repository.BalancedFeedCursor{Initial: initial, Group: group, Score: score, SortAt: time.Unix(0, sortAt).UTC(), ID: e.ID}})
 	}
 	return out, rows.Err()
 }
 
 type balancedScanner struct {
-	rows        *sql.Rows
-	group, rank *int
-	sortAt      *int64
+	rows          *sql.Rows
+	group         *int
+	score, sortAt *int64
 }
 
 func (s balancedScanner) Scan(dest ...any) error {
-	return s.rows.Scan(append(dest, s.group, s.rank, s.sortAt)...)
+	return s.rows.Scan(append(dest, s.group, s.score, s.sortAt)...)
 }

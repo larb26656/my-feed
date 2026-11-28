@@ -19,6 +19,8 @@ type Repository interface {
 
 Keep repository method signatures in `repository.go`. Place input types such as list criteria, sort options, and cursor positions in `request.go`. Place dedicated result types in `response.go` when needed; methods can return domain types directly without a separate response file.
 
+Name a decoded repository cursor position for the list or feed it belongs to, with a `Cursor` suffix, such as `EntryListCursor` or `BalancedFeedCursor`. It contains the ordering and snapshot values needed to continue the query; the encoded API cursor token can also carry version, filter, and sort information.
+
 Criteria describe filters only. Define sort options as a separate type and pass criteria and sort separately to list methods. Keep cursor and pagination inputs separate as well. The service applies defaults and validates sort values before calling the repository.
 
 ## SQLite adapter

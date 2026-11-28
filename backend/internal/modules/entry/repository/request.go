@@ -28,15 +28,16 @@ type EntryListCriteria struct {
 	SavedOnly bool       `json:"savedOnly"`
 }
 
-type BalancedPosition struct {
+// BalancedFeedCursor is the decoded position and snapshot of the balanced Feed.
+type BalancedFeedCursor struct {
 	Initial time.Time `json:"initial"`
 	Group   int       `json:"group"`
-	Rank    int       `json:"rank"`
+	Score   int64     `json:"score"`
 	SortAt  time.Time `json:"sortAt"`
 	ID      uuid.UUID `json:"id"`
 }
 
 type BalancedRow struct {
 	Entry    *domain.Entry
-	Position BalancedPosition
+	Position BalancedFeedCursor
 }

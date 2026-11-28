@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/larb26656/my-feed/backend/internal/testkit/api"
@@ -885,10 +886,17 @@ func TestBalancedFeedRanksSourcesAndContinuesIntoHistory(t *testing.T) {
 	b1 := add(b, "b1", now.Add(-3*time.Hour))
 	old := add(b, "old", now.Add(-8*24*time.Hour))
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?pageSize=2", nil, 200))
-	require.Equal(t, []string{a1, b1}, idsOf(first.Data))
+	require.Equal(t, []string{a1, a2}, idsOf(first.Data))
 	second := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced&pageSize=2&cursor="+url.QueryEscape(first.Meta.NextCursor), nil, 200))
-	require.Equal(t, []string{a2, old}, idsOf(second.Data))
+	require.Equal(t, []string{b1, old}, idsOf(second.Data))
 	require.Empty(t, second.Meta.NextCursor)
+}
+
+func TestBalancedFeedRejectsLegacyCursor(t *testing.T) {
+	router := api.New(t)
+	legacy, err := cursor.Encode(map[string]any{"version": 1, "mode": "balanced", "position": map[string]any{"initial": time.Now().UTC(), "group": 0, "rank": 1, "sortAt": time.Now().UTC(), "id": uuid.New()}})
+	require.NoError(t, err)
+	require.Equal(t, "VALIDATION", decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?cursor="+url.QueryEscape(legacy), nil, 400)).Code)
 }
 
 func TestBalancedFeedKeepsSnapshotAndTiesAcrossPages(t *testing.T) {

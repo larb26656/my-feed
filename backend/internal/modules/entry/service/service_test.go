@@ -161,7 +161,7 @@ type balancedRepo struct {
 	err error
 }
 
-func (r balancedRepo) ListBalanced(context.Context, time.Time, *repository.BalancedPosition, int) ([]repository.BalancedRow, error) {
+func (r balancedRepo) ListBalanced(context.Context, time.Time, *repository.BalancedFeedCursor, int) ([]repository.BalancedRow, error) {
 	return nil, r.err
 }
 

@@ -304,7 +304,7 @@ test.each([
 		</QueryClientProvider>,
 	);
 	if (name === "Feed")
-		expect(screen.getByRole("tab", { name: "Newest first" })).toBeTruthy();
+		expect(screen.getByRole("tab", { name: "Newest" })).toBeTruthy();
 	else
 		expect(screen.getByRole("combobox", { name: "Sort entries" })).toBeTruthy();
 	expect(Boolean(screen.queryByLabelText("Save Link"))).toBe(hasAdd);
@@ -319,7 +319,7 @@ test.each([
 });
 
 test.each([
-	{ name: "Feed toolbar", page: <FeedPage />, target: "Balanced by source" },
+	{ name: "Feed toolbar", page: <FeedPage />, target: "Balanced" },
 	{ name: "Saved toolbar", page: <SavedPage />, target: "Sort entries" },
 	{
 		name: "Source header",
@@ -382,15 +382,13 @@ test("switches Feed modes", async () => {
 		expect(calls.some((url) => url.includes("/feed?mode=balanced"))).toBe(true),
 	);
 	expect(
-		screen
-			.getByRole("tab", { name: "Balanced by source" })
-			.getAttribute("aria-selected"),
+		screen.getByRole("tab", { name: "Balanced" }).getAttribute("aria-selected"),
 	).toBe("true");
-	await userEvent.click(screen.getByRole("tab", { name: "Newest first" }));
+	await userEvent.click(screen.getByRole("tab", { name: "Newest" }));
 	await waitFor(() =>
 		expect(calls.some((url) => url.includes("/feed?mode=newest"))).toBe(true),
 	);
-	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
+	await userEvent.click(screen.getByRole("tab", { name: "Oldest" }));
 	await waitFor(() =>
 		expect(calls.some((url) => url.includes("/feed?mode=oldest"))).toBe(true),
 	);
@@ -446,9 +444,7 @@ test("continues Balanced pages and starts over when switching modes", async () =
 			</FeedProvider>
 		</QueryClientProvider>,
 	);
-	await userEvent.click(
-		screen.getByRole("tab", { name: "Balanced by source" }),
-	);
+	await userEvent.click(screen.getByRole("tab", { name: "Balanced" }));
 	expect(await screen.findByText("First entry")).toBeTruthy();
 	await userEvent.click(screen.getByRole("button", { name: "Load more" }));
 	expect(await screen.findByText("Second entry")).toBeTruthy();
@@ -469,7 +465,7 @@ test("continues Balanced pages and starts over when switching modes", async () =
 		),
 	).toBe(true);
 	const beforeRefresh = calls.length;
-	const tab = screen.getByRole("tab", { name: "Balanced by source" });
+	const tab = screen.getByRole("tab", { name: "Balanced" });
 	fireEvent.touchStart(tab, { touches: [{ clientX: 0, clientY: 0 }] });
 	fireEvent.touchMove(tab, { touches: [{ clientX: 0, clientY: 180 }] });
 	fireEvent.touchEnd(tab);
@@ -481,10 +477,8 @@ test("continues Balanced pages and starts over when switching modes", async () =
 			.filter((url) => url.includes("/feed?"))
 			.every((url) => !url.includes("cursor=")),
 	).toBe(true);
-	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
-	await userEvent.click(
-		screen.getByRole("tab", { name: "Balanced by source" }),
-	);
+	await userEvent.click(screen.getByRole("tab", { name: "Oldest" }));
+	await userEvent.click(screen.getByRole("tab", { name: "Balanced" }));
 	await waitFor(() =>
 		expect(
 			calls.filter(

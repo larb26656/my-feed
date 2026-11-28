@@ -282,22 +282,27 @@ func (s *Service) ListFeed(ctx context.Context, in ListFeedInput) (*ListEntriesR
 }
 
 type balancedCursorPayload struct {
-	Version  int                         `json:"version"`
-	Mode     string                      `json:"mode"`
-	Position repository.BalancedPosition `json:"position"`
+	Version  int                           `json:"version"`
+	Mode     string                        `json:"mode"`
+	Position repository.BalancedFeedCursor `json:"position"`
 }
 
-func encodeBalancedCursor(position repository.BalancedPosition) (string, error) {
-	return cursor.Encode(balancedCursorPayload{Version: 1, Mode: "balanced", Position: position})
+func encodeBalancedCursor(position repository.BalancedFeedCursor) (string, error) {
+	return cursor.Encode(balancedCursorPayload{Version: 2, Mode: "balanced", Position: position})
 }
 
-func decodeBalancedCursor(token string) (*repository.BalancedPosition, error) {
+func decodeBalancedCursor(token string) (*repository.BalancedFeedCursor, error) {
 	var payload balancedCursorPayload
-	if err := cursor.Decode(token, &payload); err != nil || payload.Version != 1 || payload.Mode != "balanced" {
+	var fields struct {
+		Position struct {
+			Score *int64 `json:"score"`
+		} `json:"position"`
+	}
+	if err := cursor.Decode(token, &payload); err != nil || cursor.Decode(token, &fields) != nil || fields.Position.Score == nil || payload.Version != 2 || payload.Mode != "balanced" {
 		return nil, apperr.InvalidInput.New("Invalid Feed cursor")
 	}
 	p := payload.Position
-	if p.Initial.IsZero() || p.SortAt.IsZero() || p.ID == uuid.Nil || p.Group < 0 || p.Group > 1 || (p.Group == 0 && p.Rank < 1) || (p.Group == 1 && p.Rank != 0) {
+	if p.Initial.IsZero() || p.SortAt.IsZero() || p.ID == uuid.Nil || p.Group < 0 || p.Group > 1 || p.Score > p.SortAt.UnixNano() || (p.Group == 1 && p.Score != p.SortAt.UnixNano()) {
 		return nil, apperr.InvalidInput.New("Invalid Feed cursor")
 	}
 	return &p, nil
@@ -305,7 +310,7 @@ func decodeBalancedCursor(token string) (*repository.BalancedPosition, error) {
 
 func (s *Service) listBalanced(ctx context.Context, in ListFeedInput) (*ListEntriesResult, error) {
 	initial := time.Now().UTC()
-	var after *repository.BalancedPosition
+	var after *repository.BalancedFeedCursor
 	if in.Cursor != "" {
 		decoded, err := decodeBalancedCursor(in.Cursor)
 		if err != nil {

@@ -30,6 +30,86 @@ func entryRepository(t *testing.T) (*Repository, *sourcedomain.Source) {
 	return NewRepository(pool.DB), source
 }
 
+func TestBalancedRankingAndPagination(t *testing.T) {
+	ctx := context.Background()
+	repo, source := entryRepository(t)
+	other, err := sourcedomain.NewRSSSource("Other", "https://example.test/other")
+	require.NoError(t, err)
+	// The adapter and source repository share the same database.
+	_, err = repo.q.ExecContext(ctx, `INSERT INTO sources (id, name, type, config, key, rss_url, active, created_at, updated_at) VALUES (?, ?, 'rss', '{}', ?, ?, 1, ?, ?)`, other.ID.String(), other.Name, other.ID.String(), "https://example.test/other", int64(1), int64(1))
+	require.NoError(t, err)
+	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
+	add := func(src uuid.UUID, title string, published *time.Time, created time.Time) *entrydomain.Entry {
+		t.Helper()
+		e, err := entrydomain.NewEntry(src, entrydomain.EntryMetadata{Title: title, Link: "https://example.test/" + title, PublishedAt: published})
+		require.NoError(t, err)
+		e.CreatedAt, e.UpdatedAt = created, created
+		_, err = repo.CreateEntry(ctx, e)
+		require.NoError(t, err)
+		return e
+	}
+	at := func(hours, minutes int) *time.Time {
+		v := time.Date(2025, 1, 3, hours, minutes, 0, 0, time.UTC)
+		return &v
+	}
+	created := initial.Add(-time.Minute)
+	var high []*entrydomain.Entry
+	for i := 0; i < 12; i++ {
+		high = append(high, add(source.ID, fmt.Sprintf("high-%d", i), at(11, 59-i), created))
+	}
+	otherEntry := add(other.ID, "other", at(11, 43), created)
+	reset := add(source.ID, "reset", at(12, 0), created)
+	previousBucket := add(source.ID, "previous-bucket", at(5, 59), created)
+	withoutPublished := add(other.ID, "no-published", nil, initial.Add(-time.Hour))
+	boundary := initial.Add(-48 * time.Hour)
+	boundaryEntry := add(source.ID, "boundary", &boundary, created)
+	older := boundary.Add(-time.Second)
+	oldEntry := add(source.ID, "older", &older, created)
+	oldest := older.Add(-time.Hour)
+	oldestEntry := add(other.ID, "oldest", &oldest, created)
+	all, err := repo.ListBalanced(ctx, initial, nil, 100)
+	require.NoError(t, err)
+	positions := make(map[uuid.UUID]repository.BalancedFeedCursor)
+	order := make(map[uuid.UUID]int)
+	for i, row := range all {
+		positions[row.Entry.ID] = row.Position
+		order[row.Entry.ID] = i
+	}
+	require.Equal(t, high[0].PublishedAt.UnixNano(), positions[high[0].ID].Score)
+	require.Equal(t, high[1].PublishedAt.Add(-15*time.Minute).UnixNano(), positions[high[1].ID].Score)
+	require.Equal(t, high[11].PublishedAt.Add(-2*time.Hour).UnixNano(), positions[high[11].ID].Score)
+	require.Less(t, order[high[1].ID], order[otherEntry.ID])
+	require.Equal(t, positions[high[1].ID].Score, positions[otherEntry.ID].Score)
+	require.Less(t, order[otherEntry.ID], order[high[2].ID])
+	require.Equal(t, otherEntry.PublishedAt.UnixNano(), positions[otherEntry.ID].Score)
+	require.Equal(t, reset.PublishedAt.UnixNano(), positions[reset.ID].Score)
+	require.Equal(t, previousBucket.PublishedAt.UnixNano(), positions[previousBucket.ID].Score)
+	require.Equal(t, withoutPublished.CreatedAt.UnixNano(), positions[withoutPublished.ID].SortAt.UnixNano())
+	require.Equal(t, 0, positions[boundaryEntry.ID].Group)
+	require.Equal(t, 1, positions[oldEntry.ID].Group)
+	require.Less(t, order[boundaryEntry.ID], order[oldEntry.ID])
+	require.Less(t, order[oldEntry.ID], order[oldestEntry.ID])
+	var paged []uuid.UUID
+	var after *repository.BalancedFeedCursor
+	for {
+		rows, err := repo.ListBalanced(ctx, initial, after, 3)
+		require.NoError(t, err)
+		if len(rows) == 0 {
+			break
+		}
+		for _, row := range rows {
+			paged = append(paged, row.Entry.ID)
+		}
+		position := rows[len(rows)-1].Position
+		after = &position
+	}
+	var expected []uuid.UUID
+	for _, row := range all {
+		expected = append(expected, row.Entry.ID)
+	}
+	require.Equal(t, expected, paged)
+}
+
 func TestSQLiteRejectsAnEntryWhoseSourceDoesNotExist(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
