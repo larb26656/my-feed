@@ -34,6 +34,41 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/:id/clear-save", h.clearEntrySaved)
 }
 
+// RegisterFeedRoutes mounts the reader's chronological Feed.
+func (h *Handler) RegisterFeedRoutes(r *gin.RouterGroup) {
+	r.GET("/feed", h.listFeed)
+}
+
+// @Summary List the chronological Feed
+// @Tags Feed
+// @Produce json
+// @Param mode query string false "Feed mode" Enums(balanced, newest, oldest) default(balanced)
+// @Param cursor query string false "Continuation cursor"
+// @Param pageSize query int false "Page size" minimum(1) maximum(100) default(10)
+// @Success 200 {object} CursorResponse
+// @Failure 400 {object} httpx.ErrorResponse
+// @Router /api/v1/feed [get]
+func (h *Handler) listFeed(c *gin.Context) {
+	req := listFeedQuery{CursorPageOption: httpx.NewCursorPageOption(), Mode: "balanced"}
+	if !httpx.BindQuery(c, &req) {
+		return
+	}
+	page, err := h.svc.ListFeed(c.Request.Context(), req.input())
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	items := make([]entryResponse, 0, len(page.Entries))
+	for _, entry := range page.Entries {
+		items = append(items, toEntryResponse(entry))
+	}
+	var next string
+	if page.NextCursor != nil {
+		next = *page.NextCursor
+	}
+	c.JSON(http.StatusOK, httpx.Cursor(items, req.PageSize, next))
+}
+
 // @Summary Count saved Entries
 // @Tags Entries
 // @Produce json
@@ -153,8 +188,7 @@ func (h *Handler) getEntry(c *gin.Context) {
 // @Router /api/v1/entries [get]
 func (h *Handler) listEntries(c *gin.Context) {
 	req := listEntriesQuery{CursorPageOption: httpx.NewCursorPageOption()}
-	if err := c.ShouldBindQuery(&req); err != nil {
-		_ = c.Error(apperr.InvalidInput.Wrap(err, "Invalid Entry query"))
+	if !httpx.BindQuery(c, &req) {
 		return
 	}
 	page, err := h.svc.ListEntries(c.Request.Context(), req.input())

@@ -15,9 +15,18 @@ type validationField struct {
 
 // InvalidRequest converts a Gin binding error into a client-safe application error.
 func InvalidRequest(err error) *apperr.AppError {
+	return invalidBinding(err, "Invalid JSON body")
+}
+
+// InvalidQuery converts a query binding error into a client-safe application error.
+func InvalidQuery(err error) *apperr.AppError {
+	return invalidBinding(err, "Invalid query parameters")
+}
+
+func invalidBinding(err error, invalidMessage string) *apperr.AppError {
 	var validationErrors validator.ValidationErrors
 	if !errors.As(err, &validationErrors) {
-		return apperr.InvalidInput.Wrap(err, "Invalid JSON body")
+		return apperr.InvalidInput.Wrap(err, invalidMessage)
 	}
 
 	fields := make([]validationField, 0, len(validationErrors))

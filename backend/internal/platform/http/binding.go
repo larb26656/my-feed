@@ -11,3 +11,12 @@ func BindJSON(c *gin.Context, dst any) bool {
 
 	return true
 }
+
+// BindQuery binds and validates query parameters, passing failures to error middleware.
+func BindQuery(c *gin.Context, dst any) bool {
+	if err := c.ShouldBindQuery(dst); err != nil {
+		_ = c.Error(InvalidQuery(err))
+		return false
+	}
+	return true
+}

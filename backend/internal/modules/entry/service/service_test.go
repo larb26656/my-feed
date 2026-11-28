@@ -155,3 +155,26 @@ func TestIngestionRejectsMissingTitleEvenWhenAnotherSourceOwnsLink(t *testing.T)
 	_, err = service.New(repo, rssLookup{id: incoming}).IngestEntry(context.Background(), service.IngestEntryInput{SourceID: incoming, Title: "  ", Link: existing.Link})
 	require.Error(t, err)
 }
+
+type balancedRepo struct {
+	repository.Repository
+	err error
+}
+
+func (r balancedRepo) ListBalanced(context.Context, time.Time, *repository.BalancedPosition, int) ([]repository.BalancedRow, error) {
+	return nil, r.err
+}
+
+func TestListBalancedValidatesPageSizeAndWrapsRepositoryErrors(t *testing.T) {
+	failure := errors.New("storage unavailable")
+	svc := service.New(balancedRepo{err: failure}, nil)
+	for _, size := range []int{-1, 0, 101} {
+		_, err := svc.ListFeed(context.Background(), service.ListFeedInput{Mode: "balanced", PageSize: size})
+		var appErr *apperr.AppError
+		require.ErrorAs(t, err, &appErr)
+		require.Equal(t, apperr.InvalidInput.Kind, appErr.Kind)
+	}
+	_, err := svc.ListFeed(context.Background(), service.ListFeedInput{Mode: "balanced", PageSize: 20})
+	require.ErrorIs(t, err, failure)
+	require.ErrorContains(t, err, "list balanced feed")
+}

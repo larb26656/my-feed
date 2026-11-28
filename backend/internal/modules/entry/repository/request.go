@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
 	sortoption "github.com/larb26656/my-feed/backend/internal/platform/sort"
 )
 
@@ -25,4 +26,17 @@ type EntryListCriteria struct {
 	SourceID  *uuid.UUID `json:"sourceId"`
 	Unread    bool       `json:"unread"`
 	SavedOnly bool       `json:"savedOnly"`
+}
+
+type BalancedPosition struct {
+	Initial time.Time `json:"initial"`
+	Group   int       `json:"group"`
+	Rank    int       `json:"rank"`
+	SortAt  time.Time `json:"sortAt"`
+	ID      uuid.UUID `json:"id"`
+}
+
+type BalancedRow struct {
+	Entry    *domain.Entry
+	Position BalancedPosition
 }

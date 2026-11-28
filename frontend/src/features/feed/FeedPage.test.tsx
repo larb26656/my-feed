@@ -279,48 +279,8 @@ test("keeps Saved entries in saved-time order from the API", async () => {
 	);
 });
 
-test("requests the selected sort direction from the API", async () => {
-	const calls: string[] = [];
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (url: string) => {
-			calls.push(url);
-			if (url.includes("/sources/")) return okJson([]);
-			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
-			return okJson([], { pageSize: 10 });
-		}),
-	);
-	const client = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	render(
-		<QueryClientProvider client={client}>
-			<FeedProvider>
-				<FeedPage />
-			</FeedProvider>
-		</QueryClientProvider>,
-	);
-	await waitFor(() =>
-		expect(calls.some((url) => url.includes("publishedAtSort=desc"))).toBe(
-			true,
-		),
-	);
-	await userEvent
-		.setup()
-		.click(screen.getByRole("combobox", { name: "Sort entries" }));
-	await userEvent
-		.setup()
-		.click(await screen.findByRole("option", { name: "Oldest first" }));
-	await waitFor(() =>
-		expect(calls.some((url) => url.includes("publishedAtSort=asc"))).toBe(true),
-	);
-	expect(
-		screen.queryByRole("combobox", { name: "Sort entries by" }),
-	).toBeNull();
-});
-
 test.each([
-	{ name: "Feed", page: <FeedPage />, hasAdd: true },
+	{ name: "Feed", page: <FeedPage />, hasAdd: false },
 	{ name: "Saved", page: <SavedPage />, hasAdd: false },
 	{ name: "Source", page: <SourceFeedPage sourceId="news" />, hasAdd: false },
 ])("shows the appropriate toolbar on $name", async ({ name, page, hasAdd }) => {
@@ -343,7 +303,10 @@ test.each([
 			<FeedProvider>{page}</FeedProvider>
 		</QueryClientProvider>,
 	);
-	expect(screen.getByRole("combobox", { name: "Sort entries" })).toBeTruthy();
+	if (name === "Feed")
+		expect(screen.getByRole("tab", { name: "Newest first" })).toBeTruthy();
+	else
+		expect(screen.getByRole("combobox", { name: "Sort entries" })).toBeTruthy();
 	expect(Boolean(screen.queryByLabelText("Save Link"))).toBe(hasAdd);
 	await screen.findByText(
 		name === "Saved" ? "No saved entries yet" : "Nothing to read yet",
@@ -352,11 +315,11 @@ test.each([
 	expect(empty.textContent).toContain(
 		name === "Saved" ? "No saved entries yet" : "Nothing to read yet",
 	);
-	expect(Boolean(empty.querySelector("a"))).toBe(hasAdd);
+	expect(Boolean(empty.querySelector("a"))).toBe(name === "Feed");
 });
 
 test.each([
-	{ name: "Feed toolbar", page: <FeedPage />, target: "Sort entries" },
+	{ name: "Feed toolbar", page: <FeedPage />, target: "Balanced by source" },
 	{ name: "Saved toolbar", page: <SavedPage />, target: "Sort entries" },
 	{
 		name: "Source header",
@@ -393,4 +356,140 @@ test.each([
 	fireEvent.touchMove(element, { touches: [{ clientX: 0, clientY: 180 }] });
 	fireEvent.touchEnd(element);
 	await waitFor(() => expect(entryRequests).toBeGreaterThan(before));
+});
+
+test("switches Feed modes", async () => {
+	const calls: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			calls.push(url);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("/feed?mode=balanced"))).toBe(true),
+	);
+	expect(
+		screen
+			.getByRole("tab", { name: "Balanced by source" })
+			.getAttribute("aria-selected"),
+	).toBe("true");
+	await userEvent.click(screen.getByRole("tab", { name: "Newest first" }));
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("/feed?mode=newest"))).toBe(true),
+	);
+	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("/feed?mode=oldest"))).toBe(true),
+	);
+});
+
+test("continues Balanced pages and starts over when switching modes", async () => {
+	const calls: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			calls.push(url);
+			if (url.includes("/sources/"))
+				return okJson([
+					{ id: "news", name: "News", type: "rss", active: true },
+				]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			if (url.includes("/entries/one/read"))
+				return okJson({
+					id: "one",
+					sourceId: "news",
+					title: "First entry",
+					link: "https://example.com",
+					description: "",
+					createdAt: "2025-01-01T00:00:00Z",
+					readAt: "2025-01-02T00:00:00Z",
+				});
+			const params = new URL(url, "http://localhost").searchParams;
+			if (params.get("mode") !== "balanced")
+				return okJson([], { pageSize: 10 });
+			const second = params.has("cursor");
+			return okJson(
+				[
+					{
+						id: second ? "two" : "one",
+						sourceId: "news",
+						title: second ? "Second entry" : "First entry",
+						link: "https://example.com",
+						description: "",
+						createdAt: "2025-01-01T00:00:00Z",
+					},
+				],
+				second ? { pageSize: 10 } : { pageSize: 10, nextCursor: "next" },
+			);
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await userEvent.click(
+		screen.getByRole("tab", { name: "Balanced by source" }),
+	);
+	expect(await screen.findByText("First entry")).toBeTruthy();
+	await userEvent.click(screen.getByRole("button", { name: "Load more" }));
+	expect(await screen.findByText("Second entry")).toBeTruthy();
+	const feedCallsBeforeMutation = calls.filter((url) =>
+		url.includes("/feed?"),
+	).length;
+	await userEvent.click(
+		screen.getByRole("button", { name: "Mark First entry as read" }),
+	);
+	await screen.findByRole("button", { name: "Mark First entry as unread" });
+	expect(calls.filter((url) => url.includes("/feed?"))).toHaveLength(
+		feedCallsBeforeMutation,
+	);
+	expect(screen.getByText("Second entry")).toBeTruthy();
+	expect(
+		calls.some(
+			(url) => url.includes("mode=balanced") && url.includes("cursor=next"),
+		),
+	).toBe(true);
+	const beforeRefresh = calls.length;
+	const tab = screen.getByRole("tab", { name: "Balanced by source" });
+	fireEvent.touchStart(tab, { touches: [{ clientX: 0, clientY: 0 }] });
+	fireEvent.touchMove(tab, { touches: [{ clientX: 0, clientY: 180 }] });
+	fireEvent.touchEnd(tab);
+	await waitFor(() => expect(calls.length).toBeGreaterThan(beforeRefresh));
+	await waitFor(() => expect(screen.queryByText("Second entry")).toBeNull());
+	expect(
+		calls
+			.slice(beforeRefresh)
+			.filter((url) => url.includes("/feed?"))
+			.every((url) => !url.includes("cursor=")),
+	).toBe(true);
+	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
+	await userEvent.click(
+		screen.getByRole("tab", { name: "Balanced by source" }),
+	);
+	await waitFor(() =>
+		expect(
+			calls.filter(
+				(url) => url.includes("mode=balanced") && !url.includes("cursor="),
+			).length,
+		).toBe(3),
+	);
 });

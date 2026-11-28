@@ -1,4 +1,5 @@
 import {
+	type InfiniteData,
 	useInfiniteQuery,
 	useMutation,
 	useQuery,
@@ -29,6 +30,26 @@ export function useEntries(filters: EntryFilters) {
 	});
 }
 
+export function useFeed(
+	mode: "balanced" | "newest" | "oldest",
+	generation: number,
+) {
+	return useInfiniteQuery({
+		queryKey: [...entryKeys.root, "feed", mode, generation],
+		initialPageParam: null as string | null,
+		queryFn: async ({ pageParam }): Promise<EntryPage> => {
+			const params = new URLSearchParams({ mode });
+			if (pageParam) params.set("cursor", pageParam);
+			const result = await api<Entry[], EntryPage["meta"]>(`/feed?${params}`);
+			return { data: result.data, meta: result.meta ?? { pageSize: 10 } };
+		},
+		getNextPageParam: (last) => last.meta.nextCursor || undefined,
+		refetchOnMount: "always",
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+	});
+}
+
 export function useSavedCount() {
 	return useQuery({
 		queryKey: entryKeys.savedCount,
@@ -54,11 +75,27 @@ export function useToggleEntry() {
 			);
 			return data;
 		},
-		onSuccess: async (_updated, { action }) => {
+		onSuccess: async (updated, { action }) => {
+			queryClient.setQueriesData<InfiniteData<EntryPage>>(
+				{ queryKey: [...entryKeys.root, "feed"] },
+				(data) =>
+					data && {
+						...data,
+						pages: data.pages.map((page) => ({
+							...page,
+							data: page.data.map((entry) =>
+								entry.id === updated.id ? updated : entry,
+							),
+						})),
+					},
+			);
 			if (action === "save") {
 				await queryClient.invalidateQueries({ queryKey: entryKeys.savedCount });
 			}
-			await queryClient.invalidateQueries({ queryKey: entryKeys.root });
+			await queryClient.invalidateQueries({
+				queryKey: entryKeys.root,
+				predicate: (query) => query.queryKey[1] !== "feed",
+			});
 		},
 	});
 }
@@ -83,6 +120,9 @@ export function useSaveLink() {
 			return { entry: data, created: status === 201 };
 		},
 		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: entryKeys.root }),
+			queryClient.invalidateQueries({
+				queryKey: entryKeys.root,
+				predicate: (query) => query.queryKey[1] !== "feed",
+			}),
 	});
 }

@@ -144,7 +144,9 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	sourceHandler := sourcehttp.NewHandler(sourceService, sourceLifecycle)
 	sourceHandler.RegisterRoutes(protected.Group("/sources"))
 	typehttp.RegisterRoutes(protected, typeRegistry)
-	entryhttp.NewHandler(entryService).RegisterRoutes(protected.Group("/entries"))
+	entryHandler := entryhttp.NewHandler(entryService)
+	entryHandler.RegisterRoutes(protected.Group("/entries"))
+	entryHandler.RegisterFeedRoutes(protected)
 	fetchhttp.NewHandler(fetchService).RegisterRoutes(protected.Group("/fetch-jobs"))
 
 	mcpHandler := entrymcp.NewHandler(entryService)
