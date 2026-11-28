@@ -25,7 +25,7 @@ export function FeedPage() {
 				})
 			}
 		>
-			<section className="mx-auto max-w-6xl md:px-5 md:py-7">
+			<section className="mx-auto max-w-6xl py-5 md:px-5 md:py-7">
 				<h1 className="sr-only">My Feed</h1>
 				<Tabs
 					value={mode}
@@ -34,16 +34,10 @@ export function FeedPage() {
 						setGeneration((n) => n + 1);
 					}}
 				>
-					<TabsList className="mx-4 md:mx-0">
-						<TabsTrigger className="text-xs sm:text-sm" value="balanced">
-							Balanced by source
-						</TabsTrigger>
-						<TabsTrigger className="text-xs sm:text-sm" value="newest">
-							Newest first
-						</TabsTrigger>
-						<TabsTrigger className="text-xs sm:text-sm" value="oldest">
-							Oldest first
-						</TabsTrigger>
+					<TabsList variant="line" className="mb-2">
+						<TabsTrigger value="balanced">Balanced</TabsTrigger>
+						<TabsTrigger value="newest">Newest</TabsTrigger>
+						<TabsTrigger value="oldest">Oldest</TabsTrigger>
 					</TabsList>
 					<TabsContent value={mode}>
 						<FeedEntries

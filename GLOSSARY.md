@@ -53,7 +53,7 @@ A reader bookmark on an Entry (the time the reader marked it saved). Distinct fr
 _Avoid_: read later, save for later, bookmark (as a separate entity)
 
 **Feed**:
-Reserved for a future ranked or algorithmic stream of Entries (the ordered view the reader sees). Not an entity in the current model.
+A ranked stream of Entries presented to the reader. A source-balanced Feed gives recent Entries from different Sources a chance to appear near the top and places older Entries further down.
 _Avoid_: using Feed for a single piece of content or for a Source
 
 **Fetch Job**:
