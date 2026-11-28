@@ -883,7 +883,7 @@ func TestBalancedFeedRanksSourcesAndContinuesIntoHistory(t *testing.T) {
 	a2 := add(a, "a2", now.Add(-2*time.Hour))
 	b1 := add(b, "b1", now.Add(-3*time.Hour))
 	old := add(b, "old", now.Add(-8*24*time.Hour))
-	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced&pageSize=2", nil, 200))
+	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?pageSize=2", nil, 200))
 	require.Equal(t, []string{a1, b1}, idsOf(first.Data))
 	second := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced&pageSize=2&cursor="+url.QueryEscape(first.Meta.NextCursor), nil, 200))
 	require.Equal(t, []string{a2, old}, idsOf(second.Data))
@@ -914,6 +914,31 @@ func TestBalancedFeedKeepsSnapshotAndTiesAcrossPages(t *testing.T) {
 	require.Equal(t, ids[1:], remaining)
 	fresh := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced", nil, 200))
 	require.Contains(t, idsOf(fresh.Data), later.ID)
+}
+
+func TestBalancedFeedExcludesEntriesRecordedAfterFirstPageUntilRefresh(t *testing.T) {
+	router := api.New(t)
+	source := rssSource(t, router)
+	now := time.Now().UTC()
+	add := func(name string, published time.Time) string {
+		return decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": name, "link": "https://example.test/anchor-" + name, "publishedAt": published.Format(time.RFC3339)}, 201)).ID
+	}
+	firstID := add("first", now.Add(-time.Hour))
+	secondID := add("second", now.Add(-2*time.Hour))
+	oldID := add("old", now.Add(-10*24*time.Hour))
+	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?pageSize=1", nil, 200))
+	require.Equal(t, []string{firstID}, idsOf(first.Data))
+	laterRecent := add("later-recent", now.Add(-30*time.Minute))
+	laterOld := add("later-old", now.Add(-9*24*time.Hour))
+	var continued []string
+	for cursor := first.Meta.NextCursor; cursor != ""; {
+		page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?pageSize=1&cursor="+url.QueryEscape(cursor), nil, 200))
+		continued = append(continued, idsOf(page.Data)...)
+		cursor = page.Meta.NextCursor
+	}
+	require.Equal(t, []string{secondID, oldID}, continued)
+	fresh := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed", nil, 200))
+	require.Equal(t, []string{laterRecent, firstID, secondID, laterOld, oldID}, idsOf(fresh.Data))
 }
 
 func TestBalancedFeedIncludesManualAndDeactivatedSourceAndUsesRecordedTime(t *testing.T) {

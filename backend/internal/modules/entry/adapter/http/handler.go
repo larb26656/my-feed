@@ -44,7 +44,7 @@ func (h *Handler) RegisterFeedRoutes(r *gin.RouterGroup) {
 // @Summary List the chronological Feed
 // @Tags Feed
 // @Produce json
-// @Param mode query string false "Feed mode" Enums(balanced, newest, oldest) default(newest)
+// @Param mode query string false "Feed mode" Enums(balanced, newest, oldest) default(balanced)
 // @Param cursor query string false "Continuation cursor"
 // @Param pageSize query int false "Page size" minimum(1) maximum(100) default(10)
 // @Success 200 {object} CursorResponse
@@ -56,7 +56,7 @@ func (h *Handler) listFeed(c *gin.Context) {
 		_ = c.Error(apperr.InvalidInput.Wrap(err, "Invalid Feed query"))
 		return
 	}
-	mode := c.DefaultQuery("mode", "newest")
+	mode := c.DefaultQuery("mode", "balanced")
 	if mode != "balanced" && mode != "newest" && mode != "oldest" {
 		_ = c.Error(apperr.InvalidInput.New("Invalid Feed mode"))
 		return

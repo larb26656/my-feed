@@ -319,7 +319,7 @@ test.each([
 });
 
 test.each([
-	{ name: "Feed toolbar", page: <FeedPage />, target: "Newest first" },
+	{ name: "Feed toolbar", page: <FeedPage />, target: "Balanced by source" },
 	{ name: "Saved toolbar", page: <SavedPage />, target: "Sort entries" },
 	{
 		name: "Source header",
@@ -379,13 +379,16 @@ test("switches Feed modes", async () => {
 		</QueryClientProvider>,
 	);
 	await waitFor(() =>
-		expect(calls.some((url) => url.includes("/feed?mode=newest"))).toBe(true),
-	);
-	await userEvent.click(
-		screen.getByRole("tab", { name: "Balanced by source" }),
-	);
-	await waitFor(() =>
 		expect(calls.some((url) => url.includes("/feed?mode=balanced"))).toBe(true),
+	);
+	expect(
+		screen
+			.getByRole("tab", { name: "Balanced by source" })
+			.getAttribute("aria-selected"),
+	).toBe("true");
+	await userEvent.click(screen.getByRole("tab", { name: "Newest first" }));
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("/feed?mode=newest"))).toBe(true),
 	);
 	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
 	await waitFor(() =>
@@ -444,6 +447,19 @@ test("continues Balanced pages and starts over when switching modes", async () =
 			(url) => url.includes("mode=balanced") && url.includes("cursor=next"),
 		),
 	).toBe(true);
+	const beforeRefresh = calls.length;
+	const tab = screen.getByRole("tab", { name: "Balanced by source" });
+	fireEvent.touchStart(tab, { touches: [{ clientX: 0, clientY: 0 }] });
+	fireEvent.touchMove(tab, { touches: [{ clientX: 0, clientY: 180 }] });
+	fireEvent.touchEnd(tab);
+	await waitFor(() => expect(calls.length).toBeGreaterThan(beforeRefresh));
+	await waitFor(() => expect(screen.queryByText("Second entry")).toBeNull());
+	expect(
+		calls
+			.slice(beforeRefresh)
+			.filter((url) => url.includes("/feed?"))
+			.every((url) => !url.includes("cursor=")),
+	).toBe(true);
 	await userEvent.click(screen.getByRole("tab", { name: "Oldest first" }));
 	await userEvent.click(
 		screen.getByRole("tab", { name: "Balanced by source" }),
@@ -453,6 +469,6 @@ test("continues Balanced pages and starts over when switching modes", async () =
 			calls.filter(
 				(url) => url.includes("mode=balanced") && !url.includes("cursor="),
 			).length,
-		).toBe(2),
+		).toBe(3),
 	);
 });

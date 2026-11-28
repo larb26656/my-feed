@@ -1479,7 +1479,7 @@
                         "in": "query",
                         "name": "mode",
                         "schema": {
-                            "default": "newest",
+                            "default": "balanced",
                             "enum": [
                                 "balanced",
                                 "newest",

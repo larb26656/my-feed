@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { NoDataState } from "#/components/NoDataState";
@@ -5,14 +6,25 @@ import { PullToRefresh } from "#/components/PullToRefresh";
 import { buttonVariants } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useFeed } from "#/hooks/queries";
+import { entryKeys } from "#/lib/query-keys";
 import { FeedEntries } from "./FeedEntries";
 
 export function FeedPage() {
-	const [mode, setMode] = useState<"balanced" | "newest" | "oldest">("newest");
+	const [mode, setMode] = useState<"balanced" | "newest" | "oldest">(
+		"balanced",
+	);
 	const [generation, setGeneration] = useState(0);
 	const query = useFeed(mode, generation);
+	const queryClient = useQueryClient();
 	return (
-		<PullToRefresh onRefresh={() => query.refetch()}>
+		<PullToRefresh
+			onRefresh={() =>
+				queryClient.resetQueries({
+					queryKey: [...entryKeys.root, "feed", mode, generation],
+					exact: true,
+				})
+			}
+		>
 			<section className="mx-auto max-w-6xl md:px-5 md:py-7">
 				<h1 className="sr-only">My Feed</h1>
 				<Tabs
