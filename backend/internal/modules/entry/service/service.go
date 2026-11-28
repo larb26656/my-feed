@@ -2,8 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -145,6 +143,10 @@ func (s *Service) GetEntry(ctx context.Context, id uuid.UUID) (*domain.Entry, er
 const DefaultEntryPageSize = 20
 
 func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEntriesResult, error) {
+	return s.listEntries(ctx, in, "")
+}
+
+func (s *Service) listEntries(ctx context.Context, in ListEntriesInput, feedMode string) (*ListEntriesResult, error) {
 	sort := &in.Sort
 	if *sort == (repository.EntryListSort{}) {
 		sort.PublishedAtSort = sortoption.Desc
@@ -161,7 +163,7 @@ func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEn
 
 	var after *repository.EntryListCursor
 	if in.Cursor != nil {
-		decoded, err := decodeEntryCursor(*in.Cursor, in.Criteria, in.Sort)
+		decoded, err := decodeEntryCursor(*in.Cursor, in.Criteria, in.Sort, feedMode)
 		if err != nil {
 			return nil, err
 		}
@@ -177,7 +179,7 @@ func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEn
 	if len(rows) > pageSize {
 		result.Entries = rows[:pageSize]
 		last := result.Entries[pageSize-1]
-		nextCursor, err := encodeEntryCursor(last, in.Criteria, in.Sort)
+		nextCursor, err := encodeEntryCursor(last, in.Criteria, in.Sort, feedMode)
 		if err != nil {
 			return nil, fmt.Errorf("encode Entry cursor: %w", err)
 		}
@@ -197,17 +199,18 @@ type entryCursorCriteria struct {
 
 type entryCursorPayload struct {
 	Version  int                        `json:"version"`
+	FeedMode string                     `json:"feedMode,omitempty"`
 	Position repository.EntryListCursor `json:"position"`
 	Criteria entryCursorCriteria        `json:"criteria"`
 }
 
-func encodeEntryCursor(entry *domain.Entry, criteria repository.EntryListCriteria, sort repository.EntryListSort) (string, error) {
-	return cursor.Encode(entryCursorPayload{Version: 1, Position: repository.EntryListCursor{CreatedAt: entry.CreatedAt, PublishedAt: entry.PublishedAt, SavedAt: entry.SavedAt, ID: entry.ID}, Criteria: entryCursorCriteria{EntryListCriteria: criteria, Sort: sort}})
+func encodeEntryCursor(entry *domain.Entry, criteria repository.EntryListCriteria, sort repository.EntryListSort, feedMode string) (string, error) {
+	return cursor.Encode(entryCursorPayload{Version: 1, FeedMode: feedMode, Position: repository.EntryListCursor{CreatedAt: entry.CreatedAt, PublishedAt: entry.PublishedAt, SavedAt: entry.SavedAt, ID: entry.ID}, Criteria: entryCursorCriteria{EntryListCriteria: criteria, Sort: sort}})
 }
 
-func decodeEntryCursor(token string, criteria repository.EntryListCriteria, sort repository.EntryListSort) (*repository.EntryListCursor, error) {
+func decodeEntryCursor(token string, criteria repository.EntryListCriteria, sort repository.EntryListSort, feedMode string) (*repository.EntryListCursor, error) {
 	var payload entryCursorPayload
-	if err := cursor.Decode(token, &payload); err != nil || payload.Version != 1 || payload.Position.CreatedAt.IsZero() || payload.Position.ID == uuid.Nil {
+	if err := cursor.Decode(token, &payload); err != nil || payload.Version != 1 || payload.FeedMode != feedMode || payload.Position.CreatedAt.IsZero() || payload.Position.ID == uuid.Nil {
 		return nil, apperr.InvalidInput.New("invalid cursor")
 	}
 	stored := payload.Criteria
@@ -256,34 +259,73 @@ func isConflict(err error) bool {
 	return errors.As(err, &ae) && ae.Code == apperr.ResourceConflict.Code
 }
 
-func (s *Service) ListBalanced(ctx context.Context, pageSize int, token string) (*ListEntriesResult, error) {
-	if pageSize < 1 || pageSize > 100 {
+func (s *Service) ListFeed(ctx context.Context, in ListFeedInput) (*ListEntriesResult, error) {
+	if in.PageSize < 1 || in.PageSize > 100 {
 		return nil, apperr.InvalidInput.New("invalid page size")
 	}
+	switch in.Mode {
+	case "balanced":
+		return s.listBalanced(ctx, in)
+	case "newest", "oldest":
+		input := ListEntriesInput{PageSize: &in.PageSize}
+		input.Sort.PublishedAtSort = sortoption.Desc
+		if in.Mode == "oldest" {
+			input.Sort.PublishedAtSort = sortoption.Asc
+		}
+		if in.Cursor != "" {
+			input.Cursor = &in.Cursor
+		}
+		return s.listEntries(ctx, input, in.Mode)
+	default:
+		return nil, apperr.InvalidInput.New("invalid feed mode")
+	}
+}
+
+type balancedCursorPayload struct {
+	Version  int                         `json:"version"`
+	Mode     string                      `json:"mode"`
+	Position repository.BalancedPosition `json:"position"`
+}
+
+func encodeBalancedCursor(position repository.BalancedPosition) (string, error) {
+	return cursor.Encode(balancedCursorPayload{Version: 1, Mode: "balanced", Position: position})
+}
+
+func decodeBalancedCursor(token string) (*repository.BalancedPosition, error) {
+	var payload balancedCursorPayload
+	if err := cursor.Decode(token, &payload); err != nil || payload.Version != 1 || payload.Mode != "balanced" {
+		return nil, apperr.InvalidInput.New("Invalid Feed cursor")
+	}
+	p := payload.Position
+	if p.Initial.IsZero() || p.SortAt.IsZero() || p.ID == uuid.Nil || p.Group < 0 || p.Group > 1 || (p.Group == 0 && p.Rank < 1) || (p.Group == 1 && p.Rank != 0) {
+		return nil, apperr.InvalidInput.New("Invalid Feed cursor")
+	}
+	return &p, nil
+}
+
+func (s *Service) listBalanced(ctx context.Context, in ListFeedInput) (*ListEntriesResult, error) {
 	initial := time.Now().UTC()
 	var after *repository.BalancedPosition
-	if token != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(token)
-		var p repository.BalancedPosition
-		if err != nil || json.Unmarshal(raw, &p) != nil || p.Initial.IsZero() || p.SortAt.IsZero() || p.ID == uuid.Nil || p.Group < 0 || p.Group > 1 || (p.Group == 0 && p.Rank < 1) || (p.Group == 1 && p.Rank != 0) {
-			return nil, apperr.InvalidInput.New("Invalid Feed cursor")
+	if in.Cursor != "" {
+		decoded, err := decodeBalancedCursor(in.Cursor)
+		if err != nil {
+			return nil, err
 		}
-		initial = p.Initial
-		after = &p
+		initial = decoded.Initial
+		after = decoded
 	}
-	rows, err := s.repo.ListBalanced(ctx, initial, after, pageSize+1)
+	rows, err := s.repo.ListBalanced(ctx, initial, after, in.PageSize+1)
 	if err != nil {
 		return nil, fmt.Errorf("list balanced feed: %w", err)
 	}
-	result := &ListEntriesResult{Entries: make([]*domain.Entry, 0, pageSize)}
-	if len(rows) > pageSize {
-		raw, err := json.Marshal(rows[pageSize-1].Position)
+	result := &ListEntriesResult{Entries: make([]*domain.Entry, 0, in.PageSize)}
+	if len(rows) > in.PageSize {
+		nextCursor, err := encodeBalancedCursor(rows[in.PageSize-1].Position)
 		if err != nil {
 			return nil, fmt.Errorf("encode balanced feed cursor: %w", err)
 		}
-		token = base64.RawURLEncoding.EncodeToString(raw)
-		result.NextCursor = &token
-		rows = rows[:pageSize]
+		result.NextCursor = &nextCursor
+		rows = rows[:in.PageSize]
 	}
 	for _, row := range rows {
 		result.Entries = append(result.Entries, row.Entry)

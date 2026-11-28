@@ -17,6 +17,12 @@ type SaveLinkInput struct {
 
 type IngestEntryInput = entryapi.IngestEntryInput
 
+type ListFeedInput struct {
+	Mode     string
+	PageSize int
+	Cursor   string
+}
+
 type ListEntriesInput struct {
 	Cursor   *string
 	PageSize *int

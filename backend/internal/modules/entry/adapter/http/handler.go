@@ -2,9 +2,7 @@ package http
 
 import (
 	"context"
-	"encoding/base64"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -55,35 +53,7 @@ func (h *Handler) listFeed(c *gin.Context) {
 	if !httpx.BindQuery(c, &req) {
 		return
 	}
-	mode := req.Mode
-	input := service.ListEntriesInput{PageSize: &req.PageSize}
-	input.Sort.PublishedAtSort = "desc"
-	if mode == "oldest" {
-		input.Sort.PublishedAtSort = "asc"
-	}
-	if req.Cursor != "" {
-		decoded, err := base64.RawURLEncoding.DecodeString(req.Cursor)
-		prefix := "feed:" + mode + ":"
-		if err != nil || !strings.HasPrefix(string(decoded), prefix) {
-			_ = c.Error(apperr.InvalidInput.New("Invalid Feed cursor"))
-			return
-		}
-		req.Cursor = strings.TrimPrefix(string(decoded), prefix)
-		if req.Cursor == "" {
-			_ = c.Error(apperr.InvalidInput.New("Invalid Feed cursor"))
-			return
-		}
-	}
-	if req.Cursor != "" {
-		input.Cursor = &req.Cursor
-	}
-	var page *service.ListEntriesResult
-	var err error
-	if mode == "balanced" {
-		page, err = h.svc.ListBalanced(c.Request.Context(), req.PageSize, req.Cursor)
-	} else {
-		page, err = h.svc.ListEntries(c.Request.Context(), input)
-	}
+	page, err := h.svc.ListFeed(c.Request.Context(), req.input())
 	if err != nil {
 		_ = c.Error(err)
 		return
@@ -94,7 +64,7 @@ func (h *Handler) listFeed(c *gin.Context) {
 	}
 	var next string
 	if page.NextCursor != nil {
-		next = base64.RawURLEncoding.EncodeToString([]byte("feed:" + mode + ":" + *page.NextCursor))
+		next = *page.NextCursor
 	}
 	c.JSON(http.StatusOK, httpx.Cursor(items, req.PageSize, next))
 }
