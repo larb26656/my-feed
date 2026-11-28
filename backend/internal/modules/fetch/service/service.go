@@ -214,7 +214,7 @@ func (s *Service) CreateManualFetchJob(ctx context.Context, sourceID uuid.UUID) 
 	if err != nil {
 		return nil, err
 	}
-	if src.Type == sourceapi.SourceTypeManual {
+	if !src.Type.IsFetchable() {
 		return nil, apperr.InvalidInput.New("fetch jobs can only target fetchable sources")
 	}
 	if !src.Active {

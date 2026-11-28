@@ -37,7 +37,7 @@ func (s *Service) ListActiveFetchable(ctx context.Context) ([]sourceapi.SourceRe
 	}
 	out := make([]sourceapi.SourceRef, 0, len(list))
 	for _, src := range list {
-		if src.Type == domain.TypeManual {
+		if !src.Type.IsFetchable() {
 			continue
 		}
 		out = append(out, *toSourceRef(src))

@@ -489,6 +489,34 @@ func TestCreateManualFetchJobRejectsManualSource(t *testing.T) {
 	require.Equal(t, apperr.InvalidInput.Code, ae.Code)
 }
 
+func TestCreateManualFetchJobRejectsPushSource(t *testing.T) {
+	h := newHarness()
+	pushID := uuid.New()
+	h.sources.seed(pushID, sourceapi.SourceTypePush, true, "")
+
+	_, err := h.svc.CreateManualFetchJob(context.Background(), pushID)
+	require.Error(t, err)
+	var ae *apperr.AppError
+	require.ErrorAs(t, err, &ae)
+	require.Equal(t, apperr.InvalidInput.Code, ae.Code)
+}
+
+func TestScheduleRoundExcludesPushSources(t *testing.T) {
+	h := newHarness()
+	active := seedActiveRSS(h.sources)
+	pushID := uuid.New()
+	h.sources.seed(pushID, sourceapi.SourceTypePush, true, "")
+	// Push must not be seeded into activeFetchable; ListActiveFetchable is the seam.
+
+	jobs, err := h.svc.ScheduleRound(context.Background())
+	require.NoError(t, err)
+	require.Len(t, jobs, 1)
+	require.Equal(t, active, jobs[0].SourceID)
+
+	_, err = h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), pushID)
+	require.Error(t, err)
+}
+
 func TestCreateManualFetchJobRejectsMissingSource(t *testing.T) {
 	h := newHarness()
 

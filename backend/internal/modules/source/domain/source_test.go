@@ -280,3 +280,34 @@ func TestBlueskySourceRejectsProfileIdentityChange(t *testing.T) {
 	require.ErrorContains(t, err, "bluesky profile cannot be changed")
 	require.Equal(t, "did:plc:one", source.Key)
 }
+
+func TestPushSourceIsNotFetchable(t *testing.T) {
+	require.False(t, domain.TypePush.IsFetchable())
+	require.True(t, domain.TypePush.IsPush())
+	require.True(t, domain.TypeRSS.IsFetchable())
+	require.False(t, domain.TypeManual.IsFetchable())
+	require.False(t, domain.TypeManual.IsPush())
+}
+
+func TestPushSourceCanBeDeactivatedAndReactivated(t *testing.T) {
+	source, err := domain.NewFetchableSource("Workflow", domain.TypePush, map[string]any{}, "key-1")
+	require.NoError(t, err)
+	require.True(t, source.Active)
+
+	require.NoError(t, source.Deactivate())
+	require.False(t, source.Active)
+
+	require.NoError(t, source.Reactivate())
+	require.True(t, source.Active)
+}
+
+func TestRenamingPushSourcePreservesIdentityKey(t *testing.T) {
+	source, err := domain.NewFetchableSource("Daily", domain.TypePush, map[string]any{}, "stable-key")
+	require.NoError(t, err)
+	id := source.ID
+
+	require.NoError(t, source.Rename("Renamed"))
+	require.Equal(t, id, source.ID)
+	require.Equal(t, "stable-key", source.Key)
+	require.Equal(t, "Renamed", source.Name)
+}

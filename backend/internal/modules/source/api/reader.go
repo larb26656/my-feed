@@ -14,8 +14,14 @@ const (
 	SourceTypeYouTube SourceType = "youtube"
 	SourceTypeMedium  SourceType = "medium"
 	SourceTypeBluesky SourceType = "bluesky"
+	SourceTypePush    SourceType = "push"
 	SourceTypeManual  SourceType = "manual"
 )
+
+// IsFetchable reports whether Sources of this type participate in Fetch Jobs.
+func (t SourceType) IsFetchable() bool {
+	return t != SourceTypeManual && t != SourceTypePush && t != ""
+}
 
 // SourceRef is the Source data exposed to other modules.
 type SourceRef struct {
@@ -30,7 +36,7 @@ type SourceRef struct {
 // Reader provides Source data for Fetch.
 type Reader interface {
 	Get(ctx context.Context, id uuid.UUID) (*SourceRef, error)
-	// ListActiveFetchable returns active fetchable Sources (excludes manual and deactivated).
+	// ListActiveFetchable returns active fetchable Sources (excludes manual, push, and deactivated).
 	ListActiveFetchable(ctx context.Context) ([]SourceRef, error)
 }
 

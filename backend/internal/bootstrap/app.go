@@ -35,6 +35,7 @@ import (
 	sourcedevto "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/devto"
 	typehttp "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/http"
 	sourcemedium "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/medium"
+	sourcepush "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/push"
 	sourcerss "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
 	sourceyoutube "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/youtube"
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
@@ -75,7 +76,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	sourceService.SetFileStorage(filestorage.New(cfg.UploadsDir))
 
 	client := outbound.NewClient(http.DefaultClient)
-	typeRegistry, err := typesvc.New(sourcerss.Definition(client), sourceyoutube.Definition(client), sourcedevto.Definition(client), sourcemedium.Definition(client), sourcebluesky.Definition(client))
+	typeRegistry, err := typesvc.New(sourcerss.Definition(client), sourceyoutube.Definition(client), sourcedevto.Definition(client), sourcemedium.Definition(client), sourcebluesky.Definition(client), sourcepush.Definition())
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("register source types: %w", err), pool.Close())
 	}

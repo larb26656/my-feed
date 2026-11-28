@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/push"
 	rss "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
 	sourceyoutube "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/youtube"
 
@@ -62,7 +63,7 @@ func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.
 	router := httpx.NewRouter()
 	handler := sourcehttp.NewHandler(sources, sources)
 	handler.RegisterRoutes(router.Group("/api/v1/sources"))
-	typeRegistry, err := typesvc.New(append([]typeapi.Definition{rss.Definition(http.DefaultClient), sourceyoutube.Definition(http.DefaultClient)}, extra...)...)
+	typeRegistry, err := typesvc.New(append([]typeapi.Definition{rss.Definition(http.DefaultClient), sourceyoutube.Definition(http.DefaultClient), push.Definition()}, extra...)...)
 	require.NoError(t, err)
 	sources.SetSourceTypes(typeRegistry)
 	sources.SetObtainer(typeRegistry)

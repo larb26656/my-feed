@@ -1,10 +1,11 @@
 package service_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
-
+	api "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
 	"github.com/stretchr/testify/require"
 )
@@ -23,11 +24,33 @@ func TestStartupRejectsWidgetTypeMismatch(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestStartupRejectsMissingObtainHandler(t *testing.T) {
+func TestStartupAllowsMissingObtainHandler(t *testing.T) {
 	definition := rss.Definition(nil)
 	definition.Obtainer = nil
 	_, err := service.New(definition)
-	require.Error(t, err)
+	require.NoError(t, err)
+}
+
+func TestStartupAllowsEmptyConfigSchemaWithoutObtain(t *testing.T) {
+	definition := api.Definition{
+		Code: "push", Label: "Push",
+		Schema: map[string]any{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"type":    "object", "additionalProperties": false,
+			"properties": map[string]any{},
+		},
+		FieldOrder: nil,
+		UI:         map[string]any{},
+		Normalize: func(_ context.Context, config map[string]any) (map[string]any, string, error) {
+			return config, "key", nil
+		},
+	}
+	registry, err := service.New(definition)
+	require.NoError(t, err)
+	config, key, err := registry.Prepare(t.Context(), "push", map[string]any{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{}, config)
+	require.Equal(t, "key", key)
 }
 
 func TestStartupRejectsInvalidFieldOrder(t *testing.T) {

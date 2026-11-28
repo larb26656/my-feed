@@ -621,7 +621,14 @@ func TestRegisteredTypeCreateEditAndPreview(t *testing.T) {
 			Code string `json:"code"`
 		} `json:"types"`
 	}]](t, testkit.Request(t, router, "GET", "/api/v1/source-types", nil, 200))
-	require.Equal(t, "custom", discovered.Data.Types[2].Code)
+	var foundCustom bool
+	for _, typ := range discovered.Data.Types {
+		if typ.Code == "custom" {
+			foundCustom = true
+			break
+		}
+	}
+	require.True(t, foundCustom)
 	preview := testkit.Request(t, router, "POST", "/api/v1/sources/preview", map[string]any{"type": "custom", "config": customtype.Input("ok-alpha")}, 200)
 	result := testkit.Decode[httpx.SuccessResponse[map[string]any]](t, preview)
 	require.Equal(t, "ok-alpha", result.Data["entry"].(map[string]any)["title"])

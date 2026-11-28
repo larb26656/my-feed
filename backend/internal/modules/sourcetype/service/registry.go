@@ -92,8 +92,8 @@ func fieldErrors(err error) map[string]string {
 }
 
 func validateDefinition(d api.Definition) error {
-	if d.Normalize == nil || d.Obtainer == nil {
-		return fmt.Errorf("normalization and obtain handlers are required")
+	if d.Normalize == nil {
+		return fmt.Errorf("normalization handler is required")
 	}
 	if d.Code == "" || d.Code == "manual" || strings.TrimSpace(d.Label) == "" {
 		return fmt.Errorf("code or label is invalid")
@@ -112,7 +112,7 @@ func validateDefinition(d api.Definition) error {
 		}
 	}
 	properties, ok := d.Schema["properties"].(map[string]any)
-	if !ok || len(properties) == 0 || len(d.UI) != len(properties) {
+	if !ok || len(d.UI) != len(properties) {
 		return fmt.Errorf("fields and UI metadata must agree")
 	}
 	if len(d.FieldOrder) != len(properties) {
