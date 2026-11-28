@@ -340,6 +340,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entries/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Entry to Push Source */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description Request body */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["internal_modules_entry_adapter_http.submitPushEntryRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_entry_adapter_http_submitPushEntryResponse"];
+                    };
+                };
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_entry_adapter_http_submitPushEntryResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"];
+                    };
+                };
+                /** @description Internal Server Error */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/entries/save-link": {
         parameters: {
             query?: never;
@@ -1854,6 +1940,11 @@ export interface components {
             meta?: unknown;
             success?: boolean;
         };
+        "github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_entry_adapter_http_submitPushEntryResponse": {
+            data?: components["schemas"]["internal_modules_entry_adapter_http.submitPushEntryResponse"];
+            meta?: unknown;
+            success?: boolean;
+        };
         "github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_fetch_adapter_http_fetchJobResponse": {
             data?: components["schemas"]["internal_modules_fetch_adapter_http.fetchJobResponse"];
             meta?: unknown;
@@ -1931,6 +2022,17 @@ export interface components {
         };
         "internal_modules_entry_adapter_http.savedCountResponse": {
             count?: number;
+        };
+        "internal_modules_entry_adapter_http.submitPushEntryRequest": {
+            description?: string;
+            link: string;
+            sourceId: string;
+            title: string;
+        };
+        "internal_modules_entry_adapter_http.submitPushEntryResponse": {
+            entry?: components["schemas"]["internal_modules_entry_adapter_http.entryResponse"];
+            /** @enum {string} */
+            outcome?: "created" | "already_exists";
         };
         "internal_modules_fetch_adapter_http.CursorResponse": {
             data?: components["schemas"]["internal_modules_fetch_adapter_http.fetchJobResponse"][];

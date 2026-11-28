@@ -69,6 +69,12 @@ export type SourcesPage = {
 export type SaveLinkRequest =
 	Schemas["internal_modules_entry_adapter_http.saveLinkRequest"];
 
+export type SubmitPushEntryRequest =
+	Schemas["internal_modules_entry_adapter_http.submitPushEntryRequest"];
+
+export type SubmitPushEntryResponse =
+	Schemas["internal_modules_entry_adapter_http.submitPushEntryResponse"];
+
 export type CreateSourceRequest =
 	Schemas["internal_modules_source_adapter_http.createSourceRequest"];
 

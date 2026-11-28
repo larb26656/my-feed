@@ -126,6 +126,18 @@
                 },
                 "type": "object"
             },
+            "github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_entry_adapter_http_submitPushEntryResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/internal_modules_entry_adapter_http.submitPushEntryResponse"
+                    },
+                    "meta": {},
+                    "success": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
             "github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_fetch_adapter_http_fetchJobResponse": {
                 "properties": {
                     "data": {
@@ -360,6 +372,46 @@
                 "properties": {
                     "count": {
                         "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "internal_modules_entry_adapter_http.submitPushEntryRequest": {
+                "properties": {
+                    "description": {
+                        "maxLength": 1000,
+                        "type": "string"
+                    },
+                    "link": {
+                        "type": "string"
+                    },
+                    "sourceId": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "link",
+                    "sourceId",
+                    "title"
+                ],
+                "type": "object"
+            },
+            "internal_modules_entry_adapter_http.submitPushEntryResponse": {
+                "properties": {
+                    "entry": {
+                        "$ref": "#/components/schemas/internal_modules_entry_adapter_http.entryResponse"
+                    },
+                    "outcome": {
+                        "enum": [
+                            "created",
+                            "already_exists"
+                        ],
+                        "type": "string"
                     }
                 },
                 "type": "object"
@@ -963,6 +1015,89 @@
                     }
                 },
                 "summary": "Ingest Entry",
+                "tags": [
+                    "Entries"
+                ]
+            }
+        },
+        "/api/v1/entries/push": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/internal_modules_entry_adapter_http.submitPushEntryRequest",
+                                "summary": "request",
+                                "description": "Request body"
+                            }
+                        }
+                    },
+                    "description": "Request body",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_entry_adapter_http_submitPushEntryResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_larb26656_my-feed_backend_internal_platform_http.SuccessResponse-internal_modules_entry_adapter_http_submitPushEntryResponse"
+                                }
+                            }
+                        },
+                        "description": "Created"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Not Found"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Conflict"
+                    },
+                    "500": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/github_com_larb26656_my-feed_backend_internal_platform_http.ErrorResponse"
+                                }
+                            }
+                        },
+                        "description": "Internal Server Error"
+                    }
+                },
+                "summary": "Submit Entry to Push Source",
                 "tags": [
                     "Entries"
                 ]
