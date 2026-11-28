@@ -9,6 +9,8 @@ export type Entry = {
 	title: string;
 	link: string | null;
 	description: string;
+	/** Full Markdown content for in-app reading; null/absent for historical or URL-only Entries. */
+	body?: string | null;
 	createdAt: string;
 	thumbnail?: string;
 	publishedAt?: string;
