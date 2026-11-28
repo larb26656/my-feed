@@ -51,16 +51,12 @@ func (h *Handler) RegisterFeedRoutes(r *gin.RouterGroup) {
 // @Failure 400 {object} httpx.ErrorResponse
 // @Router /api/v1/feed [get]
 func (h *Handler) listFeed(c *gin.Context) {
-	req := httpx.NewCursorPageOption()
+	req := listFeedQuery{CursorPageOption: httpx.NewCursorPageOption(), Mode: "balanced"}
 	if err := c.ShouldBindQuery(&req); err != nil {
 		_ = c.Error(apperr.InvalidInput.Wrap(err, "Invalid Feed query"))
 		return
 	}
-	mode := c.DefaultQuery("mode", "balanced")
-	if mode != "balanced" && mode != "newest" && mode != "oldest" {
-		_ = c.Error(apperr.InvalidInput.New("Invalid Feed mode"))
-		return
-	}
+	mode := req.Mode
 	input := service.ListEntriesInput{PageSize: &req.PageSize}
 	input.Sort.PublishedAtSort = "desc"
 	if mode == "oldest" {

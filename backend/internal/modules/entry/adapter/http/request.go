@@ -50,6 +50,11 @@ func (req ingestEntryRequest) input() service.IngestEntryInput {
 	}
 }
 
+type listFeedQuery struct {
+	httpx.CursorPageOption
+	Mode string `form:"mode" binding:"oneof=balanced newest oldest"`
+}
+
 type listEntriesQuery struct {
 	httpx.CursorPageOption
 	SourceID        *queryUUID           `form:"sourceId"`

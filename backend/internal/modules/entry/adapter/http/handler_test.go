@@ -834,6 +834,7 @@ func TestFeedDefaultsToNewestAndRejectsInvalidModes(t *testing.T) {
 	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed", nil, 200))
 	require.Empty(t, page.Data)
 	testkit.Request(t, router, "GET", "/api/v1/feed?mode=invalid", nil, 400)
+	testkit.Request(t, router, "GET", "/api/v1/feed?mode=", nil, 400)
 }
 
 func TestFeedChronologicalPaginationAndCursorIsolation(t *testing.T) {
