@@ -53,8 +53,9 @@ func (req ingestEntryRequest) input() service.IngestEntryInput {
 type submitPushEntryRequest struct {
 	SourceID    uuid.UUID      `json:"sourceId" binding:"required"`
 	Title       string         `json:"title" binding:"required,min=1,max=255"`
-	Link        normalizedLink `json:"link" binding:"required,url"`
+	Link        normalizedLink `json:"link" binding:"omitempty,url"`
 	Description string         `json:"description" binding:"max=1000"`
+	Body        string         `json:"body"`
 }
 
 func (req submitPushEntryRequest) input() service.SubmitToPushSourceInput {
@@ -63,6 +64,7 @@ func (req submitPushEntryRequest) input() service.SubmitToPushSourceInput {
 		Title:       req.Title,
 		Link:        string(req.Link),
 		Description: req.Description,
+		Body:        req.Body,
 	}
 }
 

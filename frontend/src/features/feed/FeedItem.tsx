@@ -12,6 +12,7 @@ import { SourceTypeBadge } from "#/components/SourceTypeBadge";
 import { Button } from "#/components/ui/button";
 import { formatDate } from "#/lib/date";
 import { cn } from "#/lib/utils";
+import { EntryReaderDialog } from "./EntryReaderDialog";
 import { RichDescription } from "./RichDescription";
 import type { Entry, Source } from "./types";
 
@@ -39,12 +40,17 @@ export function FeedItem(props: Props) {
 	const [copied, setCopied] = useState(false);
 	const [expanded, setExpanded] = useState(false);
 	const [overflowing, setOverflowing] = useState(false);
+	const [readerOpen, setReaderOpen] = useState(false);
 	const read = !preview && !!(entry as Entry).readAt;
 	const saved = !preview && !!(entry as Entry).savedAt;
 	const date =
 		entry.publishedAt ?? (preview ? undefined : (entry as Entry).createdAt);
 	const description =
 		entry.description?.trim() === entry.title.trim() ? "" : entry.description;
+	const body =
+		!preview && typeof (entry as Entry).body === "string"
+			? (entry as Entry).body?.trim() || null
+			: null;
 	const copyLink = () => {
 		if (!entry.link) return;
 		void navigator.clipboard.writeText(entry.link).then(() => {
@@ -52,6 +58,62 @@ export function FeedItem(props: Props) {
 			window.setTimeout(() => setCopied(false), 2000);
 		});
 	};
+	const titleClassName = "hover:underline";
+	const titleNode = body ? (
+		<button
+			type="button"
+			onClick={() => setReaderOpen(true)}
+			className={cn(titleClassName, "text-left")}
+		>
+			{entry.title}
+		</button>
+	) : entry.link ? (
+		<a
+			href={entry.link}
+			target="_blank"
+			rel="noreferrer"
+			className={titleClassName}
+		>
+			{entry.title}
+		</a>
+	) : (
+		entry.title
+	);
+	const thumbnailNode = entry.thumbnail ? (
+		body ? (
+			<button
+				type="button"
+				onClick={() => setReaderOpen(true)}
+				aria-label={`Read ${entry.title}`}
+				className="block w-full shrink-0 overflow-hidden rounded-xl sm:w-44 lg:w-52"
+			>
+				<img
+					src={entry.thumbnail}
+					alt=""
+					className="aspect-video w-full object-cover"
+				/>
+			</button>
+		) : entry.link ? (
+			<a
+				href={entry.link}
+				target="_blank"
+				rel="noreferrer"
+				className="block w-full shrink-0 overflow-hidden rounded-xl sm:w-44 lg:w-52"
+			>
+				<img
+					src={entry.thumbnail}
+					alt=""
+					className="aspect-video w-full object-cover"
+				/>
+			</a>
+		) : (
+			<img
+				src={entry.thumbnail}
+				alt=""
+				className="aspect-video w-full shrink-0 rounded-xl object-cover sm:w-44 lg:w-52"
+			/>
+		)
+	) : null;
 
 	return (
 		<article className="flex gap-3 bg-card p-4 sm:gap-4 md:rounded-xl md:border md:border-border">
@@ -114,18 +176,7 @@ export function FeedItem(props: Props) {
 								read && "text-muted-foreground",
 							)}
 						>
-							{entry.link ? (
-								<a
-									href={entry.link}
-									target="_blank"
-									rel="noreferrer"
-									className="hover:underline"
-								>
-									{entry.title}
-								</a>
-							) : (
-								entry.title
-							)}
+							{titleNode}
 						</h3>
 						{description && (
 							<RichDescription
@@ -135,27 +186,7 @@ export function FeedItem(props: Props) {
 							/>
 						)}
 					</div>
-					{entry.thumbnail &&
-						(entry.link ? (
-							<a
-								href={entry.link}
-								target="_blank"
-								rel="noreferrer"
-								className="block w-full shrink-0 overflow-hidden rounded-xl sm:w-44 lg:w-52"
-							>
-								<img
-									src={entry.thumbnail}
-									alt=""
-									className="aspect-video w-full object-cover"
-								/>
-							</a>
-						) : (
-							<img
-								src={entry.thumbnail}
-								alt=""
-								className="aspect-video w-full shrink-0 rounded-xl object-cover sm:w-44 lg:w-52"
-							/>
-						))}
+					{thumbnailNode}
 				</div>
 				<div className="mt-3 flex items-center text-muted-foreground">
 					{description && overflowing && (
@@ -234,6 +265,15 @@ export function FeedItem(props: Props) {
 					)}
 				</div>
 			</div>
+			{body ? (
+				<EntryReaderDialog
+					open={readerOpen}
+					onOpenChange={setReaderOpen}
+					title={entry.title}
+					body={body}
+					link={entry.link}
+				/>
+			) : null}
 		</article>
 	);
 }

@@ -16,12 +16,14 @@ type SaveLinkInput struct {
 	PublishedAt *time.Time
 }
 
-// SubmitToPushSourceInput is a URL Entry submission to an active Push Source.
+// SubmitToPushSourceInput is an Entry submission to an active Push Source.
+// At least one of Body or Link is required. Linkless submissions always create a new Entry.
 type SubmitToPushSourceInput struct {
 	SourceID    uuid.UUID
 	Title       string
 	Link        string
 	Description string
+	Body        string
 }
 
 type IngestEntryInput = entryapi.IngestEntryInput

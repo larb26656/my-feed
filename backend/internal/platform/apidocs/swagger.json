@@ -288,6 +288,12 @@
             },
             "internal_modules_entry_adapter_http.entryResponse": {
                 "properties": {
+                    "body": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "createdAt": {
                         "type": "string"
                     },
@@ -390,6 +396,9 @@
             },
             "internal_modules_entry_adapter_http.submitPushEntryRequest": {
                 "properties": {
+                    "body": {
+                        "type": "string"
+                    },
                     "description": {
                         "maxLength": 1000,
                         "type": "string"
@@ -407,7 +416,6 @@
                     }
                 },
                 "required": [
-                    "link",
                     "sourceId",
                     "title"
                 ],

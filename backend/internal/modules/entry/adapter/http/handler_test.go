@@ -20,6 +20,7 @@ import (
 
 type entry struct {
 	ID, SourceID, Title, Link, Description, CreatedAt, UpdatedAt string
+	Body                                                         *string
 	Thumbnail, PublishedAt, ReadAt, SavedAt                      *string
 }
 

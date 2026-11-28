@@ -2130,6 +2130,7 @@ export interface components {
             success?: boolean;
         };
         "internal_modules_entry_adapter_http.entryResponse": {
+            body?: string | null;
             createdAt?: string;
             description?: string;
             id?: string;
@@ -2161,8 +2162,9 @@ export interface components {
             count?: number;
         };
         "internal_modules_entry_adapter_http.submitPushEntryRequest": {
+            body?: string;
             description?: string;
-            link: string;
+            link?: string;
             sourceId: string;
             title: string;
         };
