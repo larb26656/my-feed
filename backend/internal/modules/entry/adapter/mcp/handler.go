@@ -3,9 +3,11 @@ package mcp
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/service"
@@ -33,7 +35,35 @@ type saveLinkOutput struct {
 	Created bool    `json:"created" jsonschema:"True when a new Entry was created; false when metadata was refreshed"`
 }
 
-// NewHandler builds a Streamable HTTP MCP handler with the save_link tool.
+type listPushSourcesInput struct{}
+
+type pushSourceOutput struct {
+	ID   string `json:"id" jsonschema:"Stable Push Source id"`
+	Name string `json:"name" jsonschema:"Push Source display name"`
+}
+
+type listPushSourcesOutput struct {
+	Sources []pushSourceOutput `json:"sources" jsonschema:"Active Push Sources"`
+}
+
+type submitToPushSourceInput struct {
+	SourceID    string `json:"sourceId" jsonschema:"required,Destination Push Source id"`
+	Title       string `json:"title" jsonschema:"required,Title of the Entry"`
+	Link        string `json:"link,omitempty" jsonschema:"Optional URL of the Entry"`
+	Description string `json:"description,omitempty" jsonschema:"Optional short description"`
+	Body        string `json:"body,omitempty" jsonschema:"Optional Markdown body"`
+}
+
+type submitToPushSourceOutput struct {
+	Outcome     string  `json:"outcome" jsonschema:"created or already_exists"`
+	ID          string  `json:"id" jsonschema:"Stable Entry id"`
+	Title       string  `json:"title" jsonschema:"Entry title"`
+	Link        *string `json:"link" jsonschema:"Optional Entry URL"`
+	Description string  `json:"description" jsonschema:"Short description"`
+	Body        string  `json:"body" jsonschema:"Markdown body"`
+}
+
+// NewHandler builds a Streamable HTTP MCP handler with Entry tools.
 func NewHandler(entries *service.Service) *Handler {
 	h := &Handler{svc: entries}
 	server := mcp.NewServer(&mcp.Implementation{Name: "my-feed", Version: "v1.0.0"}, nil)
@@ -52,6 +82,29 @@ func NewHandler(entries *service.Service) *Handler {
 			},
 		},
 	}, h.saveLink)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "list_push_sources",
+		Description: "List active Push Sources by name and ID. Deactivated Push Sources are excluded.",
+		InputSchema: &jsonschema.Schema{
+			Type:       "object",
+			Properties: map[string]*jsonschema.Schema{},
+		},
+	}, h.listPushSources)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "submit_to_push_source",
+		Description: "Submit an Entry to an active Push Source. Require title and at least body or link. Duplicate non-empty URLs return already_exists without changing the owning Entry.",
+		InputSchema: &jsonschema.Schema{
+			Type:     "object",
+			Required: []string{"sourceId", "title"},
+			Properties: map[string]*jsonschema.Schema{
+				"sourceId":    {Type: "string", Description: "Destination Push Source id"},
+				"title":       {Type: "string", Description: "Title of the Entry"},
+				"link":        {Description: "Optional URL of the Entry", AnyOf: []*jsonschema.Schema{{Type: "null"}, {Type: "string"}}},
+				"description": {Type: "string", Description: "Optional short description"},
+				"body":        {Type: "string", Description: "Optional Markdown body"},
+			},
+		},
+	}, h.submitToPushSource)
 	h.Handler = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
 	}, &mcp.StreamableHTTPOptions{
@@ -59,6 +112,47 @@ func NewHandler(entries *service.Service) *Handler {
 		Stateless:    true,
 	})
 	return h
+}
+
+func (h *Handler) listPushSources(ctx context.Context, _ *mcp.CallToolRequest, _ listPushSourcesInput) (*mcp.CallToolResult, listPushSourcesOutput, error) {
+	refs, err := h.svc.ListActivePushSources(ctx)
+	if err != nil {
+		return nil, listPushSourcesOutput{}, err
+	}
+	out := listPushSourcesOutput{Sources: make([]pushSourceOutput, 0, len(refs))}
+	for _, ref := range refs {
+		out.Sources = append(out.Sources, pushSourceOutput{ID: ref.ID.String(), Name: ref.Name})
+	}
+	return nil, out, nil
+}
+
+func (h *Handler) submitToPushSource(ctx context.Context, _ *mcp.CallToolRequest, in submitToPushSourceInput) (*mcp.CallToolResult, submitToPushSourceOutput, error) {
+	sourceID, err := uuid.Parse(strings.TrimSpace(in.SourceID))
+	if err != nil {
+		return nil, submitToPushSourceOutput{}, apperr.InvalidInput.New("sourceId must be a UUID")
+	}
+	result, err := h.svc.SubmitToPushSource(ctx, service.SubmitToPushSourceInput{
+		SourceID:    sourceID,
+		Title:       in.Title,
+		Link:        in.Link,
+		Description: in.Description,
+		Body:        in.Body,
+	})
+	if err != nil {
+		return nil, submitToPushSourceOutput{}, err
+	}
+	var link *string
+	if result.Entry.Link != "" {
+		link = &result.Entry.Link
+	}
+	return nil, submitToPushSourceOutput{
+		Outcome:     result.Outcome,
+		ID:          result.Entry.ID.String(),
+		Title:       result.Entry.Title,
+		Link:        link,
+		Description: result.Entry.Description,
+		Body:        result.Entry.Body,
+	}, nil
 }
 
 func (h *Handler) saveLink(ctx context.Context, _ *mcp.CallToolRequest, in saveLinkInput) (*mcp.CallToolResult, saveLinkOutput, error) {

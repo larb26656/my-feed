@@ -150,7 +150,13 @@ url = "https://your-host.example/mcp"
 bearer_token_env_var = "MY_FEED_API_KEY"
 ```
 
-Export `MY_FEED_API_KEY` in the environment that starts Codex; the server's `.env` file is not automatically loaded by the client. Restart Codex after changing its configuration. Ask it to save a link to My feed to use the `save_link` tool. The tool requires `title` and `link`, and accepts `description`, `thumbnail`, and `publishedAt` (RFC3339) as optional fields. It records an Entry in the manual **Saved links** Source; it does not bookmark the Entry in **Saved**. An existing link has its metadata refreshed, with `created: false` in the result.
+Export `MY_FEED_API_KEY` in the environment that starts Codex; the server's `.env` file is not automatically loaded by the client. Restart Codex after changing its configuration.
+
+Available tools:
+
+- `save_link` — record a link in the manual **Saved links** Source. Requires `title`; accepts optional `link`, `description`, `thumbnail`, and `publishedAt` (RFC3339). It does not bookmark the Entry in **Saved**. An existing link has its metadata refreshed, with `created: false` in the result.
+- `list_push_sources` — discover active Push Sources by `name` and `id`. Deactivated Push Sources are omitted; reactivation restores them.
+- `submit_to_push_source` — submit an Entry to an active Push Source. Requires `sourceId` and `title`, plus at least `body` or `link`. Optional `description`. Duplicate non-empty URLs return `outcome: already_exists` with the owning Entry and do not change its data or Source.
 
 ## Development
 

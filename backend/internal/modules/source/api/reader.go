@@ -27,6 +27,7 @@ func (t SourceType) IsFetchable() bool {
 type SourceRef struct {
 	Config           map[string]any
 	ID               uuid.UUID
+	Name             string
 	Type             SourceType
 	Active           bool
 	RSSURL           string
@@ -44,4 +45,6 @@ type Reader interface {
 type EntryReader interface {
 	Get(ctx context.Context, id uuid.UUID) (*SourceRef, error)
 	GetManual(ctx context.Context) (*SourceRef, error)
+	// ListActivePush returns active Push Sources (excludes deactivated and non-push).
+	ListActivePush(ctx context.Context) ([]SourceRef, error)
 }
