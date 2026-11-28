@@ -22,6 +22,7 @@ func NewHandler(svc *service.Service) *Handler {
 
 func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/save-link", h.saveLink)
+	r.POST("/push", h.submitPushEntry)
 	r.POST("/", h.ingestEntry)
 	r.POST("", h.ingestEntry)
 	r.GET("/", h.listEntries)
@@ -114,6 +115,35 @@ func (h *Handler) saveLink(c *gin.Context) {
 		status = http.StatusOK
 	}
 	c.JSON(status, httpx.Success(toEntryResponse(result.Entry)))
+}
+
+// @Summary Submit Entry to Push Source
+// @Tags Entries
+// @Produce json
+// @Accept json
+// @Param request body submitPushEntryRequest true "Request body"
+// @Success 201 {object} httpx.SuccessResponse[submitPushEntryResponse]
+// @Success 200 {object} httpx.SuccessResponse[submitPushEntryResponse]
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Router /api/v1/entries/push [post]
+func (h *Handler) submitPushEntry(c *gin.Context) {
+	var req submitPushEntryRequest
+	if !httpx.BindJSON(c, &req) {
+		return
+	}
+	result, err := h.svc.SubmitToPushSource(c.Request.Context(), req.input())
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	status := http.StatusCreated
+	if result.Outcome == service.SubmitOutcomeAlreadyExists {
+		status = http.StatusOK
+	}
+	c.JSON(status, httpx.Success(toSubmitPushEntryResponse(result.Outcome, result.Entry)))
 }
 
 // @Summary Ingest Entry

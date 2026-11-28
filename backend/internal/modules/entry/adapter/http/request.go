@@ -50,6 +50,22 @@ func (req ingestEntryRequest) input() service.IngestEntryInput {
 	}
 }
 
+type submitPushEntryRequest struct {
+	SourceID    uuid.UUID      `json:"sourceId" binding:"required"`
+	Title       string         `json:"title" binding:"required,min=1,max=255"`
+	Link        normalizedLink `json:"link" binding:"required,url"`
+	Description string         `json:"description" binding:"max=1000"`
+}
+
+func (req submitPushEntryRequest) input() service.SubmitToPushSourceInput {
+	return service.SubmitToPushSourceInput{
+		SourceID:    req.SourceID,
+		Title:       req.Title,
+		Link:        string(req.Link),
+		Description: req.Description,
+	}
+}
+
 type listFeedQuery struct {
 	httpx.CursorPageOption
 	Mode string `form:"mode" binding:"oneof=balanced newest oldest"`

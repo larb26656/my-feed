@@ -45,6 +45,23 @@ func (s rssLookup) Get(context.Context, uuid.UUID) (*sourceapi.SourceRef, error)
 	return &sourceapi.SourceRef{ID: s.id, Type: sourceapi.SourceTypeRSS, Active: true}, nil
 }
 
+type pushLookup struct {
+	sourceapi.EntryReader
+	id     uuid.UUID
+	active bool
+	gets   int
+	flipAt int // after this many Get calls, Active becomes false when flipAt > 0
+}
+
+func (s *pushLookup) Get(context.Context, uuid.UUID) (*sourceapi.SourceRef, error) {
+	s.gets++
+	active := s.active
+	if s.flipAt > 0 && s.gets >= s.flipAt {
+		active = false
+	}
+	return &sourceapi.SourceRef{ID: s.id, Type: sourceapi.SourceTypePush, Active: active}, nil
+}
+
 func TestIngestionRecoversWhenAnotherWriterCreatesTheSameArticleFirst(t *testing.T) {
 	// Arrange
 	sourceID := uuid.New()
@@ -163,6 +180,64 @@ type balancedRepo struct {
 
 func (r balancedRepo) ListBalanced(context.Context, time.Time, *repository.BalancedFeedCursor, int) ([]repository.BalancedRow, error) {
 	return nil, r.err
+}
+
+func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
+	sourceID := uuid.New()
+	winner, err := domain.NewEntry(sourceID, domain.EntryMetadata{Title: "First writer", Link: "https://example.test/a"})
+	require.NoError(t, err)
+	lookups := 0
+	updates := 0
+	repo := upsertRepo{
+		lookup: func() (*domain.Entry, error) {
+			lookups++
+			if lookups == 1 {
+				return nil, apperr.ResourceNotFound.New("entry not found")
+			}
+			return winner, nil
+		},
+		create: func(*domain.Entry) (*domain.Entry, error) {
+			return nil, apperr.ResourceConflict.New("another writer won")
+		},
+		update: func(e *domain.Entry) (*domain.Entry, error) {
+			updates++
+			return e, nil
+		},
+	}
+
+	result, err := service.New(repo, &pushLookup{id: sourceID, active: true}).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
+		SourceID: sourceID, Title: "Later title", Link: winner.Link, Description: "Later",
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, service.SubmitOutcomeAlreadyExists, result.Outcome)
+	require.Equal(t, winner.ID, result.Entry.ID)
+	require.Equal(t, "First writer", result.Entry.Title)
+	require.Equal(t, 0, updates)
+}
+
+func TestPushSubmitRejectsWhenDestinationDeactivatesBeforeCreate(t *testing.T) {
+	sourceID := uuid.New()
+	creates := 0
+	repo := upsertRepo{
+		lookup: func() (*domain.Entry, error) {
+			return nil, apperr.ResourceNotFound.New("entry not found")
+		},
+		create: func(e *domain.Entry) (*domain.Entry, error) {
+			creates++
+			return e, nil
+		},
+	}
+	sources := &pushLookup{id: sourceID, active: true, flipAt: 2}
+
+	_, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
+		SourceID: sourceID, Title: "Too late", Link: "https://example.test/race",
+	})
+
+	var appErr *apperr.AppError
+	require.ErrorAs(t, err, &appErr)
+	require.Equal(t, domain.ErrSourceDeactivated.Code, appErr.Code)
+	require.Equal(t, 0, creates)
 }
 
 func TestListBalancedValidatesPageSizeAndWrapsRepositoryErrors(t *testing.T) {

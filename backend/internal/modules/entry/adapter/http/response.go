@@ -42,6 +42,15 @@ func toEntryResponse(e *domain.Entry) entryResponse {
 	}
 }
 
+type submitPushEntryResponse struct {
+	Outcome string        `json:"outcome" enums:"created,already_exists"`
+	Entry   entryResponse `json:"entry"`
+}
+
+func toSubmitPushEntryResponse(outcome string, e *domain.Entry) submitPushEntryResponse {
+	return submitPushEntryResponse{Outcome: outcome, Entry: toEntryResponse(e)}
+}
+
 // CursorResponse describes the list envelope emitted by httpx.Cursor.
 type CursorResponse struct {
 	Success bool             `json:"success"`

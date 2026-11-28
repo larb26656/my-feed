@@ -63,6 +63,68 @@ func (s *Service) IngestEntry(ctx context.Context, in IngestEntryInput) (*Ingest
 	})
 }
 
+// SubmitToPushSource records a URL Entry on an active Push Source.
+// An existing URL returns already_exists with the owning Entry and does not refresh metadata or Source.
+func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceInput) (*SubmitToPushSourceResult, error) {
+	src, err := s.requireActivePushSource(ctx, in.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	link := strings.TrimSpace(in.Link)
+	if link == "" {
+		return nil, apperr.InvalidInput.New("link is required")
+	}
+	meta := domain.EntryMetadata{
+		Title:       in.Title,
+		Link:        link,
+		Description: in.Description,
+	}
+	entry, err := domain.NewEntry(src.ID, meta)
+	if err != nil {
+		return nil, err
+	}
+
+	existing, err := s.repo.GetEntryByLink(ctx, link)
+	if err == nil {
+		return &SubmitToPushSourceResult{Entry: existing, Outcome: SubmitOutcomeAlreadyExists}, nil
+	}
+	if !isNotFound(err) {
+		return nil, err
+	}
+
+	// Re-check destination so a deactivate racing the write is rejected.
+	if _, err := s.requireActivePushSource(ctx, in.SourceID); err != nil {
+		return nil, err
+	}
+
+	created, err := s.repo.CreateEntry(ctx, entry)
+	if err == nil {
+		return &SubmitToPushSourceResult{Entry: created, Outcome: SubmitOutcomeCreated}, nil
+	}
+	if !isConflict(err) {
+		return nil, err
+	}
+	existing, err = s.repo.GetEntryByLink(ctx, link)
+	if err != nil {
+		return nil, err
+	}
+	return &SubmitToPushSourceResult{Entry: existing, Outcome: SubmitOutcomeAlreadyExists}, nil
+}
+
+func (s *Service) requireActivePushSource(ctx context.Context, id uuid.UUID) (*sourceapi.SourceRef, error) {
+	src, err := s.sources.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if src.Type != sourceapi.SourceTypePush {
+		return nil, apperr.InvalidInput.New("destination must be a Push Source")
+	}
+	if !src.Active {
+		return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
+	}
+	return src, nil
+}
+
 type entryMeta struct {
 	Title       string
 	Link        string
