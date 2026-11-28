@@ -73,3 +73,7 @@ func toPreviewResponse(e *sourceapi.PreviewEntry) previewResponse {
 	}
 	return previewResponse{Entry: &previewEntryResponse{Title: e.Title, Link: e.Link, Description: e.Description, Thumbnail: e.Thumbnail, PublishedAt: e.PublishedAt}}
 }
+
+type deletionPreviewResponse struct {
+	EntryCount int `json:"entryCount"`
+}
