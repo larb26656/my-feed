@@ -3,7 +3,7 @@ import { SourceAvatar } from "#/components/SourceAvatar";
 import { SourceTypeBadge } from "#/components/SourceTypeBadge";
 import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
-import { toastManager } from "#/components/ui/toaster";
+import { copySourceId } from "#/features/sources/copySourceId";
 import {
 	type SourceActionHandlers,
 	SourceActions,
@@ -27,21 +27,6 @@ export function SourceHeader({
 	actions?: SourceActionHandlers;
 }) {
 	const description = source ? sourceDescription(source) : "";
-
-	function copySourceId() {
-		if (!source) return;
-		void navigator.clipboard.writeText(source.id).then(
-			() => {
-				toastManager.add({ title: "Source ID copied", type: "success" });
-			},
-			() => {
-				toastManager.add({
-					title: "Could not copy Source ID",
-					type: "error",
-				});
-			},
-		);
-	}
 
 	return (
 		<header className="border-b border-border [--avatar-ring:color-mix(in_oklch,var(--muted)_50%,var(--background))] md:mb-3 md:overflow-hidden md:rounded-xl md:border md:bg-card md:[--avatar-ring:var(--card)] dark:[--avatar-ring:var(--background)] md:dark:[--avatar-ring:var(--card)]">
@@ -86,7 +71,7 @@ export function SourceHeader({
 									type="button"
 									variant="ghost"
 									size="sm"
-									onClick={copySourceId}
+									onClick={() => copySourceId(source.id)}
 									aria-label="Copy Source ID"
 								>
 									<Copy data-icon="inline-start" />

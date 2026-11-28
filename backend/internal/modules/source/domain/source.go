@@ -206,9 +206,13 @@ func (s *Source) Rename(name string) error {
 }
 
 // ValidateProfileImageChange enforces the Source image invariant.
+// Profile images belong to fetchable Sources only.
 func (s *Source) ValidateProfileImageChange() error {
 	if s.Type == TypeManual {
 		return ErrManualSourceImmutable.New("manual sources cannot have profile images")
+	}
+	if s.Type == TypePush {
+		return ErrPushSourceImmutable.New("push sources cannot have profile images")
 	}
 	return nil
 }

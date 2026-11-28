@@ -33,6 +33,9 @@ test("Copy Source ID is available for Push Sources and hidden for fetchable Sour
 	expect(
 		await screen.findByRole("menuitem", { name: "Copy Source ID" }),
 	).toBeTruthy();
+	expect(
+		screen.queryByRole("menuitem", { name: "Change profile image" }),
+	).toBeNull();
 	unmount();
 	cleanup();
 
@@ -49,4 +52,7 @@ test("Copy Source ID is available for Push Sources and hidden for fetchable Sour
 		await screen.findByRole("menuitem", { name: "Edit source" }),
 	).toBeTruthy();
 	expect(screen.queryByRole("menuitem", { name: "Copy Source ID" })).toBeNull();
+	expect(
+		screen.getByRole("menuitem", { name: "Change profile image" }),
+	).toBeTruthy();
 });

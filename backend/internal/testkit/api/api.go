@@ -78,9 +78,12 @@ func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra 
 	entries := entrysvc.New(entrysqlite.NewRepository(pool.DB), sources)
 	router := httpx.NewRouter()
 	fetch := fetchsvc.New(fetchsqlite.NewRepository(pool.DB), sources, nil, nil, nil, time.Minute, time.Minute)
-	sourceHandler := sourcehttp.NewHandler(sources, sourcelifecycle.New(pool, sources, fetch))
-	sourceHandler.SetDeletion(sourcelifecycle.NewDeletion(pool, sources, entries, fetch))
-	sourceHandler.SetDeletionPreview(sourcelifecycle.NewPreview(sources, entries))
+	sourceHandler := sourcehttp.NewHandler(
+		sources,
+		sourcelifecycle.New(pool, sources, fetch),
+		sourcelifecycle.NewDeletion(pool, sources, entries, fetch),
+		sourcelifecycle.NewPreview(sources, entries),
+	)
 	sourceHandler.RegisterRoutes(router.Group("/api/v1/sources"))
 	typeRegistry, err := typesvc.New(append([]typeapi.Definition{rss.Definition(http.DefaultClient), sourceyoutube.Definition(http.DefaultClient), push.Definition()}, extra...)...)
 	require.NoError(t, err)

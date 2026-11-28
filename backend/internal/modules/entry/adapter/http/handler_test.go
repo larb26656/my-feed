@@ -418,6 +418,21 @@ func TestIngestionRejectsManualSources(t *testing.T) {
 	require.Equal(t, "ingest can only record Entries into fetchable Sources", failure.Message)
 }
 
+func TestIngestionRejectsPushSources(t *testing.T) {
+	// Arrange
+	router := api.New(t)
+	pushID := createPushSource(t, router, "Workflow")
+
+	// Act
+	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{
+		"sourceId": pushID, "title": "News", "link": "https://example.test/push-ingest",
+	}, 400))
+
+	// Assert
+	require.Equal(t, "VALIDATION", failure.Code)
+	require.Equal(t, "ingest can only record Entries into fetchable Sources", failure.Message)
+}
+
 func TestIngestionRejectsBlankMetadata(t *testing.T) {
 	for _, scenario := range []struct{ name, title, link string }{
 		{"blank title", " ", "https://example.test/a"},

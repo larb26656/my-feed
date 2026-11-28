@@ -215,7 +215,7 @@ func TestReplacementDatabaseFailurePreservesExistingImage(t *testing.T) {
 	svc.SetSourceTypes(registry)
 	svc.SetFileStorage(filestorage.New(t.TempDir()))
 	router := httpx.NewRouter()
-	sourcehttp.NewHandler(svc, svc).RegisterRoutes(router.Group("/api/v1/sources"))
+	sourcehttp.NewHandler(svc, svc, nil, nil).RegisterRoutes(router.Group("/api/v1/sources"))
 	src := createRSSSource(t, router, "News", "https://example.test/db-failure")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var data bytes.Buffer

@@ -677,7 +677,7 @@ func TestDeletionPreviewOfEmptySource(t *testing.T) {
 	require.Equal(t, 0, got.EntryCount)
 }
 
-func TestDeletionPreviewCountsOnlySourceEntriesAndCapsAt100(t *testing.T) {
+func TestDeletionPreviewCountsOnlySourceEntriesAccurately(t *testing.T) {
 	router := api.New(t)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
 	other := createRSSSource(t, router, "Other", "https://example.test/other")
@@ -694,11 +694,7 @@ func TestDeletionPreviewCountsOnlySourceEntriesAndCapsAt100(t *testing.T) {
 			got := decodeSuccess[struct {
 				EntryCount int `json:"entryCount"`
 			}](t, testkit.Request(t, router, "GET", path, nil, 200))
-			want := i + 1
-			if want > 100 {
-				want = 100
-			}
-			require.Equal(t, want, got.EntryCount)
+			require.Equal(t, i+1, got.EntryCount)
 		}
 	}
 	testkit.Request(t, router, "GET", "/api/v1/entries/"+first, nil, 200)

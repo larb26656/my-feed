@@ -1,7 +1,6 @@
 package http
 
 import (
-	"context"
 	"io"
 	"net/http"
 
@@ -15,31 +14,16 @@ import (
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 )
 
-type deletionPreview interface {
-	CountForSourceDeletion(context.Context, uuid.UUID) (int, error)
-}
-
 type Handler struct {
 	svc       *service.Service
 	lifecycle sourceapi.Lifecycle
-	preview   deletionPreview
-	deletion  interface {
-		DeleteSource(context.Context, uuid.UUID) error
-	}
+	preview   sourceapi.SourceDeletionPreview
+	deletion  sourceapi.SourceRemover
 }
 
-func NewHandler(svc *service.Service, lifecycle sourceapi.Lifecycle) *Handler {
-	return &Handler{svc: svc, lifecycle: lifecycle}
+func NewHandler(svc *service.Service, lifecycle sourceapi.Lifecycle, deletion sourceapi.SourceRemover, preview sourceapi.SourceDeletionPreview) *Handler {
+	return &Handler{svc: svc, lifecycle: lifecycle, deletion: deletion, preview: preview}
 }
-
-func (h *Handler) SetDeletion(d interface {
-	DeleteSource(context.Context, uuid.UUID) error
-},
-) {
-	h.deletion = d
-}
-
-func (h *Handler) SetDeletionPreview(preview deletionPreview) { h.preview = preview }
 
 func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/", h.createSource)

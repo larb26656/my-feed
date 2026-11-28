@@ -44,13 +44,13 @@ func (s *Service) SaveLink(ctx context.Context, in SaveLinkInput) (*SaveLinkResu
 }
 
 // IngestEntry records an Entry into an active fetchable Source.
-// Rejects manual, missing, and deactivated Sources.
+// Rejects non-fetchable (manual, push), missing, and deactivated Sources.
 func (s *Service) IngestEntry(ctx context.Context, in IngestEntryInput) (*IngestEntryResult, error) {
 	src, err := s.sources.Get(ctx, in.SourceID)
 	if err != nil {
 		return nil, err
 	}
-	if src.Type == sourceapi.SourceTypeManual {
+	if !src.Type.IsFetchable() {
 		return nil, apperr.InvalidInput.New("ingest can only record Entries into fetchable Sources")
 	}
 	if !src.Active {
@@ -104,14 +104,16 @@ func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceI
 		}
 	}
 
-	// Re-check destination so a deactivate racing the write is rejected.
-	if _, err := s.requireActivePushSource(ctx, in.SourceID); err != nil {
-		return nil, err
-	}
-
-	created, err := s.repo.CreateEntry(ctx, entry)
+	// Atomic insert: only writes when the destination is still an active Push Source.
+	created, err := s.repo.CreateEntryForActivePush(ctx, entry)
 	if err == nil {
 		return &SubmitToPushSourceResult{Entry: created, Outcome: SubmitOutcomeCreated}, nil
+	}
+	if isInactivePushDestination(err) {
+		if _, checkErr := s.requireActivePushSource(ctx, in.SourceID); checkErr != nil {
+			return nil, checkErr
+		}
+		return nil, err
 	}
 	if link == "" || !isConflict(err) {
 		return nil, err
@@ -121,6 +123,11 @@ func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceI
 		return nil, err
 	}
 	return &SubmitToPushSourceResult{Entry: existing, Outcome: SubmitOutcomeAlreadyExists}, nil
+}
+
+func isInactivePushDestination(err error) bool {
+	var appErr *apperr.AppError
+	return errors.As(err, &appErr) && appErr.Code == domain.ErrSourceDeactivated.Code
 }
 
 func (s *Service) requireActivePushSource(ctx context.Context, id uuid.UUID) (*sourceapi.SourceRef, error) {

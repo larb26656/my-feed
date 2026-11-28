@@ -7,8 +7,8 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { toastManager } from "#/components/ui/toaster";
 import type { Source } from "#/features/feed/types";
+import { copySourceId } from "./copySourceId";
 
 export type SourceActionHandlers = {
 	activationPending: boolean;
@@ -45,20 +45,6 @@ export function SourceActions({
 			? "Deactivate source"
 			: "Activate source";
 
-	function copySourceId() {
-		void navigator.clipboard.writeText(source.id).then(
-			() => {
-				toastManager.add({ title: "Source ID copied", type: "success" });
-			},
-			() => {
-				toastManager.add({
-					title: "Could not copy Source ID",
-					type: "error",
-				});
-			},
-		);
-	}
-
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
@@ -83,15 +69,17 @@ export function SourceActions({
 						Edit source
 					</DropdownMenuItem>
 					{source.type === "push" && (
-						<DropdownMenuItem onClick={copySourceId}>
+						<DropdownMenuItem onClick={() => copySourceId(source.id)}>
 							<Copy />
 							Copy Source ID
 						</DropdownMenuItem>
 					)}
-					<DropdownMenuItem onClick={() => onImage(source)}>
-						<Camera />
-						Change profile image
-					</DropdownMenuItem>
+					{source.type !== "push" && (
+						<DropdownMenuItem onClick={() => onImage(source)}>
+							<Camera />
+							Change profile image
+						</DropdownMenuItem>
+					)}
 					<DropdownMenuItem
 						disabled={activationPending}
 						onClick={() => onToggleActive(source)}

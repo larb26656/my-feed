@@ -97,6 +97,21 @@ func TestPreviewRejectsPushSource(t *testing.T) {
 	require.Equal(t, "preview is only available for fetchable sources", failure.Message)
 }
 
+func TestPushSourceRejectsProfileImageChange(t *testing.T) {
+	// Arrange
+	router := api.New(t)
+	src := createPushSource(t, router, "Workflow")
+	path := "/api/v1/sources/" + src.ID + "/profile-image"
+
+	// Act
+	put := decodeFailure(t, testkit.Request(t, router, "PUT", path, []byte{0x89, 0x50, 0x4e, 0x47}, 409))
+	del := decodeFailure(t, testkit.Request(t, router, "DELETE", path, nil, 409))
+
+	// Assert
+	require.Equal(t, "PUSH_SOURCE_IMMUTABLE", put.Code)
+	require.Equal(t, "PUSH_SOURCE_IMMUTABLE", del.Code)
+}
+
 func TestManualSourceRemainsImmutableAlongsidePush(t *testing.T) {
 	router := api.New(t)
 	createPushSource(t, router, "Workflow")

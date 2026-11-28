@@ -3,6 +3,7 @@ package http_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -15,6 +16,7 @@ import (
 )
 
 func TestDeleteActivePushSourceRemovesEntriesIncludingSaved(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	pushID := createPushSource(t, router, "Briefings")
 	otherID := createPushSource(t, router, "Other push")
@@ -44,8 +46,11 @@ func TestDeleteActivePushSourceRemovesEntriesIncludingSaved(t *testing.T) {
 		EntryCount int `json:"entryCount"`
 	}](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+pushID+"/deletion-preview", nil, 200))
 	require.Equal(t, 1, preview.EntryCount)
+
+	// Act
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+pushID, nil, 204)
 
+	// Assert
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+pushID, nil, 404)
 	testkit.Request(t, router, "GET", "/api/v1/entries/"+pushed.Entry.ID, nil, 404)
 
@@ -65,29 +70,61 @@ func TestDeleteActivePushSourceRemovesEntriesIncludingSaved(t *testing.T) {
 }
 
 func TestDeleteDeactivatedPushSourceRemovesEntries(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	pushID := createPushSource(t, router, "Paused")
 	created := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId": pushID, "title": "Note", "link": "https://example.test/paused-note",
 	}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+pushID+"/deactivate", nil, 200)
+
+	// Act
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+pushID, nil, 204)
+
+	// Assert
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+pushID, nil, 404)
 	testkit.Request(t, router, "GET", "/api/v1/entries/"+created.Entry.ID, nil, 404)
 }
 
 func TestSubmitRejectedAfterPushSourceDeleted(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	pushID := createPushSource(t, router, "Gone")
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+pushID, nil, 204)
 
+	// Act
 	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId": pushID, "title": "Too late", "link": "https://example.test/too-late-delete",
 	}, 404))
+
+	// Assert
 	require.Equal(t, "NOT_FOUND", failure.Code)
 }
 
+func TestDeletionPreviewCountsAllPushEntries(t *testing.T) {
+	// Arrange
+	router := api.New(t)
+	pushID := createPushSource(t, router, "Many")
+	const n = 105
+	for i := range n {
+		decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+			"sourceId": pushID,
+			"title":    fmt.Sprintf("Note %d", i),
+			"body":     fmt.Sprintf("# Body %d", i),
+		}, 201))
+	}
+
+	// Act
+	preview := decodeSuccess[struct {
+		EntryCount int `json:"entryCount"`
+	}](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+pushID+"/deletion-preview", nil, 200))
+
+	// Assert
+	require.Equal(t, n, preview.EntryCount)
+}
+
 func TestConcurrentDeleteAndSubmitOnPushSource(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	pushID := createPushSource(t, router, "Race")
 
@@ -117,9 +154,12 @@ func TestConcurrentDeleteAndSubmitOnPushSource(t *testing.T) {
 			results <- rec.Code
 		}()
 	}
+
+	// Act
 	wg.Wait()
 	close(results)
 
+	// Assert
 	var deletes, created, rejected int
 	for code := range results {
 		switch code {

@@ -48,6 +48,29 @@ func (r *Repository) CreateEntry(ctx context.Context, e *domain.Entry) (*domain.
 	return created, err
 }
 
+func (r *Repository) CreateEntryForActivePush(ctx context.Context, e *domain.Entry) (*domain.Entry, error) {
+	row := r.q.QueryRowContext(ctx, `INSERT INTO entries (`+entryColumns+`)
+SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+FROM sources
+WHERE id = ? AND type = 'push' AND active = 1
+RETURNING `+entryColumns,
+		e.ID.String(), e.SourceID.String(), e.Title, linkArg(e.Link), e.Description, bodyArg(e.Body), e.Thumbnail,
+		timeArg(e.PublishedAt), e.CreatedAt.UTC().UnixNano(), e.UpdatedAt.UTC().UnixNano(), timeArg(e.ReadAt), timeArg(e.SavedAt),
+		e.SourceID.String())
+	created, err := scanEntry(row)
+	if err == nil {
+		return created, nil
+	}
+	var appErr *apperr.AppError
+	if errors.As(err, &appErr) && appErr.Code == apperr.ResourceNotFound.Code {
+		return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
+	}
+	if database.IsUniqueConstraintViolation(err) {
+		return nil, apperr.ResourceConflict.New("entry already exists for source and link")
+	}
+	return nil, err
+}
+
 func (r *Repository) GetEntryByID(ctx context.Context, id uuid.UUID) (*domain.Entry, error) {
 	return scanEntry(r.q.QueryRowContext(ctx, `SELECT `+entryColumns+` FROM entries WHERE id = ?`, id.String()))
 }
@@ -210,7 +233,7 @@ func linkArg(link string) any {
 
 func (r *Repository) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
 	var count int
-	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM entries WHERE source_id = ? LIMIT 100)`, sourceID.String()).Scan(&count)
+	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM entries WHERE source_id = ?`, sourceID.String()).Scan(&count)
 	return count, err
 }
 

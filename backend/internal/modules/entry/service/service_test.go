@@ -19,9 +19,10 @@ import (
 // implemented: these tests specify failures that HTTP/SQLite cannot force reliably.
 type upsertRepo struct {
 	repository.Repository
-	lookup func() (*domain.Entry, error)
-	create func(*domain.Entry) (*domain.Entry, error)
-	update func(*domain.Entry) (*domain.Entry, error)
+	lookup           func() (*domain.Entry, error)
+	create           func(*domain.Entry) (*domain.Entry, error)
+	createActivePush func(*domain.Entry) (*domain.Entry, error)
+	update           func(*domain.Entry) (*domain.Entry, error)
 }
 
 func (r upsertRepo) GetEntryByLink(context.Context, string) (*domain.Entry, error) {
@@ -29,6 +30,13 @@ func (r upsertRepo) GetEntryByLink(context.Context, string) (*domain.Entry, erro
 }
 
 func (r upsertRepo) CreateEntry(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+	return r.create(e)
+}
+
+func (r upsertRepo) CreateEntryForActivePush(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+	if r.createActivePush != nil {
+		return r.createActivePush(e)
+	}
 	return r.create(e)
 }
 
@@ -183,6 +191,7 @@ func (r balancedRepo) ListBalanced(context.Context, time.Time, *repository.Balan
 }
 
 func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
+	// Arrange
 	sourceID := uuid.New()
 	winner, err := domain.NewEntry(sourceID, domain.EntryMetadata{Title: "First writer", Link: "https://example.test/a"})
 	require.NoError(t, err)
@@ -196,7 +205,7 @@ func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
 			}
 			return winner, nil
 		},
-		create: func(*domain.Entry) (*domain.Entry, error) {
+		createActivePush: func(*domain.Entry) (*domain.Entry, error) {
 			return nil, apperr.ResourceConflict.New("another writer won")
 		},
 		update: func(e *domain.Entry) (*domain.Entry, error) {
@@ -205,10 +214,12 @@ func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
 		},
 	}
 
+	// Act
 	result, err := service.New(repo, &pushLookup{id: sourceID, active: true}).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
 		SourceID: sourceID, Title: "Later title", Link: winner.Link, Description: "Later",
 	})
 
+	// Assert
 	require.NoError(t, err)
 	require.Equal(t, service.SubmitOutcomeAlreadyExists, result.Outcome)
 	require.Equal(t, winner.ID, result.Entry.ID)
@@ -217,27 +228,57 @@ func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
 }
 
 func TestPushSubmitRejectsWhenDestinationDeactivatesBeforeCreate(t *testing.T) {
+	// Arrange
 	sourceID := uuid.New()
 	creates := 0
 	repo := upsertRepo{
 		lookup: func() (*domain.Entry, error) {
 			return nil, apperr.ResourceNotFound.New("entry not found")
 		},
-		create: func(e *domain.Entry) (*domain.Entry, error) {
+		createActivePush: func(*domain.Entry) (*domain.Entry, error) {
 			creates++
-			return e, nil
+			return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
 		},
 	}
-	sources := &pushLookup{id: sourceID, active: true, flipAt: 2}
+	sources := &pushLookup{id: sourceID, active: false}
 
+	// Act
 	_, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
 		SourceID: sourceID, Title: "Too late", Link: "https://example.test/race",
 	})
 
+	// Assert: rejected on the initial active-push check; create never runs.
 	var appErr *apperr.AppError
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, domain.ErrSourceDeactivated.Code, appErr.Code)
 	require.Equal(t, 0, creates)
+}
+
+func TestPushSubmitRejectsWhenAtomicCreateSeesInactiveDestination(t *testing.T) {
+	// Arrange: lookup still active, but the atomic create refuses the write.
+	sourceID := uuid.New()
+	creates := 0
+	repo := upsertRepo{
+		lookup: func() (*domain.Entry, error) {
+			return nil, apperr.ResourceNotFound.New("entry not found")
+		},
+		createActivePush: func(*domain.Entry) (*domain.Entry, error) {
+			creates++
+			return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
+		},
+	}
+	sources := &pushLookup{id: sourceID, active: true, flipAt: 2}
+
+	// Act
+	_, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
+		SourceID: sourceID, Title: "Too late", Link: "https://example.test/race-atomic",
+	})
+
+	// Assert: create attempted once; re-check surfaces deactivated.
+	var appErr *apperr.AppError
+	require.ErrorAs(t, err, &appErr)
+	require.Equal(t, domain.ErrSourceDeactivated.Code, appErr.Code)
+	require.Equal(t, 1, creates)
 }
 
 func TestListBalancedValidatesPageSizeAndWrapsRepositoryErrors(t *testing.T) {

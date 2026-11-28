@@ -142,9 +142,12 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	protected.Use(middleware.Authenticate(cfg.Auth.JWTSecret, cfg.APIKey))
 
 	sourceLifecycle := sourcelifecycle.New(pool, sourceService, fetchService)
-	sourceHandler := sourcehttp.NewHandler(sourceService, sourceLifecycle)
-	sourceHandler.SetDeletion(sourcelifecycle.NewDeletion(pool, sourceService, entryService, fetchService))
-	sourceHandler.SetDeletionPreview(sourcelifecycle.NewPreview(sourceService, entryService))
+	sourceHandler := sourcehttp.NewHandler(
+		sourceService,
+		sourceLifecycle,
+		sourcelifecycle.NewDeletion(pool, sourceService, entryService, fetchService),
+		sourcelifecycle.NewPreview(sourceService, entryService),
+	)
 	sourceHandler.RegisterRoutes(protected.Group("/sources"))
 	typehttp.RegisterRoutes(protected, typeRegistry)
 	entryHandler := entryhttp.NewHandler(entryService)
