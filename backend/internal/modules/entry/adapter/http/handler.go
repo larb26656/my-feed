@@ -52,8 +52,7 @@ func (h *Handler) RegisterFeedRoutes(r *gin.RouterGroup) {
 // @Router /api/v1/feed [get]
 func (h *Handler) listFeed(c *gin.Context) {
 	req := listFeedQuery{CursorPageOption: httpx.NewCursorPageOption(), Mode: "balanced"}
-	if err := c.ShouldBindQuery(&req); err != nil {
-		_ = c.Error(apperr.InvalidInput.Wrap(err, "Invalid Feed query"))
+	if !httpx.BindQuery(c, &req) {
 		return
 	}
 	mode := req.Mode
@@ -219,8 +218,7 @@ func (h *Handler) getEntry(c *gin.Context) {
 // @Router /api/v1/entries [get]
 func (h *Handler) listEntries(c *gin.Context) {
 	req := listEntriesQuery{CursorPageOption: httpx.NewCursorPageOption()}
-	if err := c.ShouldBindQuery(&req); err != nil {
-		_ = c.Error(apperr.InvalidInput.Wrap(err, "Invalid Entry query"))
+	if !httpx.BindQuery(c, &req) {
 		return
 	}
 	page, err := h.svc.ListEntries(c.Request.Context(), req.input())

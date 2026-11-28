@@ -84,8 +84,7 @@ func (h *Handler) getJob(c *gin.Context) {
 // @Router /api/v1/fetch-jobs [get]
 func (h *Handler) listJobs(c *gin.Context) {
 	req := listFetchJobsQuery{CursorPageOption: httpx.NewCursorPageOption()}
-	if err := c.ShouldBindQuery(&req); err != nil {
-		_ = c.Error(apperr.InvalidInput.Wrap(err, "invalid fetch job query"))
+	if !httpx.BindQuery(c, &req) {
 		return
 	}
 	page, err := h.svc.ListFetchJobs(c.Request.Context(), req.input())

@@ -88,8 +88,7 @@ func (h *Handler) createSource(c *gin.Context) {
 func (h *Handler) listSources(c *gin.Context) {
 	r := c.Request
 	req := listSourcesQuery{PageOption: httpx.NewPageOption()}
-	if err := c.ShouldBindQuery(&req); err != nil {
-		_ = c.Error(apperr.InvalidInput.Wrap(err, "Invalid Source query"))
+	if !httpx.BindQuery(c, &req) {
 		return
 	}
 	list, total, err := h.svc.ListSourcesPage(r.Context(), service.ListSourcesPageInput{

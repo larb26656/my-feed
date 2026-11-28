@@ -82,3 +82,36 @@ func TestBindJSONRejectsMissingRequiredField(t *testing.T) {
 		recorder.Body.String(),
 	)
 }
+
+func TestBindQuery(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	type query struct {
+		PageSize int `form:"pageSize" binding:"min=1,max=100"`
+	}
+	router := gin.New()
+	router.Use(middleware.ErrorMiddleware())
+	router.GET("/", func(c *gin.Context) {
+		dst := query{PageSize: 10}
+		if !httpx.BindQuery(c, &dst) {
+			return
+		}
+		c.JSON(http.StatusOK, dst)
+	})
+	for _, tc := range []struct {
+		path   string
+		status int
+		body   string
+	}{
+		{"/", 200, `{"PageSize":10}`},
+		{"/?pageSize=20", 200, `{"PageSize":20}`},
+		{"/?pageSize=0", 400, `{"success":false,"error":{"message":"Validation failed","code":"VALIDATION","detail":{"fields":[{"field":"PageSize","rule":"min"}]}}}`},
+		{"/?pageSize=bad", 400, `{"success":false,"error":{"message":"Invalid query parameters","code":"VALIDATION"}}`},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			require.Equal(t, tc.status, recorder.Code)
+			require.JSONEq(t, tc.body, recorder.Body.String())
+		})
+	}
+}

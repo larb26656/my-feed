@@ -356,10 +356,10 @@ func TestInvalidEntryRequestsReturnUsefulBusinessErrors(t *testing.T) {
 		{"invalid entry ID", "GET", "/api/v1/entries/bad", "", 400, "VALIDATION", "invalid entry id"},
 		{"missing entry", "GET", "/api/v1/entries/" + missing, "", 404, "NOT_FOUND", "entry not found"},
 		{"invalid cursor", "GET", "/api/v1/entries/?cursor=bad", "", 400, "VALIDATION", "invalid cursor"},
-		{"invalid page size", "GET", "/api/v1/entries/?pageSize=many", "", 400, "VALIDATION", "Invalid Entry query"},
-		{"invalid unread filter", "GET", "/api/v1/entries/?unread=yes", "", 400, "VALIDATION", "Invalid Entry query"},
-		{"invalid saved filter", "GET", "/api/v1/entries/?savedOnly=yes", "", 400, "VALIDATION", "Invalid Entry query"},
-		{"invalid source filter", "GET", "/api/v1/entries/?sourceId=bad", "", 400, "VALIDATION", "Invalid Entry query"},
+		{"invalid page size", "GET", "/api/v1/entries/?pageSize=many", "", 400, "VALIDATION", "Invalid query parameters"},
+		{"invalid unread filter", "GET", "/api/v1/entries/?unread=yes", "", 400, "VALIDATION", "Invalid query parameters"},
+		{"invalid saved filter", "GET", "/api/v1/entries/?savedOnly=yes", "", 400, "VALIDATION", "Invalid query parameters"},
+		{"invalid source filter", "GET", "/api/v1/entries/?sourceId=bad", "", 400, "VALIDATION", "Invalid query parameters"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			// Arrange

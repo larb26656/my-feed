@@ -8,7 +8,7 @@ Define resource routes in the module's `RegisterRoutes`. Bootstrap constructs th
 
 ## Handle the request
 
-1. Bind path, query, and body values in the HTTP adapter. Keep request DTOs and binding tags in `request.go`. Use `httpx.BindJSON` for JSON and Gin's `ShouldBindQuery` for query parameters.
+1. Bind path, query, and body values in the HTTP adapter. Keep request DTOs and binding tags in `request.go`. Use `httpx.BindJSON` for JSON and `httpx.BindQuery` for query parameters.
 2. Pass `c.Request.Context()` and the mapped input to the service. The service applies operation rules and calls the repository port.
 3. Map the result to the response DTO in `response.go`. Return `201 Created` for creation and `200 OK` for reads and commands that return the resulting resource.
 
@@ -27,7 +27,7 @@ Pass an empty slice to either list helper to return `data: []`.
 See the [application error pattern](./errors.md) for how to define, construct, and wrap typed errors.
 
 - JSON binding failures are reported by `httpx.BindJSON` through `httpx.InvalidRequest`. Return immediately when binding fails.
-- Convert query binding failures to a typed invalid-input error and report it through `c.Error(err)`.
+- Query binding failures are reported by `httpx.BindQuery` through `httpx.InvalidQuery`, including field details for validation errors. Return immediately when binding fails.
 - For service errors, call `c.Error(err)` and return before writing the response. The router's `httpx.ErrorMiddleware` maps typed errors centrally, hides internal details on unexpected failures, and logs those failures server-side for investigation.
 
 | Failure | HTTP status | Error code |
