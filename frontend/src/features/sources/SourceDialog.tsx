@@ -347,7 +347,9 @@ export function SourceDialog({
 				<DialogHeader>
 					<DialogTitle>{editing ? "Edit source" : "Add source"}</DialogTitle>
 					<DialogDescription>
-						Follow a feed and keep new articles in one place.
+						{selectedType === "push"
+							? "Create a destination for workflow submissions."
+							: "Follow a feed and keep new articles in one place."}
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -467,7 +469,7 @@ export function SourceDialog({
 						</FieldGroup>
 					</fieldset>
 
-					{!editing && !created && (
+					{!editing && !created && selectedType !== "push" && (
 						<div className="space-y-3">
 							<Button
 								type="button"

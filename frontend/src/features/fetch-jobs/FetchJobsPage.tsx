@@ -10,6 +10,7 @@ import {
 } from "#/hooks/queries";
 import type { FetchJobHistoryPageSize } from "#/hooks/queries/useFetchJobs";
 import { fetchJobKeys } from "#/lib/query-keys";
+import { isFetchableSourceType } from "#/lib/source-type";
 import { ActiveRunsCard } from "./components/ActiveRunsCard";
 import { FetchActivityHistory } from "./components/FetchActivityHistory";
 
@@ -65,7 +66,7 @@ export function FetchJobsPage() {
 	const fetchableSources = allSources.filter(
 		(source) =>
 			source.active &&
-			source.type !== "manual" &&
+			isFetchableSourceType(source.type) &&
 			!activeSourceIds.has(source.id),
 	);
 	const selectedHistory =

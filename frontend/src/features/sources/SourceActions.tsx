@@ -1,4 +1,4 @@
-import { Camera, Ellipsis, Pencil, Power } from "lucide-react";
+import { Camera, Copy, Ellipsis, Pencil, Power } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import {
 	DropdownMenu,
@@ -7,6 +7,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { toastManager } from "#/components/ui/toaster";
 import type { Source } from "#/features/feed/types";
 
 export type SourceActionHandlers = {
@@ -42,6 +43,20 @@ export function SourceActions({
 			? "Deactivate source"
 			: "Activate source";
 
+	function copySourceId() {
+		void navigator.clipboard.writeText(source.id).then(
+			() => {
+				toastManager.add({ title: "Source ID copied", type: "success" });
+			},
+			() => {
+				toastManager.add({
+					title: "Could not copy Source ID",
+					type: "error",
+				});
+			},
+		);
+	}
+
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
@@ -65,6 +80,12 @@ export function SourceActions({
 						<Pencil />
 						Edit source
 					</DropdownMenuItem>
+					{source.type === "push" && (
+						<DropdownMenuItem onClick={copySourceId}>
+							<Copy />
+							Copy Source ID
+						</DropdownMenuItem>
+					)}
 					<DropdownMenuItem onClick={() => onImage(source)}>
 						<Camera />
 						Change profile image

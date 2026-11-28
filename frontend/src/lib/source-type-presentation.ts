@@ -1,4 +1,4 @@
-import { Layers3, Rss } from "lucide-react";
+import { Inbox, Layers3, Rss } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
 import {
 	BlueskyIcon,
@@ -19,6 +19,7 @@ const sourceTypePresentation: Record<string, SourceTypePresentation> = {
 	bluesky: { label: "Bluesky", icon: BlueskyIcon },
 	medium: { label: "Medium", icon: MediumIcon },
 	devto: { label: "DEV", icon: DevtoIcon },
+	push: { label: "Push", icon: Inbox },
 };
 
 export function getSourceTypePresentation(
