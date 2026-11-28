@@ -219,3 +219,27 @@ func TestRefreshMetadataRejectsBlankRequiredFields(t *testing.T) {
 		})
 	}
 }
+
+func TestReplaceBodyUpdatesMarkdownOnly(t *testing.T) {
+	entry := newEntry(t)
+	entry.Body = "# Original"
+	createdAt, sourceID, link, description, id := entry.CreatedAt, entry.SourceID, entry.Link, entry.Description, entry.ID
+	readAt := time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC)
+	savedAt := time.Date(2025, 2, 2, 0, 0, 0, 0, time.UTC)
+	entry.MarkRead(readAt)
+	entry.MarkSaved(savedAt)
+	previous := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	entry.UpdatedAt = previous
+
+	entry.ReplaceBody("  ## Revised briefing  ")
+
+	require.Equal(t, "## Revised briefing", entry.Body)
+	require.Equal(t, id, entry.ID)
+	require.Equal(t, sourceID, entry.SourceID)
+	require.Equal(t, link, entry.Link)
+	require.Equal(t, description, entry.Description)
+	require.Equal(t, createdAt, entry.CreatedAt)
+	require.Equal(t, &readAt, entry.ReadAt)
+	require.Equal(t, &savedAt, entry.SavedAt)
+	require.True(t, entry.UpdatedAt.After(previous))
+}

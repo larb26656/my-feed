@@ -26,6 +26,12 @@ type SubmitToPushSourceInput struct {
 	Body        string
 }
 
+// ReplaceEntryBodyInput replaces the Markdown body of an existing Entry from any Source.
+type ReplaceEntryBodyInput struct {
+	EntryID uuid.UUID
+	Body    string
+}
+
 type IngestEntryInput = entryapi.IngestEntryInput
 
 type ListFeedInput struct {

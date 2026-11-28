@@ -68,6 +68,14 @@ func (req submitPushEntryRequest) input() service.SubmitToPushSourceInput {
 	}
 }
 
+type replaceEntryBodyRequest struct {
+	Body string `json:"body"`
+}
+
+func (req replaceEntryBodyRequest) input(entryID uuid.UUID) service.ReplaceEntryBodyInput {
+	return service.ReplaceEntryBodyInput{EntryID: entryID, Body: req.Body}
+}
+
 type listFeedQuery struct {
 	httpx.CursorPageOption
 	Mode string `form:"mode" binding:"oneof=balanced newest oldest"`

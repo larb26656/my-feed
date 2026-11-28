@@ -80,6 +80,13 @@ func (e *Entry) RefreshMetadata(meta EntryMetadata) error {
 	return nil
 }
 
+// ReplaceBody sets the Entry Body Markdown and leaves identity, Source, link,
+// description, recorded time, and read/Saved state unchanged.
+func (e *Entry) ReplaceBody(markdown string) {
+	e.Body = strings.TrimSpace(markdown)
+	e.UpdatedAt = time.Now().UTC()
+}
+
 func (e *Entry) MarkRead(at time.Time) {
 	t := at.UTC()
 	e.ReadAt = &t

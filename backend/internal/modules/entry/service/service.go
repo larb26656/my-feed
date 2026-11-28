@@ -207,6 +207,14 @@ func (s *Service) GetEntry(ctx context.Context, id uuid.UUID) (*domain.Entry, er
 	return s.repo.GetEntryByID(ctx, id)
 }
 
+// ReplaceEntryBody replaces the Markdown body of an Entry from any Source.
+// Identity, Source, link, description, recorded time, and read/Saved state are preserved.
+func (s *Service) ReplaceEntryBody(ctx context.Context, in ReplaceEntryBodyInput) (*domain.Entry, error) {
+	return s.updateEntry(ctx, in.EntryID, func(e *domain.Entry) {
+		e.ReplaceBody(in.Body)
+	})
+}
+
 const DefaultEntryPageSize = 20
 
 func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEntriesResult, error) {

@@ -77,6 +77,9 @@ export type SubmitPushEntryRequest =
 export type SubmitPushEntryResponse =
 	Schemas["internal_modules_entry_adapter_http.submitPushEntryResponse"];
 
+export type ReplaceEntryBodyRequest =
+	Schemas["internal_modules_entry_adapter_http.replaceEntryBodyRequest"];
+
 export type CreateSourceRequest =
 	Schemas["internal_modules_source_adapter_http.createSourceRequest"];
 
