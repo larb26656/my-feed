@@ -155,6 +155,24 @@ Remaining opportunistic (item 5 — not claimed finished):
 - ADR only if a CI split is hard to reverse
 - Do **not** start Phase 3 without documented suite pain
 
+### Suite baseline (2026-11-29)
+
+Recorded after the Balanced Feed Persistence split (backend-testing-follow-up ticket 03). Commands from `backend/`:
+
+| Check | Result | Wall time (approx.) |
+| --- | --- | --- |
+| `go test ./...` | pass | ~17s |
+| `go test -race ./...` | pass | ~19s |
+| `go test -count=3 ./...` | pass (no flakes) | ~8s (warm cache) |
+
+Coverage (same run shape: `go test ./... -coverpkg=<production pkgs> -coverprofile=…`; **testkit and generated mocks excluded** from `-coverpkg`): **86.7%** of statements in production packages reached through the suite (~2770 statements; `go tool cover -func` total). Notable gaps remain in thin/untested surfaces (`cmd/api`, `platform/apidocs`, `platform/outbound`) and lower relative coverage in `bootstrap` (~65%).
+
+Hermeticity / isolation notes (material, no suite pain found):
+
+- Outbound HTTP in tests is stubbed (`httptest`, custom `RoundTripper` / fixture transports); no live external network dependency observed for a green suite.
+- DB isolation stays on `testkit.NewDatabase(t)` (temp-file SQLite, production Goose migrations, `t.Cleanup`); parallel-safe per testkit contract.
+- Suite runtime (~17–19s local) does **not** justify starting Phase 3.
+
 ### Next-session prompt (copy/paste)
 
 ```text
