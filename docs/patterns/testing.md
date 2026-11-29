@@ -16,6 +16,17 @@ Write tests as business scenarios: name the behavior and expected outcome, keep 
 
 HTTP+SQLite (module fixtures) is the **primary regression safety net** for API-visible behavior. MCP integration is the safety net for agent-facing tool contracts on the same services. Domain, Persistence, and Service unit prove what that layer uniquely owns. Bootstrap covers assembly that module HTTP/MCP fixtures intentionally omit.
 
+## File naming and build tags
+
+Use file names and build tags to make test intent obvious and to keep default local runs fast.
+
+- Unit and default suite files use `*_test.go` and are included in `go test ./...`.
+- Integration files use `*_it_test.go` and must include:
+  - `//go:build integration`
+  - `// +build integration`
+- Run integration tests explicitly with `go test -tags=integration ./...`.
+- Keep shared helpers untagged unless they are used only by integration files.
+
 ### HTTP integration
 
 Handlers take the concrete `*service.Service`. Do not introduce a module-wide service interface so handlers can be unit-tested with mocks.
@@ -117,7 +128,7 @@ Avoid building the expected result with the same algorithm as production code.
 
 Evolve existing tests **opportunistically** when touching an area (hand stubs → gomock, raw SQL seed → fixtures, style alignment). Do not require a big-bang rewrite of the suite.
 
-Run the full suite together (`go test ./...` from `backend/`). Do not split unit vs integration with build tags until suite runtime forces it. After backend test or code changes, also run `go test -race ./...` locally for important changes; documentation-only edits do not require rerunning the Go suites.
+Run unit tests by default (`go test ./...` from `backend/`). Run integration tests in a separate pass (`go test -tags=integration ./...`) when touching integration paths or before merge. After backend test or code changes, also run `go test -race ./...` locally for important changes; documentation-only edits do not require rerunning the Go suites.
 
 For coverage comparisons, instrument the same production packages before and after, including code reached through HTTP integration tests; exclude testkit helpers and report remaining gaps.
 

@@ -17,6 +17,9 @@ pre-commit:
       glob: "{backend/**/*.{go,mod,sum},backend/Makefile,backend/scripts/openapi-nullable.py,backend/internal/platform/apidocs/swagger.json}"
       root: backend/
       run: make check-openapi
+    - name: backend-test-unit
+      glob: "backend/**/*.{go,mod,sum}"
+      run: make backend:test-unit
     - name: frontend-check
       glob: "frontend/**/*.{js,jsx,ts,tsx,json,jsonc,css}"
       root: frontend/
@@ -28,3 +31,9 @@ pre-commit:
     - name: check-api-client
       glob: "{backend/internal/platform/apidocs/swagger.json,frontend/src/lib/api/schema.d.ts,frontend/package.json}"
       run: make check-api-client
+
+pre-push:
+  jobs:
+    - name: backend-test-integration
+      glob: "backend/**/*.{go,mod,sum}"
+      run: make backend:test-integration

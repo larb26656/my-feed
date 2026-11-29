@@ -1,4 +1,4 @@
-.PHONY: help backend build test test-unit check-arch fmt fmt-check lint tidy up down migrate migrate-status migrate-down
+.PHONY: help backend build test test-unit test-integration test-all check-arch fmt fmt-check lint tidy up down migrate migrate-status migrate-down
 
 GOFUMPT := go run mvdan.cc/gofumpt@v0.9.2
 
@@ -10,8 +10,10 @@ help:
 	@echo "make migrate-down    - roll back one migration (goose down)"
 	@echo "make backend         - run Go API (:8080)"
 	@echo "make build           - build Go binary"
-	@echo "make test            - run all Go tests"
-	@echo "make test-unit       - unit tests (no Docker)"
+	@echo "make test            - run unit and integration Go tests"
+	@echo "make test-unit       - run unit/default tests"
+	@echo "make test-integration - run tests with integration tag (includes unit)"
+	@echo "make test-all        - run unit then tagged integration suite"
 	@echo "make check-arch      - verify Go module and layer dependencies"
 	@echo "make fmt             - format backend Go code"
 	@echo "make fmt-check       - check backend Go formatting"
@@ -41,10 +43,15 @@ build:
 	go build -o bin/server ./cmd/api
 
 test-unit:
-	go test ./internal/...
+	go test ./...
 
 test: check-openapi
-	go test ./...
+	$(MAKE) test-all
+
+test-integration:
+	go test -tags=integration ./...
+
+test-all: test-unit test-integration
 
 check-arch:
 	GOTOOLCHAIN=$$(go env GOVERSION) go run github.com/MouXiaoJun/gomodulith/cmd/gomodulith@v0.7.1 verify --no-cache ./internal/modules/...
