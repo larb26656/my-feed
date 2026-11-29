@@ -1,8 +1,9 @@
+// Module-level HTTP integration for login, refresh, and logout handler contracts.
+// These routes are public; no auth middleware is mounted here (same idea as testkit/api for Entry/Source).
+// Protected API routes that require JWT or API key are covered in bootstrap tests (e.g. api_key_test.go).
 package http_test
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,61 +11,117 @@ import (
 
 	authhttp "github.com/larb26656/my-feed/backend/internal/modules/auth/adapter/http"
 	authsqlite "github.com/larb26656/my-feed/backend/internal/modules/auth/adapter/sqlite"
+	"github.com/larb26656/my-feed/backend/internal/modules/auth/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/auth/service"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/stretchr/testify/require"
 )
 
-func TestLoginRefreshLogoutHTTP(t *testing.T) {
+func TestLoginReturnsBearerTokens(t *testing.T) {
 	// Arrange
 	router := newAuthRouter(t)
 
-	// Act: login
-	loginBody, _ := json.Marshal(map[string]string{"username": "admin", "password": "secret"})
-	loginRec := httptest.NewRecorder()
-	loginReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(loginBody))
-	loginReq.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(loginRec, loginReq)
+	// Act
+	tokens := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"username": "admin",
+		"password": "secret",
+	}, http.StatusOK))
 
-	// Assert login
-	require.Equal(t, http.StatusOK, loginRec.Code)
-	tokens := decodeTokens(t, loginRec.Body.Bytes())
+	// Assert
 	require.NotEmpty(t, tokens.AccessToken)
 	require.NotEmpty(t, tokens.RefreshToken)
 	require.Equal(t, "Bearer", tokens.TokenType)
 	require.Equal(t, int64(900), tokens.ExpiresIn)
+}
 
-	// Act: refresh
-	refreshBody, _ := json.Marshal(map[string]string{"refresh_token": tokens.RefreshToken})
-	refreshRec := httptest.NewRecorder()
-	refreshReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", bytes.NewReader(refreshBody))
-	refreshReq.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(refreshRec, refreshReq)
+func TestLoginRejectsInvalidCredentials(t *testing.T) {
+	// Arrange
+	router := newAuthRouter(t)
 
-	// Assert refresh
-	require.Equal(t, http.StatusOK, refreshRec.Code)
-	rotated := decodeTokens(t, refreshRec.Body.Bytes())
-	require.NotEqual(t, tokens.RefreshToken, rotated.RefreshToken)
-
-	// Act: logout
-	logoutBody, _ := json.Marshal(map[string]string{"refresh_token": rotated.RefreshToken})
-	logoutRec := httptest.NewRecorder()
-	logoutReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", bytes.NewReader(logoutBody))
-	logoutReq.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(logoutRec, logoutReq)
-
-	// Assert logout
-	require.Equal(t, http.StatusOK, logoutRec.Code)
-
-	// Act: refresh after logout
-	againRec := httptest.NewRecorder()
-	againReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", bytes.NewReader(logoutBody))
-	againReq.Header.Set("Content-Type", "application/json")
-	router.ServeHTTP(againRec, againReq)
+	// Act
+	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"username": "admin",
+		"password": "wrong",
+	}, http.StatusUnauthorized))
 
 	// Assert
-	require.Equal(t, http.StatusUnauthorized, againRec.Code)
+	require.Equal(t, domain.ErrInvalidCredentials.Code, failure.Code)
+}
+
+func TestLoginRejectsMissingCredentials(t *testing.T) {
+	// Arrange
+	router := newAuthRouter(t)
+
+	// Act
+	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"username": "admin",
+	}, http.StatusBadRequest))
+
+	// Assert
+	require.Equal(t, "VALIDATION", failure.Code)
+}
+
+func TestLoginRejectsMalformedJSON(t *testing.T) {
+	// Arrange
+	router := newAuthRouter(t)
+
+	// Act
+	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", "{", http.StatusBadRequest))
+
+	// Assert
+	require.Equal(t, "VALIDATION", failure.Code)
+}
+
+func TestRefreshRotatesTokens(t *testing.T) {
+	// Arrange
+	router := newAuthRouter(t)
+	first := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"username": "admin",
+		"password": "secret",
+	}, http.StatusOK))
+
+	// Act
+	rotated := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+		"refresh_token": first.RefreshToken,
+	}, http.StatusOK))
+
+	// Assert
+	require.NotEqual(t, first.RefreshToken, rotated.RefreshToken)
+	require.NotEmpty(t, rotated.AccessToken)
+}
+
+func TestRefreshRejectsInvalidToken(t *testing.T) {
+	// Arrange
+	router := newAuthRouter(t)
+
+	// Act
+	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+		"refresh_token": "not-a-real-token",
+	}, http.StatusUnauthorized))
+
+	// Assert
+	require.Equal(t, domain.ErrInvalidRefresh.Code, failure.Code)
+}
+
+func TestLogoutThenRefreshIsUnauthorized(t *testing.T) {
+	// Arrange
+	router := newAuthRouter(t)
+	tokens := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"username": "admin",
+		"password": "secret",
+	}, http.StatusOK))
+	rotated := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+		"refresh_token": tokens.RefreshToken,
+	}, http.StatusOK))
+
+	// Act: logout
+	logoutBody := map[string]string{"refresh_token": rotated.RefreshToken}
+	decodeSuccess[logoutData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/logout", logoutBody, http.StatusOK))
+	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", logoutBody, http.StatusUnauthorized))
+
+	// Assert
+	require.Equal(t, domain.ErrInvalidRefresh.Code, failure.Code)
 }
 
 func newAuthRouter(t *testing.T) http.Handler {
@@ -89,13 +146,20 @@ type tokenData struct {
 	TokenType    string `json:"token_type"`
 }
 
-func decodeTokens(t *testing.T, body []byte) tokenData {
+type logoutData struct {
+	OK bool `json:"ok"`
+}
+
+func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
 	t.Helper()
-	var envelope struct {
-		Success bool      `json:"success"`
-		Data    tokenData `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal(body, &envelope))
-	require.True(t, envelope.Success)
-	return envelope.Data
+	body := testkit.Decode[httpx.SuccessResponse[T]](t, response)
+	require.True(t, body.Success)
+	return body.Data
+}
+
+func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
+	t.Helper()
+	body := testkit.Decode[httpx.ErrorResponse](t, response)
+	require.False(t, body.Success)
+	return body.Error
 }
