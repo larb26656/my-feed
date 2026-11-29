@@ -89,7 +89,7 @@ func TestAcknowledgmentValidatesNumericWatermark(t *testing.T) {
 		Meta struct{ Watermark int64 }
 	}](t, testkit.Request(t, router, "GET", "/api/v1/entries/?sourceId="+source.ID, nil, 200))
 	require.Positive(t, page.Meta.Watermark)
-	url := "/api/v1/source-stories/"+source.ID+"/seen"
+	url := "/api/v1/source-stories/" + source.ID + "/seen"
 	for _, body := range []map[string]any{
 		{},
 		{"watermark": nil},
