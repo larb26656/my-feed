@@ -52,6 +52,12 @@ _Avoid_: thumbnail (for a Source)
 A reader bookmark on an Entry (the time the reader marked it saved). Distinct from recording a new Entry from a link the reader found.
 _Avoid_: read later, save for later, bookmark (as a separate entity)
 
+**Seen**:
+The reader's acknowledgment of new content from a Source by successfully opening its Source Feed from any navigation path or refreshing it. The acknowledgment covers content available in the loaded Feed. Entries that arrive afterward can make the Source Story Unseen again. Seen is independent of an Entry's read and saved state.
+
+**Source Story**:
+An indicator on the home Feed that an active Fetchable Source or Push Source has recent content the reader has yet to acknowledge. Each qualifying Source has one Story, which opens its Source Feed.
+
 **Feed**:
 A ranked stream of Entries presented to the reader. A source-balanced Feed gives recent Entries from different Sources a chance to appear near the top and places older Entries further down.
 _Avoid_: using Feed for a single piece of content or for a Source
