@@ -9,6 +9,7 @@ import (
 )
 
 type SaveLinkInput struct {
+	Body        string
 	Title       string
 	Link        string
 	Description string
@@ -19,6 +20,8 @@ type SaveLinkInput struct {
 // SubmitToPushSourceInput is an Entry submission to an active Push Source.
 // At least one of Body or Link is required. Linkless submissions always create a new Entry.
 type SubmitToPushSourceInput struct {
+	Thumbnail   *string
+	PublishedAt *time.Time
 	SourceID    uuid.UUID
 	Title       string
 	Link        string

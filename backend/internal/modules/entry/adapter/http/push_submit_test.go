@@ -373,3 +373,20 @@ func TestPushSubmitLeavesSaveLinkAndIngestRefreshBehaviorIntact(t *testing.T) {
 	require.Equal(t, ingested.ID, refreshedIngest.ID)
 	require.Equal(t, "Updated news", refreshedIngest.Title)
 }
+
+func TestManualAndPushEntriesStoreBodyImageAndPublishedTime(t *testing.T) {
+	router := api.New(t)
+	sourceID := createPushSource(t, router, "Briefings")
+	payload := map[string]any{"title": "Notes", "body": "# Details", "thumbnail": "https://example.test/image.png", "publishedAt": "2025-01-02T03:04:05Z"}
+	manual := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", payload, 201))
+	payload["sourceId"] = sourceID
+	pushed := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", payload, 201))
+	for _, got := range []entry{manual, pushed.Entry} {
+		require.NotNil(t, got.Body)
+		require.Equal(t, "# Details", *got.Body)
+		require.NotNil(t, got.Thumbnail)
+		require.Equal(t, "https://example.test/image.png", *got.Thumbnail)
+		require.NotNil(t, got.PublishedAt)
+		require.Equal(t, "2025-01-02T03:04:05Z", *got.PublishedAt)
+	}
+}

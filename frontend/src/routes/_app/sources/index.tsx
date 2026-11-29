@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageContainer } from "#/components/layout/PageContainer";
 import { SourcesPage } from "#/features/sources/SourcesPage";
 
 type SourcesSearchParams = {
@@ -18,9 +17,5 @@ export const Route = createFileRoute("/_app/sources/")({
 
 function SourcesRoute() {
 	const { sourceId } = Route.useSearch();
-	return (
-		<PageContainer>
-			<SourcesPage focusSourceId={sourceId} />
-		</PageContainer>
-	);
+	return <SourcesPage focusSourceId={sourceId} />;
 }

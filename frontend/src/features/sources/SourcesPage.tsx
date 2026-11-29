@@ -1,5 +1,8 @@
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AppBar, AppBarButton } from "#/components/layout/AppBar";
+import { AppMenuButton } from "#/components/layout/AppMenuButton";
+import { PageContainer } from "#/components/layout/PageContainer";
 import { Button } from "#/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { SourceTableView } from "#/features/sources/desktop/SourceTableView";
@@ -19,17 +22,7 @@ function SourcesHeader({
 	isMobile: boolean;
 	onCreate: () => void;
 }) {
-	if (isMobile) {
-		return (
-			<div className="flex items-center justify-between gap-3">
-				<h1 className="text-xl font-semibold tracking-tight">Sources</h1>
-				<Button onClick={onCreate}>
-					<Plus data-icon="inline-start" />
-					Add Source
-				</Button>
-			</div>
-		);
-	}
+	if (isMobile) return null;
 
 	return (
 		<div className="flex flex-wrap items-start justify-between gap-4">
@@ -39,7 +32,14 @@ function SourcesHeader({
 					Add, edit, and activate the feeds you follow
 				</p>
 			</div>
-			<Button onClick={onCreate}>Add Source</Button>
+			<Button
+				variant="ghost"
+				size="icon"
+				aria-label="Add Source"
+				onClick={onCreate}
+			>
+				<Plus />
+			</Button>
 		</div>
 	);
 }
@@ -86,46 +86,61 @@ export function SourcesPage({ focusSourceId }: { focusSourceId?: string }) {
 	const active = tab === "active";
 
 	return (
-		<section>
-			<SourcesHeader isMobile={isMobile} onCreate={openCreate} />
+		<>
+			<AppBar
+				title="Sources"
+				left={<AppMenuButton />}
+				right={
+					isMobile && (
+						<AppBarButton aria-label="Add Source" onClick={openCreate}>
+							<Plus />
+						</AppBarButton>
+					)
+				}
+			/>
+			<PageContainer>
+				<section>
+					<SourcesHeader isMobile={isMobile} onCreate={openCreate} />
 
-			{dialogs}
+					{dialogs}
 
-			<Tabs
-				value={tab}
-				onValueChange={onTabChange}
-				className={isMobile ? "mt-5" : "mt-8"}
-			>
-				<TabsList variant="line">
-					<TabsTrigger value="active">Active</TabsTrigger>
-					<TabsTrigger value="inactive">Inactive</TabsTrigger>
-				</TabsList>
-				<SourceToolbar
-					key={`${searchRevision}-${isMobile ? "mobile" : "desktop"}`}
-					variant={isMobile ? "mobile" : "desktop"}
-					initialName={appliedFilters.name}
-					initialType={appliedFilters.type || "all"}
-					sort={sort}
-					onSearch={applyFilters}
-					onSortChange={setSort}
-				/>
-				{isMobile ? (
-					<SourceListView
-						active={active}
-						filters={appliedFilters}
-						sort={sort}
-						actions={actions}
-					/>
-				) : (
-					<SourceTableView
-						active={active}
-						filters={appliedFilters}
-						sort={sort}
-						onSortChange={setSort}
-						actions={actions}
-					/>
-				)}
-			</Tabs>
-		</section>
+					<Tabs
+						value={tab}
+						onValueChange={onTabChange}
+						className={isMobile ? "mt-5" : "mt-8"}
+					>
+						<TabsList variant="line">
+							<TabsTrigger value="active">Active</TabsTrigger>
+							<TabsTrigger value="inactive">Inactive</TabsTrigger>
+						</TabsList>
+						<SourceToolbar
+							key={`${searchRevision}-${isMobile ? "mobile" : "desktop"}`}
+							variant={isMobile ? "mobile" : "desktop"}
+							initialName={appliedFilters.name}
+							initialType={appliedFilters.type || "all"}
+							sort={sort}
+							onSearch={applyFilters}
+							onSortChange={setSort}
+						/>
+						{isMobile ? (
+							<SourceListView
+								active={active}
+								filters={appliedFilters}
+								sort={sort}
+								actions={actions}
+							/>
+						) : (
+							<SourceTableView
+								active={active}
+								filters={appliedFilters}
+								sort={sort}
+								onSortChange={setSort}
+								actions={actions}
+							/>
+						)}
+					</Tabs>
+				</section>
+			</PageContainer>
+		</>
 	);
 }

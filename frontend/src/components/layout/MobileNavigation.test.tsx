@@ -77,9 +77,12 @@ test("keyboard focus reveals hidden links while retaining their tab order", () =
 	expect(saved.tabIndex).toBe(0);
 });
 
-test("shows only the current label and resets visibility when changing destinations", () => {
+test("uses accessible names without visible labels and resets visibility when changing destinations", () => {
 	const { rerender } = render(<MobileNavigation />);
-	expect(screen.getByText("My Feed")).toBeTruthy();
+	expect(screen.queryByText("My Feed")).toBeNull();
+	expect(
+		screen.getByRole("link", { name: "My Feed" }).getAttribute("aria-current"),
+	).toBe("page");
 	expect(screen.queryByText("Saved")).toBeNull();
 	expect(screen.getAllByRole("link")).toHaveLength(3);
 	scrollTo(100);
@@ -87,7 +90,7 @@ test("shows only the current label and resets visibility when changing destinati
 	location.pathname = "/sources/example";
 	rerender(<MobileNavigation />);
 	expect(hidden()).toBe(false);
-	expect(screen.getByText("Sources")).toBeTruthy();
+	expect(screen.queryByText("Sources")).toBeNull();
 	expect(
 		screen.getByRole("link", { name: "Sources" }).getAttribute("aria-current"),
 	).toBe("page");

@@ -100,7 +100,6 @@ function FloatingNavigation({ pathname }: { pathname: string }) {
 							)}
 						>
 							<Icon className="size-5 shrink-0" aria-hidden="true" />
-							{active && <span>{label}</span>}
 						</Link>
 					);
 				})}

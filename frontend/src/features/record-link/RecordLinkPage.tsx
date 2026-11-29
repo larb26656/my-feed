@@ -9,60 +9,92 @@ import {
 	FieldLabel,
 } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "#/components/ui/select";
+import { Textarea } from "#/components/ui/textarea";
 import { toastManager } from "#/components/ui/toaster";
-import { useSaveLink } from "#/hooks/queries";
+import { useSaveLink, useSources } from "#/hooks/queries";
 
-const recordLinkSchema = z.object({
-	title: z.string().trim().min(1, "Please enter an entry title"),
-	link: z
-		.string()
-		.trim()
-		.refine(
-			(value) => !value || z.url().safeParse(value).success,
-			"Please enter a valid link",
-		),
-	description: z.string().trim(),
-	thumbnail: z.union([z.literal(""), z.url("Please enter a valid image URL")]),
-	publishedAt: z
-		.string()
-		.refine(
-			(value) =>
-				!value || z.iso.datetime({ local: true }).safeParse(value).success,
-			"Please enter a valid publication date",
-		),
-});
+const recordLinkSchema = z
+	.object({
+		sourceId: z.string(),
+		body: z.string(),
+		title: z.string().trim().min(1, "Please enter an entry title"),
+		link: z
+			.string()
+			.trim()
+			.refine(
+				(value) => !value || z.url().safeParse(value).success,
+				"Please enter a valid link",
+			),
+		description: z.string().trim(),
+		thumbnail: z.union([
+			z.literal(""),
+			z.url("Please enter a valid image URL"),
+		]),
+	})
+	.refine(
+		(value) =>
+			!value.sourceId || Boolean(value.link.trim() || value.body.trim()),
+		{ path: ["body"], message: "Enter a link or content" },
+	);
 
 type RecordLinkForm = z.infer<typeof recordLinkSchema>;
 
-export function RecordLinkPage() {
+export function RecordLinkPage({ onCreated }: { onCreated?: () => void }) {
 	const form = useForm<RecordLinkForm>({
 		resolver: zodResolver(recordLinkSchema),
 		defaultValues: {
+			sourceId: "",
+			body: "",
 			title: "",
 			link: "",
 			description: "",
 			thumbnail: "",
-			publishedAt: "",
 		},
 	});
 	const mutation = useSaveLink();
+	const sources = useSources();
+	const pushSources = (sources.data ?? []).filter(
+		(source) => source.type === "push" && source.active,
+	);
+	const sourceId = form.watch("sourceId");
 	const submit = (values: RecordLinkForm) => {
-		const { thumbnail, publishedAt, ...required } = values;
+		const { thumbnail, sourceId, body, ...required } = values;
 		mutation.mutate(
 			{
 				...required,
+				...(sourceId ? { sourceId } : {}),
+				body,
+				publishedAt: new Date().toISOString(),
 				...(thumbnail ? { thumbnail } : {}),
-				...(publishedAt
-					? { publishedAt: new Date(publishedAt).toISOString() }
-					: {}),
 			},
 			{
 				onSuccess: ({ created }) => {
 					toastManager.add({
-						title: created ? "Link saved" : "Link already exists",
+						title: created
+							? sourceId
+								? "Entry added"
+								: "Link saved"
+							: "Link already exists",
 						type: "success",
 					});
-					form.reset();
+					if (!created) return;
+					form.reset({
+						...form.getValues(),
+						title: "",
+						link: "",
+						description: "",
+						thumbnail: "",
+						body: "",
+					});
+					onCreated?.();
 				},
 				onError: (error) => {
 					toastManager.add({
@@ -77,16 +109,48 @@ export function RecordLinkPage() {
 
 	return (
 		<section>
-			<h1 className="sr-only">Save Link</h1>
-			<p className="mt-2 text-sm text-muted-foreground">
-				Add an entry to the “Saved links” source
+			<h1 className="sr-only">Add Entry</h1>
+			<p className="sr-only">
+				Choose a source for your entry. Saved links is the default.
 			</p>
-			<form
-				className="mt-6 rounded-xl border bg-card p-5"
-				onSubmit={form.handleSubmit(submit)}
-				noValidate
-			>
+			<form className="mt-2" onSubmit={form.handleSubmit(submit)} noValidate>
 				<FieldGroup>
+					<Field>
+						<FieldLabel htmlFor="entry-source">Source</FieldLabel>
+						<Select
+							value={sourceId || "manual"}
+							onValueChange={(value) =>
+								form.setValue(
+									"sourceId",
+									value === "manual" || !value ? "" : value,
+									{ shouldValidate: true },
+								)
+							}
+						>
+							<SelectTrigger id="entry-source" className="w-full">
+								<SelectValue>
+									{sourceId
+										? pushSources.find((source) => source.id === sourceId)?.name
+										: "Saved links"}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectGroup>
+									<SelectItem value="manual">Saved links</SelectItem>
+									{pushSources.map((source) => (
+										<SelectItem key={source.id} value={source.id}>
+											{source.name}
+										</SelectItem>
+									))}
+								</SelectGroup>
+							</SelectContent>
+						</Select>
+						{sources.isError && (
+							<p className="text-sm text-destructive">
+								Could not load Push Sources.
+							</p>
+						)}
+					</Field>
 					<Controller
 						name="title"
 						control={form.control}
@@ -158,6 +222,30 @@ export function RecordLinkPage() {
 						)}
 					/>
 					<Controller
+						name="body"
+						control={form.control}
+						render={({ field, fieldState }) => (
+							<Field data-invalid={fieldState.invalid}>
+								<FieldLabel htmlFor="entry-body">Content (Markdown)</FieldLabel>
+								<Textarea
+									{...field}
+									id="entry-body"
+									aria-invalid={fieldState.invalid}
+									aria-describedby={
+										fieldState.invalid ? "entry-body-error" : undefined
+									}
+									rows={6}
+								/>
+								{fieldState.invalid && (
+									<FieldError
+										id="entry-body-error"
+										errors={[fieldState.error]}
+									/>
+								)}
+							</Field>
+						)}
+					/>
+					<Controller
 						name="thumbnail"
 						control={form.control}
 						render={({ field, fieldState }) => (
@@ -183,39 +271,17 @@ export function RecordLinkPage() {
 							</Field>
 						)}
 					/>
-					<Controller
-						name="publishedAt"
-						control={form.control}
-						render={({ field, fieldState }) => (
-							<Field data-invalid={fieldState.invalid}>
-								<FieldLabel htmlFor="entry-published-at">
-									Publication date (optional)
-								</FieldLabel>
-								<Input
-									{...field}
-									id="entry-published-at"
-									type="datetime-local"
-									aria-invalid={fieldState.invalid}
-									aria-describedby={
-										fieldState.invalid ? "entry-published-at-error" : undefined
-									}
-								/>
-								{fieldState.invalid && (
-									<FieldError
-										id="entry-published-at-error"
-										errors={[fieldState.error]}
-									/>
-								)}
-							</Field>
-						)}
-					/>
 					{mutation.isError && (
 						<p role="alert" className="text-sm text-destructive">
 							Could not save link: {mutation.error.message}
 						</p>
 					)}
 					<Button type="submit" disabled={mutation.isPending}>
-						{mutation.isPending ? "Saving..." : "Save Link"}
+						{mutation.isPending
+							? "Saving..."
+							: sourceId
+								? "Add Entry"
+								: "Save Link"}
 					</Button>
 				</FieldGroup>
 			</form>

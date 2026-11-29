@@ -1,8 +1,14 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Outlet,
+	redirect,
+	useLocation,
+} from "@tanstack/react-router";
 import { useState } from "react";
+import { AppBar } from "#/components/layout/AppBar";
+import { AppMenuButton } from "#/components/layout/AppMenuButton";
 import { AppSidebar } from "#/components/layout/AppSidebar";
 import { MobileNavigation } from "#/components/layout/MobileNavigation";
-import { PageHeader } from "#/components/layout/PageHeader";
 import { FeedProvider } from "#/features/feed/FeedState";
 import { refreshSession } from "#/lib/auth/session";
 import { getAccessToken, getRefreshToken } from "#/lib/auth/tokens";
@@ -21,6 +27,14 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
+	const pathname = useLocation({ select: (location) => location.pathname });
+	const hasAppBar =
+		pathname === "/" ||
+		pathname === "/saved" ||
+		pathname === "/record-link" ||
+		pathname === "/sources" ||
+		pathname === "/sources/" ||
+		pathname.startsWith("/sources/");
 	const [collapsed, setCollapsed] = useState(
 		() => localStorage.getItem("sidebar-collapsed") === "true",
 	);
@@ -39,7 +53,7 @@ function AppLayout() {
 					<AppSidebar collapsed={collapsed} onToggle={toggleSidebar} />
 				</div>
 				<main className="min-w-0 bg-muted/50 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-0 dark:bg-background">
-					<PageHeader />
+					{!hasAppBar && <AppBar left={<AppMenuButton />} />}
 					<Outlet />
 				</main>
 				<MobileNavigation />

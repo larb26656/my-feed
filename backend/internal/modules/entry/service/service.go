@@ -84,6 +84,8 @@ func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceI
 		Link:        link,
 		Description: in.Description,
 		Body:        body,
+		Thumbnail:   in.Thumbnail,
+		PublishedAt: in.PublishedAt,
 	}
 	entry, err := domain.NewEntry(src.ID, meta)
 	if err != nil {
@@ -138,6 +140,7 @@ func (s *Service) requireActivePushSource(ctx context.Context, id uuid.UUID) (*s
 }
 
 type entryMeta struct {
+	Body        string
 	Title       string
 	Link        string
 	Description string
@@ -147,6 +150,7 @@ type entryMeta struct {
 
 func (s *Service) upsertEntry(ctx context.Context, sourceID uuid.UUID, in entryMeta) (*IngestEntryResult, error) {
 	meta := domain.EntryMetadata{
+		Body:        in.Body,
 		Title:       in.Title,
 		Link:        in.Link,
 		Description: in.Description,

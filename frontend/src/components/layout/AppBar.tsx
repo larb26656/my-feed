@@ -1,0 +1,44 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { Button } from "#/components/ui/button";
+
+export function AppBarButton(props: ComponentProps<typeof Button>) {
+	return <Button variant="ghost" size="icon" {...props} />;
+}
+
+export function AppBarBackButton({ to }: { to: string }) {
+	return (
+		<AppBarButton
+			nativeButton={false}
+			render={<Link to={to} />}
+			aria-label="Go back"
+		>
+			<ArrowLeft />
+		</AppBarButton>
+	);
+}
+
+export function AppBar({
+	title,
+	left,
+	right,
+}: {
+	title?: string;
+	left?: ReactNode;
+	right?: ReactNode;
+}) {
+	return (
+		<header className="flex h-16 items-center gap-2 border-b bg-card px-4 md:hidden">
+			{left}
+			{title && (
+				<h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
+					{title}
+				</h1>
+			)}
+			{right && (
+				<div className="ml-auto flex shrink-0 items-center gap-1">{right}</div>
+			)}
+		</header>
+	);
+}

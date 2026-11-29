@@ -2235,6 +2235,7 @@ export interface components {
             body?: string;
         };
         "internal_modules_entry_adapter_http.saveLinkRequest": {
+            body?: string;
             description?: string;
             link?: string;
             publishedAt?: string;
@@ -2248,7 +2249,9 @@ export interface components {
             body?: string;
             description?: string;
             link?: string;
+            publishedAt?: string;
             sourceId: string;
+            thumbnail?: string;
             title: string;
         };
         "internal_modules_entry_adapter_http.submitPushEntryResponse": {

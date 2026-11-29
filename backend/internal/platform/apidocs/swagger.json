@@ -370,6 +370,9 @@
             },
             "internal_modules_entry_adapter_http.saveLinkRequest": {
                 "properties": {
+                    "body": {
+                        "type": "string"
+                    },
                     "description": {
                         "maxLength": 1000,
                         "type": "string"
@@ -414,7 +417,13 @@
                     "link": {
                         "type": "string"
                     },
+                    "publishedAt": {
+                        "type": "string"
+                    },
                     "sourceId": {
+                        "type": "string"
+                    },
+                    "thumbnail": {
                         "type": "string"
                     },
                     "title": {

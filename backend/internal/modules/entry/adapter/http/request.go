@@ -13,6 +13,7 @@ import (
 )
 
 type saveLinkRequest struct {
+	Body        string         `json:"body"`
 	Title       string         `json:"title" binding:"required,min=3,max=255"`
 	Link        normalizedLink `json:"link" binding:"omitempty,url"`
 	Description string         `json:"description" binding:"max=1000"`
@@ -22,6 +23,7 @@ type saveLinkRequest struct {
 
 func (req saveLinkRequest) input() service.SaveLinkInput {
 	return service.SaveLinkInput{
+		Body:        req.Body,
 		Title:       req.Title,
 		Link:        string(req.Link),
 		Description: req.Description,
@@ -51,6 +53,8 @@ func (req ingestEntryRequest) input() service.IngestEntryInput {
 }
 
 type submitPushEntryRequest struct {
+	Thumbnail   *string        `json:"thumbnail" binding:"omitempty,url"`
+	PublishedAt *time.Time     `json:"publishedAt"`
 	SourceID    uuid.UUID      `json:"sourceId" binding:"required"`
 	Title       string         `json:"title" binding:"required,min=1,max=255"`
 	Link        normalizedLink `json:"link" binding:"omitempty,url"`
@@ -60,6 +64,8 @@ type submitPushEntryRequest struct {
 
 func (req submitPushEntryRequest) input() service.SubmitToPushSourceInput {
 	return service.SubmitToPushSourceInput{
+		Thumbnail:   req.Thumbnail,
+		PublishedAt: req.PublishedAt,
 		SourceID:    req.SourceID,
 		Title:       req.Title,
 		Link:        string(req.Link),

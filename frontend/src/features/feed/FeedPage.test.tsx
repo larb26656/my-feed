@@ -280,7 +280,7 @@ test("keeps Saved entries in saved-time order from the API", async () => {
 });
 
 test.each([
-	{ name: "Feed", page: <FeedPage />, hasAdd: false },
+	{ name: "Feed", page: <FeedPage />, hasAdd: true },
 	{ name: "Saved", page: <SavedPage />, hasAdd: false },
 	{ name: "Source", page: <SourceFeedPage sourceId="news" />, hasAdd: false },
 ])("shows the appropriate toolbar on $name", async ({ name, page, hasAdd }) => {

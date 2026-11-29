@@ -111,18 +111,39 @@ export type SaveLinkInput = {
 export function useSaveLink() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (input: SaveLinkInput) => {
+		mutationFn: async (
+			input: SaveLinkInput & { sourceId?: string; body?: string },
+		) => {
+			const { sourceId, body, ...manualInput } = input;
+			if (sourceId) {
+				const { title, link, description, thumbnail, publishedAt } =
+					manualInput;
+				const { data } = await api<{
+					outcome: "created" | "already_exists";
+					entry: Entry;
+				}>("/entries/push", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						sourceId,
+						title,
+						link,
+						description,
+						body,
+						thumbnail,
+						publishedAt,
+					}),
+				});
+				return { entry: data.entry, created: data.outcome === "created" };
+			}
 			const { data, status } = await api<Entry>("/entries/save-link", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(input),
+				body: JSON.stringify({ ...manualInput, body }),
 			});
 			return { entry: data, created: status === 201 };
 		},
 		onSuccess: () =>
-			queryClient.invalidateQueries({
-				queryKey: entryKeys.root,
-				predicate: (query) => query.queryKey[1] !== "feed",
-			}),
+			queryClient.invalidateQueries({ queryKey: entryKeys.root }),
 	});
 }
