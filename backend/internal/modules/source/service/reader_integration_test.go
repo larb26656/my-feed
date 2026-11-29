@@ -19,10 +19,9 @@ func TestListActiveFetchableIncludesSourcesBeyondFirstPage(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sources := service.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil))
 	require.NoError(t, err)
-	sources.SetSourceTypes(registry)
+	sources := service.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
 	for i := 0; i < 12; i++ {
 		_, err := sources.CreateSource(ctx, service.CreateSourceInput{Name: fmt.Sprintf("Source %d", i), Type: "rss", Config: map[string]any{"url": fmt.Sprintf("https://example.test/%d", i)}})
 		require.NoError(t, err)
@@ -37,10 +36,9 @@ func TestListActiveFetchableIncludesSourcesBeyondFirstPage(t *testing.T) {
 func TestListActiveFetchableExcludesPushSources(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sources := service.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
 	require.NoError(t, err)
-	sources.SetSourceTypes(registry)
+	sources := service.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
 
 	rssSource, err := sources.CreateSource(ctx, service.CreateSourceInput{Name: "News", Type: "rss", Config: map[string]any{"url": "https://example.test/rss"}})
 	require.NoError(t, err)
@@ -62,7 +60,7 @@ func TestRenameLegacySourceWithEmptyStoredURL(t *testing.T) {
 	require.NoError(t, repo.CreateSource(ctx, legacy))
 	_, err = pool.Exec(`UPDATE sources SET config = '{"url":""}', key = '' WHERE id = ?`, legacy.ID.String())
 	require.NoError(t, err)
-	updated, err := service.New(repo).UpdateSource(ctx, legacy.ID, service.UpdateSourceInput{Name: "Renamed"})
+	updated, err := service.New(repo, nil, nil, nil).UpdateSource(ctx, legacy.ID, service.UpdateSourceInput{Name: "Renamed"})
 	require.NoError(t, err)
 	require.Equal(t, "Renamed", updated.Name)
 	require.Equal(t, map[string]any{"url": ""}, updated.Config)

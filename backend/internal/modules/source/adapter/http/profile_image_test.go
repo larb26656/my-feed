@@ -209,11 +209,9 @@ func TestReplacementStorageFailurePreservesExistingImage(t *testing.T) {
 func TestReplacementDatabaseFailurePreservesExistingImage(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	svc := sourcesvc.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil))
 	require.NoError(t, err)
-	svc.SetSourceTypes(registry)
-	svc.SetFileStorage(filestorage.New(t.TempDir()))
+	svc := sourcesvc.New(sourcesqlite.NewRepository(pool), registry, nil, filestorage.New(t.TempDir()))
 	router := httpx.NewRouter()
 	sourcehttp.NewHandler(svc, svc, nil, nil).RegisterRoutes(router.Group("/api/v1/sources"))
 	src := createRSSSource(t, router, "News", "https://example.test/db-failure")

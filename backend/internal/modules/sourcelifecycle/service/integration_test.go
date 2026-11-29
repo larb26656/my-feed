@@ -57,7 +57,7 @@ func TestDeactivateSourceRollsBackAcrossModules(t *testing.T) {
 	failure := errors.New("injected fetch failure")
 	api := sourcelifecycle.New(
 		pool,
-		sourcesvc.New(sourceRepo),
+		sourcesvc.New(sourceRepo, nil, nil, nil),
 		failingFetchLifecycle{Service: fetchsvc.New(fetchRepo, nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval), err: failure},
 	)
 
@@ -93,8 +93,8 @@ func TestDeleteSourceCommitsAcrossModules(t *testing.T) {
 
 	del := sourcelifecycle.NewDeletion(
 		pool,
-		sourcesvc.New(sourceRepo),
-		entrysvc.New(entryRepo, sourcesvc.New(sourceRepo)),
+		sourcesvc.New(sourceRepo, nil, nil, nil),
+		entrysvc.New(entryRepo, sourcesvc.New(sourceRepo, nil, nil, nil)),
 		fetchsvc.New(fetchRepo, nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval),
 	)
 	require.NoError(t, del.DeleteSource(ctx, source.ID))
@@ -128,7 +128,7 @@ func TestDeleteSourceRollsBackWhenLaterModuleFails(t *testing.T) {
 	failure := errors.New("injected entry delete failure")
 	del := sourcelifecycle.NewDeletion(
 		pool,
-		sourcesvc.New(sourceRepo),
+		sourcesvc.New(sourceRepo, nil, nil, nil),
 		failingEntryDeletion{err: failure},
 		fetchsvc.New(fetchRepo, nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval),
 	)
@@ -159,8 +159,7 @@ func TestDeleteSourceRunsProfileImageCleanupAfterCommit(t *testing.T) {
 	require.NoError(t, sourceRepo.CreateSource(ctx, source))
 	require.NoError(t, sourceRepo.SetProfileImage(ctx, source.ID, imageID))
 
-	sourceService := sourcesvc.New(sourceRepo)
-	sourceService.SetFileStorage(storage)
+	sourceService := sourcesvc.New(sourceRepo, nil, nil, storage)
 	del := sourcelifecycle.NewDeletion(
 		pool,
 		sourceService,
@@ -186,8 +185,7 @@ func TestDeleteSourceSkipsCleanupWhenTransactionRollsBack(t *testing.T) {
 	require.NoError(t, sourceRepo.CreateSource(ctx, source))
 	require.NoError(t, sourceRepo.SetProfileImage(ctx, source.ID, imageID))
 
-	sourceService := sourcesvc.New(sourceRepo)
-	sourceService.SetFileStorage(storage)
+	sourceService := sourcesvc.New(sourceRepo, nil, nil, storage)
 	failure := errors.New("injected entry delete failure")
 	del := sourcelifecycle.NewDeletion(
 		pool,
