@@ -52,8 +52,10 @@ type realClock struct{}
 func (realClock) Now() time.Time { return time.Now().UTC() }
 
 type App struct {
-	Pool   *database.Pool
-	Router *gin.Engine
+	Pool          *database.Pool
+	Router        *gin.Engine
+	fetchLoops    *runtime.Loops
+	stopFetchOnce sync.Once
 }
 
 var configureJSONValidator sync.Once
@@ -105,10 +107,10 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 		cfg.Fetch.ScheduleInterval,
 	)
 
-	runtime.NewLoops(
-		fetchService,
-		cfg.Fetch.ExecutorPoll,
-	).Start(ctx)
+	fetchLoops := runtime.NewLoops(fetchService, cfg.Fetch.ExecutorPoll, cfg.Fetch.AttemptTimeout, cfg.Fetch.Concurrency)
+	if err := fetchLoops.Start(ctx); err != nil {
+		return nil, errors.Join(fmt.Errorf("recover fetch jobs: %w", err), pool.Close())
+	}
 
 	configureJSONValidator.Do(func() {
 		if v, ok := binding.Validator.Engine().(*validator.Validate); ok {
@@ -161,15 +163,24 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	entrymcp.RegisterTools(mcpServer, entryService)
 	r.Any("/mcp", middleware.Authenticate(cfg.Auth.JWTSecret, cfg.APIKey), gin.WrapH(entrymcp.NewStreamableHandler(mcpServer)))
 
-	return &App{Pool: pool, Router: r}, nil
+	return &App{Pool: pool, Router: r, fetchLoops: fetchLoops}, nil
 }
 
 func (a *App) Close() {
+	if a.fetchLoops != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		a.stopFetch(ctx)
+	}
 	if a.Pool != nil {
 		if err := a.Pool.Close(); err != nil {
 			slog.Error("close database pool", "error", err)
 		}
 	}
+}
+
+func (a *App) stopFetch(ctx context.Context) {
+	a.stopFetchOnce.Do(func() { a.fetchLoops.Stop(ctx) })
 }
 
 func Run(ctx context.Context) error {
@@ -195,7 +206,10 @@ func Run(ctx context.Context) error {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		workersDone := make(chan struct{})
+		go func() { app.stopFetch(shutdownCtx); close(workersDone) }()
 		_ = srv.Shutdown(shutdownCtx)
+		<-workersDone
 		err := <-errCh
 		if err == nil || err == http.ErrServerClosed {
 			return nil

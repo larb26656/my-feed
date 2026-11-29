@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	entryapi "github.com/larb26656/my-feed/backend/internal/modules/entry/api"
+	"github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/runtime"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/repository"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
@@ -852,7 +853,14 @@ func TestExecuteReadyFetchJobsRunsPendingJobsAcrossSources(t *testing.T) {
 	jobB, err := h.svc.CreateManualFetchJob(context.Background(), b)
 	require.NoError(t, err)
 
-	require.NoError(t, h.svc.ExecuteReadyFetchJobs(context.Background()))
+	loops := runtime.NewLoops(h.svc, 5*time.Millisecond, time.Second, 2)
+	require.NoError(t, loops.Start(context.Background()))
+	defer loops.Stop(context.Background())
+	require.Eventually(t, func() bool {
+		a, _ := h.svc.GetFetchJob(context.Background(), jobA.ID)
+		b, _ := h.svc.GetFetchJob(context.Background(), jobB.ID)
+		return a.Status == domain.StatusSucceeded && b.Status == domain.StatusSucceeded
+	}, time.Second, 5*time.Millisecond)
 
 	gotA, err := h.svc.GetFetchJob(context.Background(), jobA.ID)
 	require.NoError(t, err)
@@ -883,3 +891,180 @@ func TestExecuteReadyFetchJobsStillEnforcesOneUnfinishedPerSource(t *testing.T) 
 }
 
 func (f *fakeRepo) DeleteForSource(context.Context, uuid.UUID) error { return nil }
+
+func TestRecoverInterruptedFetchJobSchedulesRetry(t *testing.T) {
+	h := newHarness()
+	sourceID := seedActiveRSS(h.sources)
+	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
+	require.NoError(t, err)
+	_, err = h.repo.ClaimFetchJob(context.Background(), job.ID, h.clock.Now())
+	require.NoError(t, err)
+	require.NoError(t, h.svc.RecoverInterruptedFetchJobs(context.Background()))
+	recovered, err := h.svc.GetFetchJob(context.Background(), job.ID)
+	require.NoError(t, err)
+	require.Equal(t, domain.StatusPending, recovered.Status)
+	require.Equal(t, 1, recovered.Attempt)
+	require.Equal(t, h.clock.Now().Add(service.DefaultRetryBackoff), recovered.NextAttemptAt)
+}
+
+func TestRecoverInterruptedFetchJobsFailsExhaustedOrDeactivated(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		active  bool
+		attempt int
+	}{
+		{"exhausted", true, 3}, {"deactivated", false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness()
+			sourceID := seedActiveRSS(h.sources)
+			job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
+			require.NoError(t, err)
+			job.Status, job.Attempt = domain.StatusRunning, tc.attempt
+			require.NoError(t, h.repo.UpdateFetchJob(context.Background(), job))
+			h.sources.seed(sourceID, sourceapi.SourceTypeRSS, tc.active, "https://example.com/feed")
+			require.NoError(t, h.svc.RecoverInterruptedFetchJobs(context.Background()))
+			got, err := h.svc.GetFetchJob(context.Background(), job.ID)
+			require.NoError(t, err)
+			require.Equal(t, domain.StatusFailed, got.Status)
+			require.Equal(t, tc.attempt, got.Attempt)
+		})
+	}
+}
+
+type blockingObtain struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingObtain) Obtain(ctx context.Context, _ *obtainapi.Input) ([]obtainapi.PreparedEntry, error) {
+	b.started <- struct{}{}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-b.release:
+		return nil, nil
+	}
+}
+
+func TestExecutorTimeoutReleasesSlotForAnotherJob(t *testing.T) {
+	h := newHarness()
+	first, second := seedActiveRSS(h.sources), seedActiveRSS(h.sources)
+	one, err := h.svc.CreateManualFetchJob(context.Background(), first)
+	require.NoError(t, err)
+	two, err := h.svc.CreateManualFetchJob(context.Background(), second)
+	require.NoError(t, err)
+	block := &blockingObtain{started: make(chan struct{}, 2), release: make(chan struct{})}
+	svc := service.New(h.repo, h.sources, block, h.ingest, h.clock, time.Hour, time.Hour)
+	loops := runtime.NewLoops(svc, 5*time.Millisecond, 50*time.Millisecond, 1)
+	require.NoError(t, loops.Start(context.Background()))
+	defer loops.Stop(context.Background())
+	select {
+	case <-block.started:
+	case <-time.After(time.Second):
+		t.Fatal("first job did not start")
+	}
+	select {
+	case <-block.started:
+	case <-time.After(time.Second):
+		t.Fatal("second job did not start after timeout")
+	}
+	close(block.release)
+	require.Eventually(t, func() bool {
+		a, _ := svc.GetFetchJob(context.Background(), one.ID)
+		b, _ := svc.GetFetchJob(context.Background(), two.ID)
+		return (a.Status == domain.StatusPending && b.Status == domain.StatusSucceeded) || (b.Status == domain.StatusPending && a.Status == domain.StatusSucceeded)
+	}, time.Second, 5*time.Millisecond)
+}
+
+func TestExecutorShutdownWaitsForRunningAttempt(t *testing.T) {
+	h := newHarness()
+	sourceID := seedActiveRSS(h.sources)
+	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
+	require.NoError(t, err)
+	block := &blockingObtain{started: make(chan struct{}, 1), release: make(chan struct{})}
+	svc := service.New(h.repo, h.sources, block, h.ingest, h.clock, time.Hour, time.Hour)
+	loops := runtime.NewLoops(svc, 5*time.Millisecond, time.Minute, 1)
+	require.NoError(t, loops.Start(context.Background()))
+	select {
+	case <-block.started:
+	case <-time.After(time.Second):
+		t.Fatal("job did not start")
+	}
+	stopped := make(chan struct{})
+	go func() { loops.Stop(context.Background()); close(stopped) }()
+	select {
+	case <-stopped:
+		t.Fatal("shutdown did not wait")
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(block.release)
+	select {
+	case <-stopped:
+	case <-time.After(time.Second):
+		t.Fatal("shutdown did not finish")
+	}
+	got, err := svc.GetFetchJob(context.Background(), job.ID)
+	require.NoError(t, err)
+	require.Equal(t, domain.StatusSucceeded, got.Status)
+}
+
+func TestShutdownInterruptionRemainsRunningForRecovery(t *testing.T) {
+	h := newHarness()
+	sourceID := seedActiveRSS(h.sources)
+	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
+	require.NoError(t, err)
+	block := &blockingObtain{started: make(chan struct{}, 1), release: make(chan struct{})}
+	svc := service.New(h.repo, h.sources, block, h.ingest, h.clock, time.Hour, time.Hour)
+	loops := runtime.NewLoops(svc, 5*time.Millisecond, time.Minute, 1)
+	require.NoError(t, loops.Start(context.Background()))
+	select {
+	case <-block.started:
+	case <-time.After(time.Second):
+		t.Fatal("job did not start")
+	}
+	stopCtx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	loops.Stop(stopCtx)
+	require.Eventually(t, func() bool {
+		got, _ := svc.GetFetchJob(context.Background(), job.ID)
+		return got.Status == domain.StatusRunning
+	}, time.Second, 5*time.Millisecond)
+	h.sources.seed(sourceID, sourceapi.SourceTypeRSS, false, "https://example.com/feed")
+	require.NoError(t, svc.RecoverInterruptedFetchJobs(context.Background()))
+	got, err := svc.GetFetchJob(context.Background(), job.ID)
+	require.NoError(t, err)
+	require.Equal(t, domain.StatusFailed, got.Status)
+}
+
+type cancelOnSuccessRepo struct {
+	*fakeRepo
+	cancel context.CancelFunc
+}
+
+func (r *cancelOnSuccessRepo) UpdateFetchJob(ctx context.Context, job *domain.FetchJob) error {
+	if job.Status == domain.StatusSucceeded {
+		r.cancel()
+		return context.Canceled
+	}
+	return r.fakeRepo.UpdateFetchJob(ctx, job)
+}
+
+func TestTimeoutDuringSuccessUpdateSchedulesRetry(t *testing.T) {
+	h := newHarness()
+	sourceID := seedActiveRSS(h.sources)
+	h.obtain.items = []obtainapi.PreparedEntry{{Title: "Entry", Link: "https://example.com/entry"}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	repo := &cancelOnSuccessRepo{fakeRepo: h.repo, cancel: cancel}
+	svc := service.New(repo, h.sources, h.obtain, h.ingest, h.clock, time.Minute, time.Hour)
+	job, err := svc.CreateManualFetchJob(ctx, sourceID)
+	require.NoError(t, err)
+	_, err = svc.ExecuteFetchJob(ctx, job.ID)
+	require.Error(t, err)
+	got, err := svc.GetFetchJob(context.Background(), job.ID)
+	require.NoError(t, err)
+	require.Equal(t, domain.StatusPending, got.Status)
+	require.Equal(t, 0, got.EntriesCreated)
+	require.Equal(t, h.clock.Now().Add(time.Minute), got.NextAttemptAt)
+}

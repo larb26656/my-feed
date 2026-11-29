@@ -78,6 +78,8 @@ The backend reads environment variables; defaults are listed in [backend/.env.ex
 | `FETCH_SCHEDULE_INTERVAL` | `15m` | Interval between automatic fetching rounds |
 | `FETCH_RETRY_BACKOFF` | `1m` | Delay between Fetch Job retries |
 | `FETCH_EXECUTOR_POLL` | `2s` | Interval for checking pending Fetch Jobs |
+| `FETCH_ATTEMPT_TIMEOUT` | `2m` | Maximum duration of a Fetch Job attempt |
+| `FETCH_CONCURRENCY` | `5` | Maximum concurrent Fetch Job attempts |
 | `VITE_API_PROXY_TARGET` | `http://localhost:8080` | Backend target for the Vite development proxy |
 | `VITE_API_BASE_URL` | `/api/v1` | Frontend API base URL; set before building when deploying elsewhere |
 | `VITE_MY_FEED_API_KEY` | _(empty)_ | Optional: same secret as `MY_FEED_API_KEY` for non-login clients; the SPA normally uses JWT from `/login` |

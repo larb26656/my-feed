@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/runtime"
@@ -43,6 +44,8 @@ type FetchConfig struct {
 	RetryBackoff     time.Duration
 	ScheduleInterval time.Duration
 	ExecutorPoll     time.Duration
+	AttemptTimeout   time.Duration
+	Concurrency      int
 }
 
 // LoadConfig reads settings from the environment. Username, password, and
@@ -72,6 +75,8 @@ func LoadConfig() (Config, error) {
 			RetryBackoff:     envDuration("FETCH_RETRY_BACKOFF", fetchsvc.DefaultRetryBackoff),
 			ScheduleInterval: envDuration("FETCH_SCHEDULE_INTERVAL", fetchsvc.DefaultScheduleInterval),
 			ExecutorPoll:     envDuration("FETCH_EXECUTOR_POLL", runtime.DefaultExecutorPoll),
+			AttemptTimeout:   envDuration("FETCH_ATTEMPT_TIMEOUT", runtime.DefaultAttemptTimeout),
+			Concurrency:      envPositiveInt("FETCH_CONCURRENCY", runtime.DefaultConcurrency),
 		},
 	}, nil
 }
@@ -93,4 +98,12 @@ func envDuration(key string, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	return d
+}
+
+func envPositiveInt(key string, fallback int) int {
+	value, err := strconv.Atoi(os.Getenv(key))
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
 }

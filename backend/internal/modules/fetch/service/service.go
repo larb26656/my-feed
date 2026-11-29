@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +17,9 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
 )
+
+// ErrWorkerStopping identifies an attempt interrupted by shutdown.
+var ErrWorkerStopping = errors.New("fetch worker stopping")
 
 // DefaultRetryBackoff is the fixed delay between attempts on the same Fetch Job.
 const DefaultRetryBackoff = time.Minute
@@ -138,38 +141,40 @@ var (
 	_ fetchapi.Deletion        = (*Service)(nil)
 )
 
-// ExecuteReadyFetchJobs claims and runs all claimable pending jobs in parallel
-// (one goroutine per job). One unfinished job per Source remains enforced by create/claim rules.
-func (s *Service) ExecuteReadyFetchJobs(ctx context.Context) error {
-	jobs, err := s.repo.ListClaimableFetchJobs(ctx, s.clock.Now())
-	if err != nil {
-		return err
-	}
-	if len(jobs) == 0 {
-		return nil
-	}
-
-	var wg sync.WaitGroup
-	errCh := make(chan error, len(jobs))
-	for _, job := range jobs {
-		wg.Add(1)
-		go func(jobID uuid.UUID) {
-			defer wg.Done()
-			if _, err := s.ExecuteFetchJob(ctx, jobID); err != nil {
-				errCh <- err
-			}
-		}(job.ID)
-	}
-	wg.Wait()
-	close(errCh)
-
-	// Prefer the first business/operational error if any; parallel peers may still succeed.
-	for err := range errCh {
+// RecoverInterruptedFetchJobs settles jobs left running by a previous process.
+func (s *Service) RecoverInterruptedFetchJobs(ctx context.Context) error {
+	status := domain.StatusRunning
+	for {
+		jobs, err := s.repo.ListFetchJobs(ctx, nil, repository.FetchJobListCriteria{Status: &status}, 100)
 		if err != nil {
 			return err
 		}
+		if len(jobs) == 0 {
+			return nil
+		}
+		for _, job := range jobs {
+			src, err := s.sources.Get(ctx, job.SourceID)
+			if err != nil {
+				return err
+			}
+			if !src.Active || job.Attempt >= job.MaxAttempts {
+				err = job.Fail()
+			} else {
+				err = job.ScheduleRetry(s.clock.Now().Add(s.retryBackoff))
+			}
+			if err != nil {
+				return err
+			}
+			if err = s.repo.UpdateFetchJob(ctx, job); err != nil {
+				return err
+			}
+		}
 	}
-	return nil
+}
+
+// ClaimableFetchJobs lists jobs ready to be executed.
+func (s *Service) ClaimableFetchJobs(ctx context.Context) ([]*domain.FetchJob, error) {
+	return s.repo.ListClaimableFetchJobs(ctx, s.clock.Now())
 }
 
 // ScheduleRound creates one pending Fetch Job per active fetchable Source that
@@ -305,16 +310,35 @@ func (s *Service) ExecuteFetchJob(ctx context.Context, jobID uuid.UUID) (*domain
 		}
 	}
 
+	if ctx.Err() != nil {
+		return s.failOrRetry(ctx, job, ctx.Err())
+	}
+	previousEntriesCreated := job.EntriesCreated
 	if err := job.Succeed(created); err != nil {
 		return nil, err
 	}
 	if err := s.repo.UpdateFetchJob(ctx, job); err != nil {
+		if ctx.Err() != nil {
+			job.Status = domain.StatusRunning
+			job.EntriesCreated = previousEntriesCreated
+			return s.failOrRetry(ctx, job, err)
+		}
 		return nil, err
 	}
 	return job, nil
 }
 
 func (s *Service) failOrRetry(ctx context.Context, job *domain.FetchJob, cause error) (*domain.FetchJob, error) {
+	// Shutdown interruptions are recovered at startup, including the Source check.
+	if errors.Is(context.Cause(ctx), ErrWorkerStopping) {
+		return job, cause
+	}
+	// An attempt timeout cancels its context, but its outcome must still be saved.
+	if ctx.Err() != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+	}
 	if job.Attempt >= job.MaxAttempts {
 		if err := job.Fail(); err != nil {
 			return job, err
