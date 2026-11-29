@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useFeed } from "#/hooks/queries";
 import { entryKeys } from "#/lib/query-keys";
 import { FeedEntries } from "./FeedEntries";
+import { SourceStories } from "./SourceStories";
 
 export function FeedPage() {
 	const [mode, setMode] = useState<"balanced" | "newest" | "oldest">(
@@ -44,6 +45,7 @@ export function FeedPage() {
 			>
 				<section className="mx-auto max-w-6xl py-5 md:px-5 md:py-7">
 					<h1 className="sr-only">My Feed</h1>
+					<SourceStories />
 					<Tabs
 						value={mode}
 						onValueChange={(value) => {

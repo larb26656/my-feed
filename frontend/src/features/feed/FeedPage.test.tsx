@@ -20,16 +20,24 @@ vi.mock("@tanstack/react-router", () => ({
 		children,
 		to,
 		search,
+		params,
 		"aria-label": ariaLabel,
 	}: {
 		children: React.ReactNode;
 		to?: string;
 		search?: { sourceId?: string };
+		params?: { sourceId?: string };
 		"aria-label"?: string;
 	}) => (
 		<a
 			aria-label={ariaLabel}
-			href={search?.sourceId ? `${to}?sourceId=${search.sourceId}` : to}
+			href={
+				params?.sourceId
+					? to?.replace("$sourceId", params.sourceId)
+					: search?.sourceId
+						? `${to}?sourceId=${search.sourceId}`
+						: to
+			}
 		>
 			{children}
 		</a>
@@ -111,6 +119,7 @@ test("loads the persisted Saved count endpoint and refreshes it after confirmed 
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/source-stories")) return okJson([]);
 			if (url.includes("/sources/")) {
 				return okJson([
 					{ id: "active", name: "Active", type: "rss", active: true },
@@ -486,4 +495,29 @@ test("continues Balanced pages and starts over when switching modes", async () =
 			).length,
 		).toBe(3),
 	);
+});
+
+test("shows recent Source Stories with links to their Source Feeds", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/source-stories"))
+				return okJson([{ id: "source-1", name: "Quiet Source" }]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	expect(
+		await screen.findByRole("link", { name: "Quiet Source" }),
+	).toBeTruthy();
 });

@@ -24,6 +24,8 @@ import (
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
 	sourcelifecycle "github.com/larb26656/my-feed/backend/internal/modules/sourcelifecycle/service"
+	storyhttp "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/adapter/http"
+	storysvc "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/service"
 	typehttp "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/http"
 	typeapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
@@ -93,6 +95,7 @@ func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra 
 	entryHandler := entryhttp.NewHandler(entries)
 	entryHandler.RegisterRoutes(router.Group("/api/v1/entries"))
 	entryHandler.RegisterFeedRoutes(router.Group("/api/v1"))
+	storyhttp.NewHandler(storysvc.New(entries, sources)).RegisterRoutes(router.Group("/api/v1"))
 	fetchhttp.NewHandler(fetch).RegisterRoutes(router.Group("/api/v1/fetch-jobs"))
 	return router, pool.DB
 }
