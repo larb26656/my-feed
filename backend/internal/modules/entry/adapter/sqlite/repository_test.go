@@ -67,65 +67,179 @@ func TestCreateEntryForActivePushWritesWhenDestinationIsActive(t *testing.T) {
 	require.Equal(t, source.ID, created.SourceID)
 }
 
-func TestBalancedRankingAndPagination(t *testing.T) {
-	ctx := context.Background()
+func balancedFeedInstant(hours, minutes int) *time.Time {
+	v := time.Date(2025, 1, 3, hours, minutes, 0, 0, time.UTC)
+	return &v
+}
+
+func createBalancedEntry(t *testing.T, repo *Repository, sourceID uuid.UUID, title string, published *time.Time, created time.Time) *entrydomain.Entry {
+	t.Helper()
+	entry, err := entrydomain.NewEntry(sourceID, entrydomain.EntryMetadata{
+		Title:       title,
+		Link:        "https://example.test/" + title,
+		PublishedAt: published,
+	})
+	require.NoError(t, err)
+	entry.CreatedAt, entry.UpdatedAt = created, created
+	_, err = repo.CreateEntry(context.Background(), entry)
+	require.NoError(t, err)
+	return entry
+}
+
+func TestBalancedFeedAppliesSourcePenaltyStepAndMaxCap(t *testing.T) {
+	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
+	created := initial.Add(-time.Minute)
+
+	for _, tc := range []struct {
+		name    string
+		count   int
+		index   int
+		penalty time.Duration
+	}{
+		{name: "first Entry from a Source has no penalty", count: 2, index: 0, penalty: 0},
+		{name: "second Entry subtracts one penalty step", count: 2, index: 1, penalty: 15 * time.Minute},
+		{name: "twelfth Entry is capped at the max penalty", count: 12, index: 11, penalty: 2 * time.Hour},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			repo, source, _ := entryRepository(t)
+			var entries []*entrydomain.Entry
+			for i := 0; i < tc.count; i++ {
+				entries = append(entries, createBalancedEntry(t, repo, source.ID, fmt.Sprintf("high-%d", i), balancedFeedInstant(11, 59-i), created))
+			}
+			target := entries[tc.index]
+
+			// Act
+			rows, err := repo.ListBalanced(context.Background(), initial, nil, 100)
+
+			// Assert
+			require.NoError(t, err)
+			positions := make(map[uuid.UUID]repository.BalancedFeedCursor, len(rows))
+			for _, row := range rows {
+				positions[row.Entry.ID] = row.Position
+			}
+			require.Equal(t, target.PublishedAt.Add(-tc.penalty).UnixNano(), positions[target.ID].Score)
+		})
+	}
+}
+
+func TestBalancedFeedResetsSourcePenaltyAcrossRankingWindows(t *testing.T) {
+	// Arrange
+	repo, source, _ := entryRepository(t)
+	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
+	created := initial.Add(-time.Minute)
+	reset := createBalancedEntry(t, repo, source.ID, "reset", balancedFeedInstant(12, 0), created)
+	previousBucket := createBalancedEntry(t, repo, source.ID, "previous-bucket", balancedFeedInstant(5, 59), created)
+
+	// Act
+	rows, err := repo.ListBalanced(context.Background(), initial, nil, 100)
+
+	// Assert
+	require.NoError(t, err)
+	positions := make(map[uuid.UUID]repository.BalancedFeedCursor, len(rows))
+	for _, row := range rows {
+		positions[row.Entry.ID] = row.Position
+	}
+	require.Equal(t, reset.PublishedAt.UnixNano(), positions[reset.ID].Score)
+	require.Equal(t, previousBucket.PublishedAt.UnixNano(), positions[previousBucket.ID].Score)
+}
+
+func TestBalancedFeedInterleavesEqualScoreEntriesAcrossSources(t *testing.T) {
+	// Arrange
 	repo, source, sources := entryRepository(t)
 	other := sources.RSS("Other", "https://example.test/other")
 	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
-	add := func(src uuid.UUID, title string, published *time.Time, created time.Time) *entrydomain.Entry {
-		t.Helper()
-		e, err := entrydomain.NewEntry(src, entrydomain.EntryMetadata{Title: title, Link: "https://example.test/" + title, PublishedAt: published})
-		require.NoError(t, err)
-		e.CreatedAt, e.UpdatedAt = created, created
-		_, err = repo.CreateEntry(ctx, e)
-		require.NoError(t, err)
-		return e
-	}
-	at := func(hours, minutes int) *time.Time {
-		v := time.Date(2025, 1, 3, hours, minutes, 0, 0, time.UTC)
-		return &v
-	}
 	created := initial.Add(-time.Minute)
-	var high []*entrydomain.Entry
-	for i := 0; i < 12; i++ {
-		high = append(high, add(source.ID, fmt.Sprintf("high-%d", i), at(11, 59-i), created))
-	}
-	otherEntry := add(other.ID, "other", at(11, 43), created)
-	reset := add(source.ID, "reset", at(12, 0), created)
-	previousBucket := add(source.ID, "previous-bucket", at(5, 59), created)
-	withoutPublished := add(other.ID, "no-published", nil, initial.Add(-time.Hour))
-	boundary := initial.Add(-48 * time.Hour)
-	boundaryEntry := add(source.ID, "boundary", &boundary, created)
-	older := boundary.Add(-time.Second)
-	oldEntry := add(source.ID, "older", &older, created)
-	oldest := older.Add(-time.Hour)
-	oldestEntry := add(other.ID, "oldest", &oldest, created)
-	all, err := repo.ListBalanced(ctx, initial, nil, 100)
+	createBalancedEntry(t, repo, source.ID, "high-0", balancedFeedInstant(11, 59), created)
+	high1 := createBalancedEntry(t, repo, source.ID, "high-1", balancedFeedInstant(11, 58), created)
+	high2 := createBalancedEntry(t, repo, source.ID, "high-2", balancedFeedInstant(11, 57), created)
+	otherEntry := createBalancedEntry(t, repo, other.ID, "other", balancedFeedInstant(11, 43), created)
+
+	// Act
+	rows, err := repo.ListBalanced(context.Background(), initial, nil, 100)
+
+	// Assert
 	require.NoError(t, err)
-	positions := make(map[uuid.UUID]repository.BalancedFeedCursor)
-	order := make(map[uuid.UUID]int)
-	for i, row := range all {
+	positions := make(map[uuid.UUID]repository.BalancedFeedCursor, len(rows))
+	order := make(map[uuid.UUID]int, len(rows))
+	for i, row := range rows {
 		positions[row.Entry.ID] = row.Position
 		order[row.Entry.ID] = i
 	}
-	require.Equal(t, high[0].PublishedAt.UnixNano(), positions[high[0].ID].Score)
-	require.Equal(t, high[1].PublishedAt.Add(-15*time.Minute).UnixNano(), positions[high[1].ID].Score)
-	require.Equal(t, high[11].PublishedAt.Add(-2*time.Hour).UnixNano(), positions[high[11].ID].Score)
-	require.Less(t, order[high[1].ID], order[otherEntry.ID])
-	require.Equal(t, positions[high[1].ID].Score, positions[otherEntry.ID].Score)
-	require.Less(t, order[otherEntry.ID], order[high[2].ID])
+	require.Less(t, order[high1.ID], order[otherEntry.ID])
+	require.Equal(t, positions[high1.ID].Score, positions[otherEntry.ID].Score)
+	require.Less(t, order[otherEntry.ID], order[high2.ID])
 	require.Equal(t, otherEntry.PublishedAt.UnixNano(), positions[otherEntry.ID].Score)
-	require.Equal(t, reset.PublishedAt.UnixNano(), positions[reset.ID].Score)
-	require.Equal(t, previousBucket.PublishedAt.UnixNano(), positions[previousBucket.ID].Score)
-	require.Equal(t, withoutPublished.CreatedAt.UnixNano(), positions[withoutPublished.ID].SortAt.UnixNano())
+}
+
+func TestBalancedFeedUsesCreatedAtWhenPublishedAtIsMissing(t *testing.T) {
+	// Arrange
+	repo, _, sources := entryRepository(t)
+	other := sources.RSS("Other", "https://example.test/other")
+	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
+	withoutPublished := createBalancedEntry(t, repo, other.ID, "no-published", nil, initial.Add(-time.Hour))
+
+	// Act
+	rows, err := repo.ListBalanced(context.Background(), initial, nil, 100)
+
+	// Assert
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, withoutPublished.CreatedAt.UnixNano(), rows[0].Position.SortAt.UnixNano())
+}
+
+func TestBalancedFeedPlacesEntriesAtRecentWindowBoundary(t *testing.T) {
+	// Arrange
+	repo, source, sources := entryRepository(t)
+	other := sources.RSS("Other", "https://example.test/other")
+	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
+	created := initial.Add(-time.Minute)
+	boundary := initial.Add(-48 * time.Hour)
+	boundaryEntry := createBalancedEntry(t, repo, source.ID, "boundary", &boundary, created)
+	older := boundary.Add(-time.Second)
+	oldEntry := createBalancedEntry(t, repo, source.ID, "older", &older, created)
+	oldest := older.Add(-time.Hour)
+	oldestEntry := createBalancedEntry(t, repo, other.ID, "oldest", &oldest, created)
+
+	// Act
+	rows, err := repo.ListBalanced(context.Background(), initial, nil, 100)
+
+	// Assert
+	require.NoError(t, err)
+	positions := make(map[uuid.UUID]repository.BalancedFeedCursor, len(rows))
+	order := make(map[uuid.UUID]int, len(rows))
+	for i, row := range rows {
+		positions[row.Entry.ID] = row.Position
+		order[row.Entry.ID] = i
+	}
 	require.Equal(t, 0, positions[boundaryEntry.ID].Group)
 	require.Equal(t, 1, positions[oldEntry.ID].Group)
 	require.Less(t, order[boundaryEntry.ID], order[oldEntry.ID])
 	require.Less(t, order[oldEntry.ID], order[oldestEntry.ID])
+}
+
+func TestBalancedFeedCursorWalkMatchesFullList(t *testing.T) {
+	// Arrange
+	repo, source, sources := entryRepository(t)
+	other := sources.RSS("Other", "https://example.test/other")
+	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
+	created := initial.Add(-time.Minute)
+	for i := 0; i < 5; i++ {
+		createBalancedEntry(t, repo, source.ID, fmt.Sprintf("high-%d", i), balancedFeedInstant(11, 59-i), created)
+	}
+	createBalancedEntry(t, repo, other.ID, "other", balancedFeedInstant(11, 43), created)
+	boundary := initial.Add(-48 * time.Hour)
+	createBalancedEntry(t, repo, source.ID, "boundary", &boundary, created)
+	older := boundary.Add(-time.Second)
+	createBalancedEntry(t, repo, source.ID, "older", &older, created)
+	all, err := repo.ListBalanced(context.Background(), initial, nil, 100)
+	require.NoError(t, err)
+
+	// Act
 	var paged []uuid.UUID
 	var after *repository.BalancedFeedCursor
 	for {
-		rows, err := repo.ListBalanced(ctx, initial, after, 3)
+		rows, err := repo.ListBalanced(context.Background(), initial, after, 3)
 		require.NoError(t, err)
 		if len(rows) == 0 {
 			break
@@ -136,7 +250,9 @@ func TestBalancedRankingAndPagination(t *testing.T) {
 		position := rows[len(rows)-1].Position
 		after = &position
 	}
-	var expected []uuid.UUID
+
+	// Assert
+	expected := make([]uuid.UUID, 0, len(all))
 	for _, row := range all {
 		expected = append(expected, row.Entry.ID)
 	}

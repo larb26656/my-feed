@@ -21,3 +21,7 @@ Before designing, implementing, or reviewing backend changes, read and follow th
 When adding or changing Gin endpoints, request/response DTOs, error envelopes, or cursor pagination, see the [HTTP API pattern](docs/patterns/http.md).
 
 When defining or wrapping typed backend errors, see the [application error pattern](docs/patterns/errors.md).
+
+### Backend testing
+
+When writing or changing backend tests, follow the [testing pattern](docs/patterns/testing.md).
