@@ -11,16 +11,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/fx"
 
-	"github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/runtime"
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type App struct {
-	Pool          *database.Pool
-	Router        *gin.Engine
-	fetchLoops    *runtime.Loops
-	fxApp         *fx.App
-	stopFetchOnce sync.Once
+	Pool   *database.Pool
+	Router *gin.Engine
+	fxApp  *fx.App
 }
 
 var configureJSONValidator sync.Once
@@ -36,12 +33,11 @@ func New(ctx context.Context) (*App, error) {
 func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	var pool *database.Pool
 	var router *gin.Engine
-	var loops *runtime.Loops
 
 	fxApp := fx.New(append(
 		ProductionOptions(cfg),
 		fx.NopLogger,
-		fx.Populate(&pool, &router, &loops),
+		fx.Populate(&pool, &router),
 	)...)
 	if err := fxApp.Err(); err != nil {
 		return nil, err
@@ -49,35 +45,22 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	if err := fxApp.Start(ctx); err != nil {
 		return nil, err
 	}
-	return &App{Pool: pool, Router: router, fetchLoops: loops, fxApp: fxApp}, nil
+	return &App{Pool: pool, Router: router, fxApp: fxApp}, nil
 }
 
+// Close stops the Fx app: fetch workers (when Workers was activated) and the
+// database pool via lifecycle OnStop hooks.
 func (a *App) Close() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if a.fxApp != nil {
-		if err := a.fxApp.Stop(ctx); err != nil {
-			slog.Error("stop application", "error", err)
-		}
-		return
-	}
-	if a.fetchLoops != nil {
-		a.stopFetch(ctx)
-	}
-	if a.Pool != nil {
-		if err := a.Pool.Close(); err != nil {
-			slog.Error("close database pool", "error", err)
-		}
+	if err := a.fxApp.Stop(ctx); err != nil {
+		slog.Error("stop application", "error", err)
 	}
 }
 
-func (a *App) stopFetch(ctx context.Context) {
-	if a.fetchLoops == nil {
-		return
-	}
-	a.stopFetchOnce.Do(func() { a.fetchLoops.Stop(ctx) })
-}
-
+// Run listens on cfg.HTTPAddr. TCP listen/serve stays here (not on Fx lifecycle)
+// so cmd/api and bootstrap tests keep httptest-friendly NewWithConfig without a
+// bound port. Pool close and fetch worker stop run only through Fx via Close.
 func Run(ctx context.Context) error {
 	cfg, err := LoadConfig()
 	if err != nil {
@@ -101,10 +84,7 @@ func Run(ctx context.Context) error {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		workersDone := make(chan struct{})
-		go func() { app.stopFetch(shutdownCtx); close(workersDone) }()
 		_ = srv.Shutdown(shutdownCtx)
-		<-workersDone
 		err := <-errCh
 		if err == nil || err == http.ErrServerClosed {
 			return nil

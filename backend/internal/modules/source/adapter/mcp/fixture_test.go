@@ -31,6 +31,7 @@ func newSourceMCP(t testing.TB) (*database.Pool, *mcp.ClientSession) {
 		filefx.Module,
 		sourcetypefx.Module,
 		sourcefx.Module,
+		sourcefx.EnsureSavedLinks,
 		entryfx.Module,
 		sourcefx.MCP,
 		fx.Populate(&server),

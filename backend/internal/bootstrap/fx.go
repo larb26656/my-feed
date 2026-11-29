@@ -81,6 +81,7 @@ func ProductionOptions(cfg Config) []fx.Option {
 		sourcelifecyclefx.Module,
 		authfx.Module,
 
+		sourcefx.EnsureSavedLinks,
 		authfx.HTTP,
 		sourcetypefx.HTTP,
 		sourcefx.HTTP,

@@ -14,8 +14,15 @@ import (
 )
 
 func TestSavingALinkViaFxHarnessAssignsTheSystemManualSource(t *testing.T) {
-	// Arrange — Source + Entry (+ file/type ports); no fetch activation.
-	app := fxtest.NewApp(t, filefx.Module, sourcetypefx.Module, sourcefx.Module, entryfx.Module, entryfx.HTTP)
+	// Arrange — Source + Entry (+ file/type ports); Saved Links seed; no fetch.
+	app := fxtest.NewApp(t,
+		filefx.Module,
+		sourcetypefx.Module,
+		sourcefx.Module,
+		sourcefx.EnsureSavedLinks,
+		entryfx.Module,
+		entryfx.HTTP,
+	)
 
 	// Act
 	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, app.Engine(), "POST", "/api/v1/entries/save-link", map[string]string{

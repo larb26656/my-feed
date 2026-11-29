@@ -23,6 +23,7 @@ func (s *stubStorage) Read(context.Context, string) ([]byte, error) { return nil
 func (s *stubStorage) Delete(context.Context, string) error         { return nil }
 
 func TestReplaceSwapsFileStorageWithoutRewiringModules(t *testing.T) {
+	// Arrange
 	fake := &stubStorage{replaced: true}
 	var got fileapi.Storage
 
@@ -30,19 +31,22 @@ func TestReplaceSwapsFileStorageWithoutRewiringModules(t *testing.T) {
 		filefx.Module,
 		sourcetypefx.Module,
 		sourcefx.Module,
+		sourcefx.EnsureSavedLinks,
 		entryfx.Module,
 		entryfx.HTTP,
 		fx.Replace(fx.Annotate(fake, fx.As(new(fileapi.Storage)))),
 		fx.Populate(&got),
 	)
 
-	require.Equal(t, fake, got)
-
+	// Act
 	saved := testkit.DecodeSuccess[struct {
 		ID string `json:"id"`
 	}](t, testkit.Request(t, app.Engine(), "POST", "/api/v1/entries/save-link", map[string]string{
 		"title": "Via replace",
 		"link":  "https://example.test/replaced",
 	}, 201))
+
+	// Assert
+	require.Equal(t, fake, got)
 	require.NotEmpty(t, saved.ID)
 }

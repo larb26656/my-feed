@@ -16,6 +16,8 @@ import (
 )
 
 func TestProductionAppStartsAndStopsViaFxLifecycle(t *testing.T) {
+	// Arrange — NewWithConfig starts the Fx graph (pool, workers). TCP listen
+	// stays in bootstrap.Run; this test uses httptest against Router only.
 	dbPath := filepath.Join(t.TempDir(), "lifecycle.db")
 	seed, err := database.NewPool(context.Background(), dbPath)
 	require.NoError(t, err)
@@ -48,9 +50,11 @@ func TestProductionAppStartsAndStopsViaFxLifecycle(t *testing.T) {
 	require.NotNil(t, app.Router)
 	require.NotNil(t, app.Pool)
 
+	// Act
 	w := httptest.NewRecorder()
 	app.Router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/healthz", nil))
-	require.Equal(t, http.StatusOK, w.Code)
+	app.Close() // Fx OnStop: fetch workers + pool (no manual dual-stop)
 
-	app.Close()
+	// Assert
+	require.Equal(t, http.StatusOK, w.Code)
 }
