@@ -16,6 +16,8 @@ components:
   repository: { in: 'modules/*/repository/**' }
   service: { in: 'modules/*/service/**' }
   adapter: { in: 'modules/*/adapter/**' }
+  # Composition-only packages; may depend on the owning module's layers and Fx.
+  fx: { in: 'modules/*/fx/**' }
   bootstrap: { in: bootstrap }
   testkit: { in: ['testkit', 'testkit/**'] }
 
@@ -33,6 +35,9 @@ deps:
     mayDependOn: [service, api, domain, repository, platform]
   adapter:
     mayDependOn: [adapter, api, domain, repository, service, platform]
+  fx:
+    # Composition packages wire a module; they must not be imported by business layers.
+    mayDependOn: [fx, api, domain, repository, service, adapter, platform]
   bootstrap:
     anyProjectDeps: true
   testkit:
