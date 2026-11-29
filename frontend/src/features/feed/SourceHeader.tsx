@@ -1,6 +1,9 @@
+import { Copy } from "lucide-react";
 import { SourceAvatar } from "#/components/SourceAvatar";
 import { SourceTypeBadge } from "#/components/SourceTypeBadge";
+import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
+import { copySourceId } from "#/features/sources/copySourceId";
 import {
 	type SourceActionHandlers,
 	SourceActions,
@@ -59,6 +62,23 @@ export function SourceHeader({
 								<span className="text-xs text-muted-foreground">Inactive</span>
 							)}
 						</div>
+						{source.type === "push" && (
+							<div className="mt-2 flex max-w-md items-center gap-2">
+								<code className="truncate text-xs text-muted-foreground">
+									{source.id}
+								</code>
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => copySourceId(source.id)}
+									aria-label="Copy Source ID"
+								>
+									<Copy data-icon="inline-start" />
+									Copy ID
+								</Button>
+							</div>
+						)}
 						{description && (
 							<p className="mt-1.5 max-w-md text-sm text-pretty text-muted-foreground">
 								{description}

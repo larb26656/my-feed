@@ -8,6 +8,7 @@ import (
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	"github.com/larb26656/my-feed/backend/internal/modules/source/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/source/service"
+	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/push"
 	rss "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
@@ -31,6 +32,25 @@ func TestListActiveFetchableIncludesSourcesBeyondFirstPage(t *testing.T) {
 	// Assert
 	require.NoError(t, err)
 	require.Len(t, got, 12)
+}
+
+func TestListActiveFetchableExcludesPushSources(t *testing.T) {
+	ctx := context.Background()
+	pool := testkit.NewDatabase(t)
+	sources := service.New(sourcesqlite.NewRepository(pool.DB))
+	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
+	require.NoError(t, err)
+	sources.SetSourceTypes(registry)
+
+	rssSource, err := sources.CreateSource(ctx, service.CreateSourceInput{Name: "News", Type: "rss", Config: map[string]any{"url": "https://example.test/rss"}})
+	require.NoError(t, err)
+	_, err = sources.CreateSource(ctx, service.CreateSourceInput{Name: "Workflow", Type: "push", Config: map[string]any{}})
+	require.NoError(t, err)
+
+	got, err := sources.ListActiveFetchable(ctx)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	require.Equal(t, rssSource.ID, got[0].ID)
 }
 
 func TestRenameLegacySourceWithEmptyStoredURL(t *testing.T) {

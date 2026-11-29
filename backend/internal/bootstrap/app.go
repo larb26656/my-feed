@@ -28,6 +28,7 @@ import (
 	fetchsvc "github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
 	filestorage "github.com/larb26656/my-feed/backend/internal/modules/file/service"
 	sourcehttp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/http"
+	sourcemcp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/mcp"
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
 	sourcelifecycle "github.com/larb26656/my-feed/backend/internal/modules/sourcelifecycle/service"
@@ -35,6 +36,7 @@ import (
 	sourcedevto "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/devto"
 	typehttp "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/http"
 	sourcemedium "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/medium"
+	sourcepush "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/push"
 	sourcerss "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
 	sourceyoutube "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/youtube"
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
@@ -75,7 +77,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	sourceService.SetFileStorage(filestorage.New(cfg.UploadsDir))
 
 	client := outbound.NewClient(http.DefaultClient)
-	typeRegistry, err := typesvc.New(sourcerss.Definition(client), sourceyoutube.Definition(client), sourcedevto.Definition(client), sourcemedium.Definition(client), sourcebluesky.Definition(client))
+	typeRegistry, err := typesvc.New(sourcerss.Definition(client), sourceyoutube.Definition(client), sourcedevto.Definition(client), sourcemedium.Definition(client), sourcebluesky.Definition(client), sourcepush.Definition())
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("register source types: %w", err), pool.Close())
 	}
@@ -141,7 +143,12 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	protected.Use(middleware.Authenticate(cfg.Auth.JWTSecret, cfg.APIKey))
 
 	sourceLifecycle := sourcelifecycle.New(pool, sourceService, fetchService)
-	sourceHandler := sourcehttp.NewHandler(sourceService, sourceLifecycle)
+	sourceHandler := sourcehttp.NewHandler(
+		sourceService,
+		sourceLifecycle,
+		sourcelifecycle.NewDeletion(pool, sourceService, entryService, fetchService),
+		sourcelifecycle.NewPreview(sourceService, entryService),
+	)
 	sourceHandler.RegisterRoutes(protected.Group("/sources"))
 	typehttp.RegisterRoutes(protected, typeRegistry)
 	entryHandler := entryhttp.NewHandler(entryService)
@@ -149,8 +156,10 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	entryHandler.RegisterFeedRoutes(protected)
 	fetchhttp.NewHandler(fetchService).RegisterRoutes(protected.Group("/fetch-jobs"))
 
-	mcpHandler := entrymcp.NewHandler(entryService)
-	r.Any("/mcp", middleware.Authenticate(cfg.Auth.JWTSecret, cfg.APIKey), gin.WrapH(mcpHandler))
+	mcpServer := entrymcp.NewServer()
+	sourcemcp.RegisterTools(mcpServer, sourceService)
+	entrymcp.RegisterTools(mcpServer, entryService)
+	r.Any("/mcp", middleware.Authenticate(cfg.Auth.JWTSecret, cfg.APIKey), gin.WrapH(entrymcp.NewStreamableHandler(mcpServer)))
 
 	return &App{Pool: pool, Router: r}, nil
 }

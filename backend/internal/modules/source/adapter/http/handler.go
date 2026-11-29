@@ -17,10 +17,12 @@ import (
 type Handler struct {
 	svc       *service.Service
 	lifecycle sourceapi.Lifecycle
+	preview   sourceapi.SourceDeletionPreview
+	deletion  sourceapi.SourceRemover
 }
 
-func NewHandler(svc *service.Service, lifecycle sourceapi.Lifecycle) *Handler {
-	return &Handler{svc: svc, lifecycle: lifecycle}
+func NewHandler(svc *service.Service, lifecycle sourceapi.Lifecycle, deletion sourceapi.SourceRemover, preview sourceapi.SourceDeletionPreview) *Handler {
+	return &Handler{svc: svc, lifecycle: lifecycle, deletion: deletion, preview: preview}
 }
 
 func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
@@ -30,6 +32,8 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("/", h.listSources)
 	r.GET("", h.listSources)
 	r.GET("/:id", h.getSource)
+	r.GET("/:id/deletion-preview", h.deletionPreview)
+	r.DELETE("/:id", h.deleteSource)
 	r.PATCH("/:id", h.updateSource)
 	r.PUT("/:id/profile-image", h.replaceProfileImage)
 	r.GET("/:id/profile-image", h.getProfileImage)
@@ -312,4 +316,50 @@ func (h *Handler) previewSource(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, httpx.Success(toPreviewResponse(entry)))
+}
+
+// @Summary Preview Source deletion
+// @Tags Sources
+// @Produce json
+// @Param id path string true "Source ID" format(uuid)
+// @Success 200 {object} httpx.SuccessResponse[deletionPreviewResponse]
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Router /api/v1/sources/{id}/deletion-preview [get]
+func (h *Handler) deletionPreview(c *gin.Context) {
+	id, err := parseID(c, "invalid source id")
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	count, err := h.preview.CountForSourceDeletion(c.Request.Context(), id)
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.JSON(http.StatusOK, httpx.Success(deletionPreviewResponse{EntryCount: count}))
+}
+
+// @Summary Delete Source
+// @Tags Sources
+// @Param id path string true "Source ID"
+// @Success 204
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Router /api/v1/sources/{id} [delete]
+func (h *Handler) deleteSource(c *gin.Context) {
+	id, err := parseID(c, "invalid source id")
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	if err = h.deletion.DeleteSource(c.Request.Context(), id); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

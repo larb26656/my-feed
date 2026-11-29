@@ -3,19 +3,20 @@ package mcp
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/service"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
-// Handler exposes Entry recording tools over Streamable HTTP MCP.
+// Handler exposes Entry MCP tools over Streamable HTTP.
 type Handler struct {
 	http.Handler
-	svc *service.Service
 }
 
 type saveLinkInput struct {
@@ -33,10 +34,53 @@ type saveLinkOutput struct {
 	Created bool    `json:"created" jsonschema:"True when a new Entry was created; false when metadata was refreshed"`
 }
 
-// NewHandler builds a Streamable HTTP MCP handler with the save_link tool.
-func NewHandler(entries *service.Service) *Handler {
-	h := &Handler{svc: entries}
-	server := mcp.NewServer(&mcp.Implementation{Name: "my-feed", Version: "v1.0.0"}, nil)
+type submitToPushSourceInput struct {
+	SourceID    string `json:"sourceId" jsonschema:"required,Destination Push Source id"`
+	Title       string `json:"title" jsonschema:"required,Title of the Entry"`
+	Link        string `json:"link,omitempty" jsonschema:"Optional URL of the Entry"`
+	Description string `json:"description,omitempty" jsonschema:"Optional short description"`
+	Body        string `json:"body,omitempty" jsonschema:"Optional Markdown body"`
+}
+
+type submitToPushSourceOutput struct {
+	Outcome     string  `json:"outcome" jsonschema:"created or already_exists"`
+	ID          string  `json:"id" jsonschema:"Stable Entry id"`
+	Title       string  `json:"title" jsonschema:"Entry title"`
+	Link        *string `json:"link" jsonschema:"Optional Entry URL"`
+	Description string  `json:"description" jsonschema:"Short description"`
+	Body        string  `json:"body" jsonschema:"Markdown body"`
+}
+
+type replaceEntryBodyInput struct {
+	EntryID string `json:"entryId" jsonschema:"required,Existing Entry id"`
+	Body    string `json:"body" jsonschema:"required,Replacement Markdown body"`
+}
+
+type replaceEntryBodyOutput struct {
+	ID   string `json:"id" jsonschema:"Stable Entry id"`
+	Body string `json:"body" jsonschema:"Revised Markdown body"`
+}
+
+// NewServer builds a shared MCP server for my-feed tools.
+func NewServer() *mcp.Server {
+	return mcp.NewServer(&mcp.Implementation{Name: "my-feed", Version: "v1.0.0"}, nil)
+}
+
+// NewStreamableHandler wraps an MCP server as Streamable HTTP.
+func NewStreamableHandler(server *mcp.Server) *Handler {
+	return &Handler{
+		Handler: mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+			return server
+		}, &mcp.StreamableHTTPOptions{
+			JSONResponse: true,
+			Stateless:    true,
+		}),
+	}
+}
+
+// RegisterTools adds Entry-owned MCP tools to server.
+func RegisterTools(server *mcp.Server, entries *service.Service) {
+	h := &entryTools{svc: entries}
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "save_link",
 		Description: "Record a link as an Entry on the manual Saved links Source. Does not mark the Entry as Saved (bookmarked).",
@@ -52,16 +96,95 @@ func NewHandler(entries *service.Service) *Handler {
 			},
 		},
 	}, h.saveLink)
-	h.Handler = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		return server
-	}, &mcp.StreamableHTTPOptions{
-		JSONResponse: true,
-		Stateless:    true,
-	})
-	return h
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "submit_to_push_source",
+		Description: "Submit an Entry to an active Push Source. Require title and at least body or link. Duplicate non-empty URLs return already_exists without changing the owning Entry.",
+		InputSchema: &jsonschema.Schema{
+			Type:     "object",
+			Required: []string{"sourceId", "title"},
+			Properties: map[string]*jsonschema.Schema{
+				"sourceId":    {Type: "string", Description: "Destination Push Source id"},
+				"title":       {Type: "string", Description: "Title of the Entry"},
+				"link":        {Description: "Optional URL of the Entry", AnyOf: []*jsonschema.Schema{{Type: "null"}, {Type: "string"}}},
+				"description": {Type: "string", Description: "Optional short description"},
+				"body":        {Type: "string", Description: "Optional Markdown body"},
+			},
+		},
+	}, h.submitToPushSource)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "replace_entry_body",
+		Description: "Replace the Markdown body of an existing Entry from any Source. Preserves Entry identity, Source, link, description, recorded time, and read/Saved state.",
+		InputSchema: &jsonschema.Schema{
+			Type:     "object",
+			Required: []string{"entryId", "body"},
+			Properties: map[string]*jsonschema.Schema{
+				"entryId": {Type: "string", Description: "Existing Entry id"},
+				"body":    {Type: "string", Description: "Replacement Markdown body"},
+			},
+		},
+	}, h.replaceEntryBody)
 }
 
-func (h *Handler) saveLink(ctx context.Context, _ *mcp.CallToolRequest, in saveLinkInput) (*mcp.CallToolResult, saveLinkOutput, error) {
+// NewHandler builds a Streamable HTTP MCP handler with Entry tools only.
+// Bootstrap should RegisterTools from Source and Entry onto one NewServer instead.
+func NewHandler(entries *service.Service) *Handler {
+	server := NewServer()
+	RegisterTools(server, entries)
+	return NewStreamableHandler(server)
+}
+
+type entryTools struct {
+	svc *service.Service
+}
+
+func (h *entryTools) submitToPushSource(ctx context.Context, _ *mcp.CallToolRequest, in submitToPushSourceInput) (*mcp.CallToolResult, submitToPushSourceOutput, error) {
+	sourceID, err := uuid.Parse(strings.TrimSpace(in.SourceID))
+	if err != nil {
+		return nil, submitToPushSourceOutput{}, apperr.InvalidInput.New("sourceId must be a UUID")
+	}
+	result, err := h.svc.SubmitToPushSource(ctx, service.SubmitToPushSourceInput{
+		SourceID:    sourceID,
+		Title:       in.Title,
+		Link:        in.Link,
+		Description: in.Description,
+		Body:        in.Body,
+	})
+	if err != nil {
+		return nil, submitToPushSourceOutput{}, err
+	}
+	var link *string
+	if result.Entry.Link != "" {
+		link = &result.Entry.Link
+	}
+	return nil, submitToPushSourceOutput{
+		Outcome:     result.Outcome,
+		ID:          result.Entry.ID.String(),
+		Title:       result.Entry.Title,
+		Link:        link,
+		Description: result.Entry.Description,
+		Body:        result.Entry.Body,
+	}, nil
+}
+
+func (h *entryTools) replaceEntryBody(ctx context.Context, _ *mcp.CallToolRequest, in replaceEntryBodyInput) (*mcp.CallToolResult, replaceEntryBodyOutput, error) {
+	entryID, err := uuid.Parse(strings.TrimSpace(in.EntryID))
+	if err != nil {
+		return nil, replaceEntryBodyOutput{}, apperr.InvalidInput.New("entryId must be a UUID")
+	}
+	entry, err := h.svc.ReplaceEntryBody(ctx, service.ReplaceEntryBodyInput{
+		EntryID: entryID,
+		Body:    in.Body,
+	})
+	if err != nil {
+		return nil, replaceEntryBodyOutput{}, err
+	}
+	return nil, replaceEntryBodyOutput{
+		ID:   entry.ID.String(),
+		Body: entry.Body,
+	}, nil
+}
+
+func (h *entryTools) saveLink(ctx context.Context, _ *mcp.CallToolRequest, in saveLinkInput) (*mcp.CallToolResult, saveLinkOutput, error) {
 	var publishedAt *time.Time
 	if in.PublishedAt != nil && *in.PublishedAt != "" {
 		parsed, err := time.Parse(time.RFC3339Nano, *in.PublishedAt)

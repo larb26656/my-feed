@@ -13,6 +13,9 @@ func (s *Service) Preview(ctx context.Context, in sourceapi.PreviewInput) (*sour
 	if s.types == nil {
 		return nil, apperr.InvalidInput.New("source type registry unavailable")
 	}
+	if !sourceapi.SourceType(in.Type).IsFetchable() {
+		return nil, apperr.InvalidInput.New("preview is only available for fetchable sources")
+	}
 	config, _, err := s.types.Prepare(ctx, in.Type, in.Config)
 	if err != nil {
 		return nil, err

@@ -3,6 +3,7 @@ package service
 import (
 	"time"
 
+	"github.com/google/uuid"
 	entryapi "github.com/larb26656/my-feed/backend/internal/modules/entry/api"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/repository"
 )
@@ -13,6 +14,22 @@ type SaveLinkInput struct {
 	Description string
 	Thumbnail   *string
 	PublishedAt *time.Time
+}
+
+// SubmitToPushSourceInput is an Entry submission to an active Push Source.
+// At least one of Body or Link is required. Linkless submissions always create a new Entry.
+type SubmitToPushSourceInput struct {
+	SourceID    uuid.UUID
+	Title       string
+	Link        string
+	Description string
+	Body        string
+}
+
+// ReplaceEntryBodyInput replaces the Markdown body of an existing Entry from any Source.
+type ReplaceEntryBodyInput struct {
+	EntryID uuid.UUID
+	Body    string
 }
 
 type IngestEntryInput = entryapi.IngestEntryInput

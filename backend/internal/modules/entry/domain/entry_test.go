@@ -22,7 +22,7 @@ func TestNewEntryTrimsMetadata(t *testing.T) {
 	sourceID := uuid.New()
 	thumbnail := "https://example.test/photo.png"
 	published := time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC)
-	metadata := domain.EntryMetadata{Title: " News ", Link: " https://example.test/a ", Description: " Summary ", Thumbnail: &thumbnail, PublishedAt: &published}
+	metadata := domain.EntryMetadata{Title: " News ", Link: " https://example.test/a ", Description: " Summary ", Body: " # Hello ", Thumbnail: &thumbnail, PublishedAt: &published}
 
 	// Act
 	entry, err := domain.NewEntry(sourceID, metadata)
@@ -32,8 +32,18 @@ func TestNewEntryTrimsMetadata(t *testing.T) {
 	require.Equal(t, "News", entry.Title)
 	require.Equal(t, "https://example.test/a", entry.Link)
 	require.Equal(t, "Summary", entry.Description)
+	require.Equal(t, "# Hello", entry.Body)
 	require.Equal(t, &thumbnail, entry.Thumbnail)
 	require.Equal(t, &published, entry.PublishedAt)
+}
+
+func TestRefreshMetadataPreservesBody(t *testing.T) {
+	entry := newEntry(t)
+	entry.Body = "# Keep"
+	err := entry.RefreshMetadata(domain.EntryMetadata{Title: "Updated", Link: entry.Link, Description: "New", Body: "# Ignore"})
+	require.NoError(t, err)
+	require.Equal(t, "# Keep", entry.Body)
+	require.Equal(t, "Updated", entry.Title)
 }
 
 func TestNewEntryHasAnIdentityAndStartsUnreadAndUnsaved(t *testing.T) {
@@ -208,4 +218,28 @@ func TestRefreshMetadataRejectsBlankRequiredFields(t *testing.T) {
 			require.Equal(t, original, *entry, "invalid metadata must not partially update the entry")
 		})
 	}
+}
+
+func TestReplaceBodyUpdatesMarkdownOnly(t *testing.T) {
+	entry := newEntry(t)
+	entry.Body = "# Original"
+	createdAt, sourceID, link, description, id := entry.CreatedAt, entry.SourceID, entry.Link, entry.Description, entry.ID
+	readAt := time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC)
+	savedAt := time.Date(2025, 2, 2, 0, 0, 0, 0, time.UTC)
+	entry.MarkRead(readAt)
+	entry.MarkSaved(savedAt)
+	previous := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	entry.UpdatedAt = previous
+
+	entry.ReplaceBody("  ## Revised briefing  ")
+
+	require.Equal(t, "## Revised briefing", entry.Body)
+	require.Equal(t, id, entry.ID)
+	require.Equal(t, sourceID, entry.SourceID)
+	require.Equal(t, link, entry.Link)
+	require.Equal(t, description, entry.Description)
+	require.Equal(t, createdAt, entry.CreatedAt)
+	require.Equal(t, &readAt, entry.ReadAt)
+	require.Equal(t, &savedAt, entry.SavedAt)
+	require.True(t, entry.UpdatedAt.After(previous))
 }

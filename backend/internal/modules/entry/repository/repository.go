@@ -11,11 +11,15 @@ import (
 
 type Repository interface {
 	CreateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
+	// CreateEntryForActivePush inserts only when sources.id is an active push destination.
+	CreateEntryForActivePush(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
 	GetEntryByID(ctx context.Context, id uuid.UUID) (*domain.Entry, error)
 	GetEntryByLink(ctx context.Context, link string) (*domain.Entry, error)
 	ListEntries(ctx context.Context, after *EntryListCursor, criteria EntryListCriteria, sort EntryListSort, limit int) ([]*domain.Entry, error)
 	ListBalanced(ctx context.Context, initial time.Time, after *BalancedFeedCursor, limit int) ([]BalancedRow, error)
 	CountSavedEntries(ctx context.Context) (int, error)
+	CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error)
 	UpdateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
+	DeleteForSource(ctx context.Context, id uuid.UUID) error
 	WithTx(tx database.Transaction) Repository
 }

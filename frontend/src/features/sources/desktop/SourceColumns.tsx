@@ -10,6 +10,7 @@ import {
 import { formatDate } from "#/lib/date";
 
 function sourceDetail(source: Source) {
+	if (source.type === "push") return source.id;
 	const value =
 		source.type === "youtube"
 			? source.config?.channelId

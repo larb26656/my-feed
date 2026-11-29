@@ -16,7 +16,9 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 	const source = allSources.find((item) => item.id === sourceId);
 	const { actions, dialogs } = useSourceActions();
 	const sort = useFeedSort(
-		source?.type === "manual" ? "createdAtSort" : "publishedAtSort",
+		source?.type === "manual" || source?.type === "push"
+			? "createdAtSort"
+			: "publishedAtSort",
 	);
 	const query = useEntries({
 		sourceId,

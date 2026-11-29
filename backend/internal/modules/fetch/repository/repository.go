@@ -23,5 +23,6 @@ type Repository interface {
 	// Returns FailedPrecondition when another claimer won or backoff has not elapsed.
 	ClaimFetchJob(ctx context.Context, id uuid.UUID, now time.Time) (*domain.FetchJob, error)
 	UpdateFetchJob(ctx context.Context, job *domain.FetchJob) error
+	DeleteForSource(ctx context.Context, id uuid.UUID) error
 	WithTx(tx database.Transaction) Repository
 }

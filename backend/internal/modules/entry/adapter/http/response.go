@@ -18,6 +18,7 @@ type entryResponse struct {
 	Title       string     `json:"title"`
 	Link        *string    `json:"link" extensions:"x-nullable"`
 	Description string     `json:"description"`
+	Body        *string    `json:"body" extensions:"x-nullable"`
 	Thumbnail   *string    `json:"thumbnail,omitempty"`
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 	CreatedAt   time.Time  `json:"createdAt"`
@@ -33,6 +34,7 @@ func toEntryResponse(e *domain.Entry) entryResponse {
 		Title:       e.Title,
 		Link:        optionalLink(e.Link),
 		Description: e.Description,
+		Body:        optionalBody(e.Body),
 		Thumbnail:   e.Thumbnail,
 		PublishedAt: e.PublishedAt,
 		CreatedAt:   e.CreatedAt,
@@ -40,6 +42,15 @@ func toEntryResponse(e *domain.Entry) entryResponse {
 		ReadAt:      e.ReadAt,
 		SavedAt:     e.SavedAt,
 	}
+}
+
+type submitPushEntryResponse struct {
+	Outcome string        `json:"outcome" enums:"created,already_exists"`
+	Entry   entryResponse `json:"entry"`
+}
+
+func toSubmitPushEntryResponse(outcome string, e *domain.Entry) submitPushEntryResponse {
+	return submitPushEntryResponse{Outcome: outcome, Entry: toEntryResponse(e)}
 }
 
 // CursorResponse describes the list envelope emitted by httpx.Cursor.
@@ -54,4 +65,11 @@ func optionalLink(link string) *string {
 		return nil
 	}
 	return &link
+}
+
+func optionalBody(body string) *string {
+	if body == "" {
+		return nil
+	}
+	return &body
 }

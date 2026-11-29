@@ -37,7 +37,22 @@ func (s *Service) ListActiveFetchable(ctx context.Context) ([]sourceapi.SourceRe
 	}
 	out := make([]sourceapi.SourceRef, 0, len(list))
 	for _, src := range list {
-		if src.Type == domain.TypeManual {
+		if !src.Type.IsFetchable() {
+			continue
+		}
+		out = append(out, *toSourceRef(src))
+	}
+	return out, nil
+}
+
+func (s *Service) ListActivePush(ctx context.Context) ([]sourceapi.SourceRef, error) {
+	list, err := s.ListSources(ctx, ListSourcesInput{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sourceapi.SourceRef, 0, len(list))
+	for _, src := range list {
+		if !src.Active || !src.Type.IsPush() {
 			continue
 		}
 		out = append(out, *toSourceRef(src))
@@ -49,6 +64,7 @@ func toSourceRef(src *domain.Source) *sourceapi.SourceRef {
 	return &sourceapi.SourceRef{
 		Config:           src.Config,
 		ID:               src.ID,
+		Name:             src.Name,
 		Type:             sourceapi.SourceType(src.Type),
 		Active:           src.Active,
 		RSSURL:           src.RSSURL,

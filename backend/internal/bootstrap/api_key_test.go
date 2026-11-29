@@ -198,3 +198,37 @@ func TestProfileImageRoutesRequireAuthentication(t *testing.T) {
 		require.Equal(t, http.StatusUnauthorized, w.Code)
 	}
 }
+
+func TestReplaceEntryBodyRequiresAuthentication(t *testing.T) {
+	app := newTestApp(t, "test-secret")
+	defer app.Close()
+
+	body, err := json.Marshal(map[string]string{"body": "# Revised"})
+	require.NoError(t, err)
+
+	denied := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/entries/00000000-0000-4000-8000-000000000001/body", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	app.Router.ServeHTTP(denied, req)
+	require.Equal(t, http.StatusUnauthorized, denied.Code)
+
+	allowedReq := httptest.NewRequest(http.MethodPut, "/api/v1/entries/00000000-0000-4000-8000-000000000001/body", bytes.NewReader(body))
+	allowedReq.Header.Set("Content-Type", "application/json")
+	allowedReq.Header.Set("Authorization", "Bearer test-secret")
+	allowed := httptest.NewRecorder()
+	app.Router.ServeHTTP(allowed, allowedReq)
+	require.NotEqual(t, http.StatusUnauthorized, allowed.Code)
+}
+
+func TestSourceDeletionRoutesRequireAuthentication(t *testing.T) {
+	app := newTestApp(t, "test-secret")
+	defer app.Close()
+	for _, route := range []struct{ method, path string }{
+		{http.MethodGet, "/api/v1/sources/00000000-0000-0000-0000-000000000001/deletion-preview"},
+		{http.MethodDelete, "/api/v1/sources/00000000-0000-0000-0000-000000000001"},
+	} {
+		w := httptest.NewRecorder()
+		app.Router.ServeHTTP(w, httptest.NewRequest(route.method, route.path, nil))
+		require.Equal(t, http.StatusUnauthorized, w.Code)
+	}
+}

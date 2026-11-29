@@ -35,17 +35,40 @@ func (r *Repository) WithTx(tx database.Transaction) repository.Repository {
 	return &Repository{q: sqlTx}
 }
 
-const entryColumns = `id, source_id, title, link, description, thumbnail, published_at, created_at, updated_at, read_at, saved_at`
+const entryColumns = `id, source_id, title, link, description, body, thumbnail, published_at, created_at, updated_at, read_at, saved_at`
 
 func (r *Repository) CreateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error) {
-	row := r.q.QueryRowContext(ctx, `INSERT INTO entries (`+entryColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+entryColumns,
-		e.ID.String(), e.SourceID.String(), e.Title, linkArg(e.Link), e.Description, e.Thumbnail,
+	row := r.q.QueryRowContext(ctx, `INSERT INTO entries (`+entryColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+entryColumns,
+		e.ID.String(), e.SourceID.String(), e.Title, linkArg(e.Link), e.Description, bodyArg(e.Body), e.Thumbnail,
 		timeArg(e.PublishedAt), e.CreatedAt.UTC().UnixNano(), e.UpdatedAt.UTC().UnixNano(), timeArg(e.ReadAt), timeArg(e.SavedAt))
 	created, err := scanEntry(row)
 	if database.IsUniqueConstraintViolation(err) {
 		return nil, apperr.ResourceConflict.New("entry already exists for source and link")
 	}
 	return created, err
+}
+
+func (r *Repository) CreateEntryForActivePush(ctx context.Context, e *domain.Entry) (*domain.Entry, error) {
+	row := r.q.QueryRowContext(ctx, `INSERT INTO entries (`+entryColumns+`)
+SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+FROM sources
+WHERE id = ? AND type = 'push' AND active = 1
+RETURNING `+entryColumns,
+		e.ID.String(), e.SourceID.String(), e.Title, linkArg(e.Link), e.Description, bodyArg(e.Body), e.Thumbnail,
+		timeArg(e.PublishedAt), e.CreatedAt.UTC().UnixNano(), e.UpdatedAt.UTC().UnixNano(), timeArg(e.ReadAt), timeArg(e.SavedAt),
+		e.SourceID.String())
+	created, err := scanEntry(row)
+	if err == nil {
+		return created, nil
+	}
+	var appErr *apperr.AppError
+	if errors.As(err, &appErr) && appErr.Code == apperr.ResourceNotFound.Code {
+		return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
+	}
+	if database.IsUniqueConstraintViolation(err) {
+		return nil, apperr.ResourceConflict.New("entry already exists for source and link")
+	}
+	return nil, err
 }
 
 func (r *Repository) GetEntryByID(ctx context.Context, id uuid.UUID) (*domain.Entry, error) {
@@ -146,8 +169,8 @@ func (r *Repository) CountSavedEntries(ctx context.Context) (int, error) {
 }
 
 func (r *Repository) UpdateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error) {
-	row := r.q.QueryRowContext(ctx, `UPDATE entries SET title = ?, link = ?, description = ?, thumbnail = ?, published_at = ?, updated_at = ?, read_at = ?, saved_at = ? WHERE id = ? RETURNING `+entryColumns,
-		e.Title, linkArg(e.Link), e.Description, e.Thumbnail, timeArg(e.PublishedAt), e.UpdatedAt.UTC().UnixNano(), timeArg(e.ReadAt), timeArg(e.SavedAt), e.ID.String())
+	row := r.q.QueryRowContext(ctx, `UPDATE entries SET title = ?, link = ?, description = ?, body = ?, thumbnail = ?, published_at = ?, updated_at = ?, read_at = ?, saved_at = ? WHERE id = ? RETURNING `+entryColumns,
+		e.Title, linkArg(e.Link), e.Description, bodyArg(e.Body), e.Thumbnail, timeArg(e.PublishedAt), e.UpdatedAt.UTC().UnixNano(), timeArg(e.ReadAt), timeArg(e.SavedAt), e.ID.String())
 	return scanEntry(row)
 }
 
@@ -156,10 +179,10 @@ type scanner interface{ Scan(...any) error }
 func scanEntry(row scanner) (*domain.Entry, error) {
 	var e domain.Entry
 	var id, sourceID string
-	var link, thumbnail sql.NullString
+	var link, body, thumbnail sql.NullString
 	var publishedAt, readAt, savedAt sql.NullInt64
 	var createdAt, updatedAt int64
-	err := row.Scan(&id, &sourceID, &e.Title, &link, &e.Description, &thumbnail, &publishedAt, &createdAt, &updatedAt, &readAt, &savedAt)
+	err := row.Scan(&id, &sourceID, &e.Title, &link, &e.Description, &body, &thumbnail, &publishedAt, &createdAt, &updatedAt, &readAt, &savedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, apperr.ResourceNotFound.Wrap(err, "entry not found")
@@ -174,6 +197,7 @@ func scanEntry(row scanner) (*domain.Entry, error) {
 		return nil, parseErr
 	}
 	e.Link = link.String
+	e.Body = body.String
 	if thumbnail.Valid {
 		e.Thumbnail = &thumbnail.String
 	}
@@ -205,6 +229,24 @@ func linkArg(link string) any {
 		return nil
 	}
 	return link
+}
+
+func (r *Repository) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
+	var count int
+	err := r.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM entries WHERE source_id = ?`, sourceID.String()).Scan(&count)
+	return count, err
+}
+
+func (r *Repository) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	_, err := r.q.ExecContext(ctx, `DELETE FROM entries WHERE source_id = ?`, id.String())
+	return err
+}
+
+func bodyArg(body string) any {
+	if body == "" {
+		return nil
+	}
+	return body
 }
 
 // Changing these ranking parameters requires a new balanced cursor version.

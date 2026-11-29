@@ -5,6 +5,7 @@ import {
 	screen,
 	render as testingRender,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FeedItem } from "./FeedItem";
 import type { Entry } from "./types";
@@ -39,6 +40,7 @@ const entry: Entry = {
 	title: "Entry",
 	link: "https://example.com/page",
 	description: "",
+	body: null,
 	createdAt: "2025-01-01T00:00:00Z",
 };
 
@@ -122,4 +124,58 @@ test("shows a linkless Entry without original-link actions", () => {
 			?.closest("a"),
 	).toBeNull();
 	expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+});
+
+test("opens a full-screen Markdown reader when the Entry has a body", async () => {
+	const user = userEvent.setup();
+	render(
+		<FeedItem
+			entry={{
+				...entry,
+				link: null,
+				body: "# Hello\n\nRead [docs](https://example.test/docs).",
+			}}
+			disabled={false}
+			onToggle={vi.fn()}
+		/>,
+	);
+
+	await user.click(screen.getByRole("button", { name: "Entry" }));
+
+	expect(screen.getByRole("dialog", { name: "Entry" })).toBeTruthy();
+	expect(screen.getByRole("heading", { level: 1, name: "Hello" })).toBeTruthy();
+	expect(screen.getByRole("link", { name: "docs" }).getAttribute("href")).toBe(
+		"https://example.test/docs",
+	);
+	expect(screen.queryByRole("link", { name: "Open original" })).toBeNull();
+});
+
+test("offers Open original from the reader when a URL is present", async () => {
+	const user = userEvent.setup();
+	render(
+		<FeedItem
+			entry={{
+				...entry,
+				body: "## Summary\n\nDetails here.",
+			}}
+			disabled={false}
+			onToggle={vi.fn()}
+		/>,
+	);
+
+	await user.click(screen.getByRole("button", { name: "Entry" }));
+
+	const original = screen.getByRole("link", { name: "Open original" });
+	expect(original.getAttribute("href")).toBe(entry.link);
+	expect(original.getAttribute("target")).toBe("_blank");
+	expect(original.getAttribute("rel")).toContain("noreferrer");
+});
+
+test("keeps URL-only Entries opening the original without a reader", () => {
+	render(<FeedItem entry={entry} disabled={false} onToggle={vi.fn()} />);
+
+	expect(screen.getByRole("link", { name: "Entry" }).getAttribute("href")).toBe(
+		entry.link,
+	);
+	expect(screen.queryByRole("dialog")).toBeNull();
 });

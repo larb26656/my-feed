@@ -28,6 +28,10 @@ func Request(t testing.TB, handler http.Handler, method, path string, body any, 
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	require.Equal(t, status, response.Code, "%s %s: %s", method, path, response.Body.String())
+	if status == http.StatusNoContent {
+		require.Empty(t, response.Body.String())
+		return response
+	}
 	mediaType, _, err := mime.ParseMediaType(response.Header().Get("Content-Type"))
 	require.NoError(t, err)
 	require.Equal(t, "application/json", mediaType)

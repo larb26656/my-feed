@@ -11,11 +11,13 @@ import (
 
 	"github.com/google/uuid"
 
+	entryapi "github.com/larb26656/my-feed/backend/internal/modules/entry/api"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/repository"
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type Service struct {
@@ -42,13 +44,13 @@ func (s *Service) SaveLink(ctx context.Context, in SaveLinkInput) (*SaveLinkResu
 }
 
 // IngestEntry records an Entry into an active fetchable Source.
-// Rejects manual, missing, and deactivated Sources.
+// Rejects non-fetchable (manual, push), missing, and deactivated Sources.
 func (s *Service) IngestEntry(ctx context.Context, in IngestEntryInput) (*IngestEntryResult, error) {
 	src, err := s.sources.Get(ctx, in.SourceID)
 	if err != nil {
 		return nil, err
 	}
-	if src.Type == sourceapi.SourceTypeManual {
+	if !src.Type.IsFetchable() {
 		return nil, apperr.InvalidInput.New("ingest can only record Entries into fetchable Sources")
 	}
 	if !src.Active {
@@ -61,6 +63,77 @@ func (s *Service) IngestEntry(ctx context.Context, in IngestEntryInput) (*Ingest
 		Thumbnail:   in.Thumbnail,
 		PublishedAt: in.PublishedAt,
 	})
+}
+
+// SubmitToPushSource records an Entry on an active Push Source.
+// Require at least Body or Link. Linkless submissions always create a new Entry.
+// An existing URL returns already_exists with the owning Entry and does not refresh metadata or Source.
+func (s *Service) SubmitToPushSource(ctx context.Context, in SubmitToPushSourceInput) (*SubmitToPushSourceResult, error) {
+	src, err := s.requireActivePushSource(ctx, in.SourceID)
+	if err != nil {
+		return nil, err
+	}
+	link := strings.TrimSpace(in.Link)
+	body := strings.TrimSpace(in.Body)
+	if link == "" && body == "" {
+		return nil, apperr.InvalidInput.New("body or link is required")
+	}
+	meta := domain.EntryMetadata{
+		Title:       in.Title,
+		Link:        link,
+		Description: in.Description,
+		Body:        body,
+	}
+	entry, err := domain.NewEntry(src.ID, meta)
+	if err != nil {
+		return nil, err
+	}
+
+	if link != "" {
+		existing, err := s.repo.GetEntryByLink(ctx, link)
+		if err == nil {
+			return &SubmitToPushSourceResult{Entry: existing, Outcome: SubmitOutcomeAlreadyExists}, nil
+		}
+		if !isNotFound(err) {
+			return nil, err
+		}
+	}
+
+	// Atomic insert: only writes when the destination is still an active Push Source.
+	created, err := s.repo.CreateEntryForActivePush(ctx, entry)
+	if err == nil {
+		return &SubmitToPushSourceResult{Entry: created, Outcome: SubmitOutcomeCreated}, nil
+	}
+	if isInactivePushDestination(err) {
+		if _, checkErr := s.requireActivePushSource(ctx, in.SourceID); checkErr != nil {
+			return nil, checkErr
+		}
+		return nil, err
+	}
+	if link == "" || !isConflict(err) {
+		return nil, err
+	}
+	existing, err := s.repo.GetEntryByLink(ctx, link)
+	if err != nil {
+		return nil, err
+	}
+	return &SubmitToPushSourceResult{Entry: existing, Outcome: SubmitOutcomeAlreadyExists}, nil
+}
+
+func isInactivePushDestination(err error) bool {
+	var appErr *apperr.AppError
+	return errors.As(err, &appErr) && appErr.Code == domain.ErrSourceDeactivated.Code
+}
+
+func (s *Service) requireActivePushSource(ctx context.Context, id uuid.UUID) (*sourceapi.SourceRef, error) {
+	src, err := s.sources.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := src.AcceptsPushSubmission(); err != nil {
+		return nil, err
+	}
+	return src, nil
 }
 
 type entryMeta struct {
@@ -138,6 +211,14 @@ func (s *Service) upsertEntry(ctx context.Context, sourceID uuid.UUID, in entryM
 
 func (s *Service) GetEntry(ctx context.Context, id uuid.UUID) (*domain.Entry, error) {
 	return s.repo.GetEntryByID(ctx, id)
+}
+
+// ReplaceEntryBody replaces the Markdown body of an Entry from any Source.
+// Identity, Source, link, description, recorded time, and read/Saved state are preserved.
+func (s *Service) ReplaceEntryBody(ctx context.Context, in ReplaceEntryBodyInput) (*domain.Entry, error) {
+	return s.updateEntry(ctx, in.EntryID, func(e *domain.Entry) {
+		e.ReplaceBody(in.Body)
+	})
 }
 
 const DefaultEntryPageSize = 20
@@ -336,4 +417,16 @@ func (s *Service) listBalanced(ctx context.Context, in ListFeedInput) (*ListEntr
 		result.Entries = append(result.Entries, row.Entry)
 	}
 	return result, nil
+}
+
+func (s *Service) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
+	return s.repo.CountForSourceDeletion(ctx, sourceID)
+}
+
+func (s *Service) WithDeletionTx(tx database.Transaction) entryapi.Deletion {
+	return &Service{repo: s.repo.WithTx(tx), sources: s.sources}
+}
+
+func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteForSource(ctx, id)
 }

@@ -16,6 +16,7 @@ const sources = [
 	{ id: "rss-1", name: "Engineering Blog", type: "rss", active: true },
 	{ id: "manual", name: "Saved links", type: "manual", active: true },
 	{ id: "inactive", name: "Old Blog", type: "rss", active: false },
+	{ id: "push-1", name: "Workflow", type: "push", active: true },
 ];
 const page = (data: unknown[] = []) => okJson(data, { pageSize: 20 });
 const job = {

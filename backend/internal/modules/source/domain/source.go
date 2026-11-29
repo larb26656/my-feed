@@ -17,11 +17,22 @@ const (
 	TypeYouTube Type = "youtube"
 	TypeMedium  Type = "medium"
 	TypeBluesky Type = "bluesky"
+	TypePush    Type = "push"
 	TypeManual  Type = "manual"
 
 	// SavedLinksName is the canonical display name of the system manual singleton.
 	SavedLinksName = "Saved links"
 )
+
+// IsFetchable reports whether Sources of this type participate in Fetch Jobs and preview.
+func (t Type) IsFetchable() bool {
+	return t != TypeManual && !t.IsPush() && t != ""
+}
+
+// IsPush reports whether this is the fixed Push Source Type.
+func (t Type) IsPush() bool {
+	return t == TypePush
+}
 
 type Source struct {
 	Config           map[string]any
@@ -65,12 +76,16 @@ func (s *Source) setConfig(config map[string]any, key string) {
 
 // UpdateConfig atomically changes the name and prepared config of a fetchable Source.
 // Medium and Bluesky Sources lock their identity key; a rename with the same key is allowed.
+// Push Sources keep the create-time key; config stays empty.
 func (s *Source) UpdateConfig(name string, config map[string]any, key string) error {
 	if s.Type == TypeMedium && key != s.Key {
 		return apperr.InvalidInput.New("medium source target cannot be changed")
 	}
 	if s.Type == TypeBluesky && key != s.Key {
 		return apperr.InvalidInput.New("bluesky profile cannot be changed")
+	}
+	if s.Type.IsPush() {
+		return s.Rename(name)
 	}
 	if err := s.Rename(name); err != nil {
 		return err
@@ -191,9 +206,13 @@ func (s *Source) Rename(name string) error {
 }
 
 // ValidateProfileImageChange enforces the Source image invariant.
+// Profile images belong to fetchable Sources only.
 func (s *Source) ValidateProfileImageChange() error {
 	if s.Type == TypeManual {
 		return ErrManualSourceImmutable.New("manual sources cannot have profile images")
+	}
+	if s.Type.IsPush() {
+		return ErrPushSourceImmutable.New("push sources cannot have profile images")
 	}
 	return nil
 }
@@ -203,5 +222,13 @@ func (s *Source) SetProfileImage(id string) error {
 		return err
 	}
 	s.ProfileImageID = id
+	return nil
+}
+
+// CanDelete enforces the Source deletion invariant.
+func (s *Source) CanDelete() error {
+	if s.Type == TypeManual {
+		return ErrManualSourceImmutable.New("manual sources cannot be deleted")
+	}
 	return nil
 }

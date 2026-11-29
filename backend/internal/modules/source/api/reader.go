@@ -4,33 +4,59 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+
+	"github.com/larb26656/my-feed/backend/internal/modules/source/domain"
+	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
 // SourceType is the type of a Source exposed by Reader.
 type SourceType string
 
 const (
-	SourceTypeRSS     SourceType = "rss"
-	SourceTypeYouTube SourceType = "youtube"
-	SourceTypeMedium  SourceType = "medium"
-	SourceTypeBluesky SourceType = "bluesky"
-	SourceTypeManual  SourceType = "manual"
+	SourceTypeRSS     SourceType = SourceType(domain.TypeRSS)
+	SourceTypeYouTube SourceType = SourceType(domain.TypeYouTube)
+	SourceTypeMedium  SourceType = SourceType(domain.TypeMedium)
+	SourceTypeBluesky SourceType = SourceType(domain.TypeBluesky)
+	SourceTypePush    SourceType = SourceType(domain.TypePush)
+	SourceTypeManual  SourceType = SourceType(domain.TypeManual)
 )
+
+// IsPush reports whether this is the fixed Push Source Type.
+func (t SourceType) IsPush() bool {
+	return domain.Type(t).IsPush()
+}
+
+// IsFetchable reports whether Sources of this type participate in Fetch Jobs.
+func (t SourceType) IsFetchable() bool {
+	return domain.Type(t).IsFetchable()
+}
 
 // SourceRef is the Source data exposed to other modules.
 type SourceRef struct {
 	Config           map[string]any
 	ID               uuid.UUID
+	Name             string
 	Type             SourceType
 	Active           bool
 	RSSURL           string
 	YouTubeChannelID string
 }
 
+// AcceptsPushSubmission reports whether this Source may receive a push submission now.
+func (s SourceRef) AcceptsPushSubmission() error {
+	if !s.Type.IsPush() {
+		return apperr.InvalidInput.New("destination must be a Push Source")
+	}
+	if !s.Active {
+		return domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
+	}
+	return nil
+}
+
 // Reader provides Source data for Fetch.
 type Reader interface {
 	Get(ctx context.Context, id uuid.UUID) (*SourceRef, error)
-	// ListActiveFetchable returns active fetchable Sources (excludes manual and deactivated).
+	// ListActiveFetchable returns active fetchable Sources (excludes manual, push, and deactivated).
 	ListActiveFetchable(ctx context.Context) ([]SourceRef, error)
 }
 
@@ -38,4 +64,6 @@ type Reader interface {
 type EntryReader interface {
 	Get(ctx context.Context, id uuid.UUID) (*SourceRef, error)
 	GetManual(ctx context.Context) (*SourceRef, error)
+	// ListActivePush returns active Push Sources (excludes deactivated and non-push).
+	ListActivePush(ctx context.Context) ([]SourceRef, error)
 }

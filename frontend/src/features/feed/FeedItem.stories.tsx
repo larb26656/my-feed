@@ -17,6 +17,7 @@ const entry: Entry = {
 	link: "https://example.com/article",
 	description:
 		"Discover ideas, save interesting articles, and catch up on your favorite sources at your own pace.",
+	body: null,
 	publishedAt: "2025-01-15T10:00:00Z",
 	createdAt: "2025-01-15T10:00:00Z",
 };

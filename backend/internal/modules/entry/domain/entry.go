@@ -15,6 +15,7 @@ type Entry struct {
 	Title       string
 	Link        string
 	Description string
+	Body        string
 	Thumbnail   *string
 	PublishedAt *time.Time
 	CreatedAt   time.Time
@@ -27,12 +28,13 @@ type EntryMetadata struct {
 	Title       string
 	Link        string
 	Description string
+	Body        string
 	Thumbnail   *string
 	PublishedAt *time.Time
 }
 
 func NewEntry(sourceID uuid.UUID, meta EntryMetadata) (*Entry, error) {
-	title, link, description, err := normalizeEntryMetadata(meta)
+	title, link, description, body, err := normalizeEntryMetadata(meta)
 	if err != nil {
 		return nil, err
 	}
@@ -46,6 +48,7 @@ func NewEntry(sourceID uuid.UUID, meta EntryMetadata) (*Entry, error) {
 		Title:       title,
 		Link:        link,
 		Description: description,
+		Body:        body,
 		Thumbnail:   cloneStringPtr(meta.Thumbnail),
 		PublishedAt: cloneTimePtr(meta.PublishedAt),
 		CreatedAt:   now,
@@ -63,17 +66,25 @@ func (e *Entry) SortAt() time.Time {
 }
 
 func (e *Entry) RefreshMetadata(meta EntryMetadata) error {
-	title, _, description, err := normalizeEntryMetadata(meta)
+	title, _, description, _, err := normalizeEntryMetadata(meta)
 	if err != nil {
 		return err
 	}
 	// Link is identity (Source+link); refresh only mutable metadata.
+	// Body is not refreshed from fetch metadata.
 	e.Title = title
 	e.Description = description
 	e.Thumbnail = cloneStringPtr(meta.Thumbnail)
 	e.PublishedAt = cloneTimePtr(meta.PublishedAt)
 	e.UpdatedAt = time.Now().UTC()
 	return nil
+}
+
+// ReplaceBody sets the Entry Body Markdown and leaves identity, Source, link,
+// description, recorded time, and read/Saved state unchanged.
+func (e *Entry) ReplaceBody(markdown string) {
+	e.Body = strings.TrimSpace(markdown)
+	e.UpdatedAt = time.Now().UTC()
 }
 
 func (e *Entry) MarkRead(at time.Time) {
@@ -98,13 +109,13 @@ func (e *Entry) ClearSaved() {
 	e.UpdatedAt = time.Now().UTC()
 }
 
-func normalizeEntryMetadata(meta EntryMetadata) (title, link, description string, err error) {
+func normalizeEntryMetadata(meta EntryMetadata) (title, link, description, body string, err error) {
 	title = strings.TrimSpace(meta.Title)
 	link = strings.TrimSpace(meta.Link)
 	if title == "" {
-		return "", "", "", apperr.InvalidInput.New("title is required")
+		return "", "", "", "", apperr.InvalidInput.New("title is required")
 	}
-	return title, link, strings.TrimSpace(meta.Description), nil
+	return title, link, strings.TrimSpace(meta.Description), strings.TrimSpace(meta.Body), nil
 }
 
 func cloneStringPtr(v *string) *string {

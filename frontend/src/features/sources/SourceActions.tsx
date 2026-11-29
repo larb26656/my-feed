@@ -1,4 +1,4 @@
-import { Camera, Ellipsis, Pencil, Power } from "lucide-react";
+import { Camera, Copy, Ellipsis, Pencil, Power, Trash2 } from "lucide-react";
 import { Button } from "#/components/ui/button";
 import {
 	DropdownMenu,
@@ -8,6 +8,7 @@ import {
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import type { Source } from "#/features/feed/types";
+import { copySourceId } from "./copySourceId";
 
 export type SourceActionHandlers = {
 	activationPending: boolean;
@@ -15,6 +16,7 @@ export type SourceActionHandlers = {
 	onEdit: (source: Source) => void;
 	onImage: (source: Source) => void;
 	onToggleActive: (source: Source) => void;
+	onDelete: (source: Source) => void;
 };
 
 type SourceActionsProps = SourceActionHandlers & {
@@ -29,6 +31,7 @@ export function SourceActions({
 	onEdit,
 	onImage,
 	onToggleActive,
+	onDelete,
 	appearance = "outline",
 }: SourceActionsProps) {
 	if (source.type === "manual") return null;
@@ -65,16 +68,31 @@ export function SourceActions({
 						<Pencil />
 						Edit source
 					</DropdownMenuItem>
-					<DropdownMenuItem onClick={() => onImage(source)}>
-						<Camera />
-						Change profile image
-					</DropdownMenuItem>
+					{source.type === "push" && (
+						<DropdownMenuItem onClick={() => copySourceId(source.id)}>
+							<Copy />
+							Copy Source ID
+						</DropdownMenuItem>
+					)}
+					{source.type !== "push" && (
+						<DropdownMenuItem onClick={() => onImage(source)}>
+							<Camera />
+							Change profile image
+						</DropdownMenuItem>
+					)}
 					<DropdownMenuItem
 						disabled={activationPending}
 						onClick={() => onToggleActive(source)}
 					>
 						<Power />
 						{activationLabel}
+					</DropdownMenuItem>
+					<DropdownMenuItem
+						variant="destructive"
+						onClick={() => onDelete(source)}
+					>
+						<Trash2 />
+						Delete source
 					</DropdownMenuItem>
 				</DropdownMenuGroup>
 			</DropdownMenuContent>
