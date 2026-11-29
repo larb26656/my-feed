@@ -24,6 +24,11 @@ func New(t testing.TB, pool *database.Pool) *Fixture {
 	return &Fixture{t: t, repo: sourcesqlite.NewRepository(pool)}
 }
 
+// Repo exposes the sqlite Source repository for assertions and Act calls in Persistence tests.
+func (f *Fixture) Repo() *sourcesqlite.Repository {
+	return f.repo
+}
+
 // RSS persists an active RSS Source.
 func (f *Fixture) RSS(name, feedURL string) *domain.Source {
 	f.t.Helper()
@@ -39,5 +44,45 @@ func (f *Fixture) Push(name string) *domain.Source {
 	src, err := domain.NewFetchableSource(name, domain.TypePush, map[string]any{}, uuid.NewString())
 	require.NoError(f.t, err)
 	require.NoError(f.t, f.repo.CreateSource(context.Background(), src))
+	return src
+}
+
+// ManualSavedLinks persists the system manual Source (Saved links).
+func (f *Fixture) ManualSavedLinks() *domain.Source {
+	f.t.Helper()
+	src, err := domain.NewManualSource(domain.SavedLinksName)
+	require.NoError(f.t, err)
+	require.NoError(f.t, f.repo.CreateSource(context.Background(), src))
+	return src
+}
+
+// DeactivatedPush persists an inactive Push Source.
+func (f *Fixture) DeactivatedPush(name string) *domain.Source {
+	f.t.Helper()
+	src, err := domain.NewFetchableSource(name, domain.TypePush, map[string]any{}, uuid.NewString())
+	require.NoError(f.t, err)
+	require.NoError(f.t, src.Deactivate())
+	require.NoError(f.t, f.repo.CreateSource(context.Background(), src))
+	return src
+}
+
+// DeactivatedRSS persists an RSS Source created in the inactive state.
+func (f *Fixture) DeactivatedRSS(name, feedURL string) *domain.Source {
+	f.t.Helper()
+	src, err := domain.NewRSSSource(name, feedURL)
+	require.NoError(f.t, err)
+	require.NoError(f.t, src.Deactivate())
+	require.NoError(f.t, f.repo.CreateSource(context.Background(), src))
+	return src
+}
+
+// PausedRSS persists an RSS Source, deactivates it, and updates storage so pause survives reopen.
+func (f *Fixture) PausedRSS(name, feedURL string) *domain.Source {
+	f.t.Helper()
+	src, err := domain.NewRSSSource(name, feedURL)
+	require.NoError(f.t, err)
+	require.NoError(f.t, f.repo.CreateSource(context.Background(), src))
+	require.NoError(f.t, src.Deactivate())
+	require.NoError(f.t, f.repo.UpdateSource(context.Background(), src))
 	return src
 }
