@@ -9,8 +9,9 @@ import { PullToRefresh } from "#/components/PullToRefresh";
 import { buttonVariants } from "#/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { useFeed } from "#/hooks/queries";
-import { entryKeys } from "#/lib/query-keys";
+import { entryKeys, sourceStoryKey } from "#/lib/query-keys";
 import { FeedEntries } from "./FeedEntries";
+import { SourceStories } from "./SourceStories";
 
 export function FeedPage() {
 	const [mode, setMode] = useState<"balanced" | "newest" | "oldest">(
@@ -36,14 +37,18 @@ export function FeedPage() {
 			/>
 			<PullToRefresh
 				onRefresh={() =>
-					queryClient.resetQueries({
-						queryKey: [...entryKeys.root, "feed", mode, generation],
-						exact: true,
-					})
+					Promise.all([
+						queryClient.resetQueries({
+							queryKey: [...entryKeys.root, "feed", mode, generation],
+							exact: true,
+						}),
+						queryClient.invalidateQueries({ queryKey: sourceStoryKey }),
+					])
 				}
 			>
 				<section className="mx-auto max-w-6xl py-5 md:px-5 md:py-7">
 					<h1 className="sr-only">My Feed</h1>
+					<SourceStories />
 					<Tabs
 						value={mode}
 						onValueChange={(value) => {

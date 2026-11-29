@@ -178,6 +178,36 @@ func (mr *MockRepositoryMockRecorder) ListEntries(ctx, after, criteria, sort, li
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEntries", reflect.TypeOf((*MockRepository)(nil).ListEntries), ctx, after, criteria, sort, limit)
 }
 
+// SnapshotBoundary mocks base method.
+func (m *MockRepository) SnapshotBoundary(ctx context.Context, sourceID uuid.UUID) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SnapshotBoundary", ctx, sourceID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SnapshotBoundary indicates an expected call of SnapshotBoundary.
+func (mr *MockRepositoryMockRecorder) SnapshotBoundary(ctx, sourceID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SnapshotBoundary", reflect.TypeOf((*MockRepository)(nil).SnapshotBoundary), ctx, sourceID)
+}
+
+// StoryEntries mocks base method.
+func (m *MockRepository) StoryEntries(ctx context.Context, since time.Time) ([]repository.StoryEntry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "StoryEntries", ctx, since)
+	ret0, _ := ret[0].([]repository.StoryEntry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// StoryEntries indicates an expected call of StoryEntries.
+func (mr *MockRepositoryMockRecorder) StoryEntries(ctx, since any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StoryEntries", reflect.TypeOf((*MockRepository)(nil).StoryEntries), ctx, since)
+}
+
 // UpdateEntry mocks base method.
 func (m *MockRepository) UpdateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error) {
 	m.ctrl.T.Helper()

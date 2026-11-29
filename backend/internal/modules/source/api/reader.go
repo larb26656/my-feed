@@ -36,6 +36,7 @@ type SourceRef struct {
 	Config           map[string]any
 	ID               uuid.UUID
 	Name             string
+	ProfileImageID   string
 	Type             SourceType
 	Active           bool
 	RSSURL           string

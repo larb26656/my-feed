@@ -17,15 +17,18 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type Service struct {
-	repo    repository.Repository
-	sources sourceapi.EntryReader
+	repo         repository.Repository
+	sources      sourceapi.EntryReader
+	tx           database.Transactor
+	watermarkKey string
 }
 
-func New(repo repository.Repository, sources sourceapi.EntryReader) *Service {
-	return &Service{repo: repo, sources: sources}
+func New(repo repository.Repository, sources sourceapi.EntryReader, tx database.Transactor, watermarkKey string) *Service {
+	return &Service{repo: repo, sources: sources, tx: tx, watermarkKey: watermarkKey}
 }
 
 var _ entryapi.Deletion = (*Service)(nil)
@@ -229,7 +232,28 @@ func (s *Service) ReplaceEntryBody(ctx context.Context, in ReplaceEntryBodyInput
 const DefaultEntryPageSize = 20
 
 func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEntriesResult, error) {
-	return s.listEntries(ctx, in, "")
+	if in.Criteria.SourceID == nil || in.Cursor != nil {
+		return s.listEntries(ctx, in, "")
+	}
+	sourceID := *in.Criteria.SourceID
+	var (
+		result   *ListEntriesResult
+		boundary int64
+	)
+	err := s.tx.WithinTransaction(ctx, func(ctx context.Context) error {
+		var err error
+		boundary, err = s.repo.SnapshotBoundary(ctx, sourceID)
+		if err != nil {
+			return fmt.Errorf("read Source Feed snapshot boundary: %w", err)
+		}
+		result, err = s.listEntries(ctx, in, "")
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	result.Watermark = s.encodeWatermark(watermark{SourceID: sourceID, Boundary: boundary})
+	return result, nil
 }
 
 func (s *Service) listEntries(ctx context.Context, in ListEntriesInput, feedMode string) (*ListEntriesResult, error) {

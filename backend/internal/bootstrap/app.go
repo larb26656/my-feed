@@ -32,6 +32,9 @@ import (
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
 	sourcelifecycle "github.com/larb26656/my-feed/backend/internal/modules/sourcelifecycle/service"
+	storyhttp "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/adapter/http"
+	storysqlite "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/adapter/sqlite"
+	storysvc "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/service"
 	sourcebluesky "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/bluesky"
 	sourcedevto "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/devto"
 	typehttp "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/http"
@@ -91,7 +94,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	}
 
 	entryRepo := entrysqlite.NewRepository(pool)
-	entryService := entrysvc.New(entryRepo, sourceService)
+	entryService := entrysvc.New(entryRepo, sourceService, pool, cfg.Auth.JWTSecret)
 
 	obtainRegistry := typeRegistry
 	sourceService.SetObtainer(obtainRegistry)
@@ -156,6 +159,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	entryHandler := entryhttp.NewHandler(entryService)
 	entryHandler.RegisterRoutes(protected.Group("/entries"))
 	entryHandler.RegisterFeedRoutes(protected)
+	storyhttp.NewHandler(storysvc.New(entryService, sourceService, storysqlite.NewRepository(pool))).RegisterRoutes(protected)
 	fetchhttp.NewHandler(fetchService).RegisterRoutes(protected.Group("/fetch-jobs"))
 
 	mcpServer := entrymcp.NewServer()

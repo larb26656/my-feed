@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { failJson, okJson } from "#/lib/api/test-helpers";
+import { sourceStoryKey } from "#/lib/query-keys";
 import { FeedPage } from "./FeedPage";
 import { FeedProvider, useFeedState } from "./FeedState";
 import { SavedPage } from "./SavedPage";
@@ -20,16 +21,24 @@ vi.mock("@tanstack/react-router", () => ({
 		children,
 		to,
 		search,
+		params,
 		"aria-label": ariaLabel,
 	}: {
 		children: React.ReactNode;
 		to?: string;
 		search?: { sourceId?: string };
+		params?: { sourceId?: string };
 		"aria-label"?: string;
 	}) => (
 		<a
 			aria-label={ariaLabel}
-			href={search?.sourceId ? `${to}?sourceId=${search.sourceId}` : to}
+			href={
+				params?.sourceId
+					? to?.replace("$sourceId", params.sourceId)
+					: search?.sourceId
+						? `${to}?sourceId=${search.sourceId}`
+						: to
+			}
 		>
 			{children}
 		</a>
@@ -111,6 +120,7 @@ test("loads the persisted Saved count endpoint and refreshes it after confirmed 
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/source-stories")) return okJson([]);
 			if (url.includes("/sources/")) {
 				return okJson([
 					{ id: "active", name: "Active", type: "rss", active: true },
@@ -486,4 +496,173 @@ test("continues Balanced pages and starts over when switching modes", async () =
 			).length,
 		).toBe(3),
 	);
+});
+
+test("shows recent Source Stories with links to their Source Feeds", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/source-stories"))
+				return okJson([{ id: "source-1", name: "Quiet Source" }]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	expect(
+		(await screen.findByRole("link", { name: "Quiet Source" })).getAttribute(
+			"href",
+		),
+	).toBe("/sources/source-1");
+});
+
+test("refreshes Source Stories with the Main Feed", async () => {
+	let storyRequests = 0;
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/source-stories")) {
+				storyRequests++;
+				return okJson(
+					storyRequests === 1 ? [] : [{ id: "new", name: "New activity" }],
+				);
+			}
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() => expect(storyRequests).toBe(1));
+
+	const tab = screen.getByRole("tab", { name: "Balanced" });
+	fireEvent.touchStart(tab, { touches: [{ clientX: 0, clientY: 0 }] });
+	fireEvent.touchMove(tab, { touches: [{ clientX: 0, clientY: 180 }] });
+	fireEvent.touchEnd(tab);
+
+	expect(
+		await screen.findByRole("link", { name: "New activity" }),
+	).toBeTruthy();
+});
+
+test("acknowledges a displayed Source Feed and its successful refresh, but not a failed refresh", async () => {
+	let snapshot = 0;
+	let fail = false;
+	const acknowledged: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/seen")) {
+				acknowledged.push(JSON.parse(String(init?.body)).watermark);
+				return okJson({ seen: true });
+			}
+			if (url.includes("/sources/"))
+				return okJson([
+					{ id: "news", name: "News", type: "rss", active: true },
+				]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			if (url.includes("/entries/?")) {
+				if (fail) return failJson(500, { message: "unavailable" });
+				snapshot++;
+				return okJson([], { pageSize: 10, watermark: `snapshot-${snapshot}` });
+			}
+			return okJson([]);
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<SourceFeedPage sourceId="news" />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() => expect(acknowledged).toEqual(["snapshot-1"]));
+	await client.refetchQueries({
+		predicate: (query) =>
+			query.queryKey[0] === "entries" && typeof query.queryKey[1] === "object",
+	});
+	await waitFor(() =>
+		expect(acknowledged).toEqual(["snapshot-1", "snapshot-2"]),
+	);
+	fail = true;
+	await client.refetchQueries({
+		predicate: (query) =>
+			query.queryKey[0] === "entries" && typeof query.queryKey[1] === "object",
+	});
+	expect(acknowledged).toEqual(["snapshot-1", "snapshot-2"]);
+});
+
+test("does not acknowledge a failed Source Feed load", async () => {
+	const acknowledgments: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/seen")) acknowledgments.push(url);
+			if (url.includes("/sources/"))
+				return okJson([
+					{ id: "news", name: "News", type: "rss", active: true },
+				]);
+			if (url.includes("/entries/?"))
+				return failJson(500, { message: "unavailable" });
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([]);
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<SourceFeedPage sourceId="news" />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await screen.findByRole("button", { name: "Try again" });
+	expect(acknowledgments).toEqual([]);
+});
+
+test("hides Source Stories when no Source has unseen activity", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/source-stories")) return okJson([]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() => expect(client.getQueryData(sourceStoryKey)).toEqual([]));
+	expect(
+		screen.queryByRole("navigation", { name: "Source Stories" }),
+	).toBeNull();
 });

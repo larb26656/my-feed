@@ -55,7 +55,7 @@ export type PageMeta =
 
 export type EntryPage = {
 	data: Entry[];
-	meta: CursorMeta;
+	meta: CursorMeta & { watermark?: string };
 };
 
 export type FetchJobsPage = {

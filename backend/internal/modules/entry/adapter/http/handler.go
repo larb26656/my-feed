@@ -265,7 +265,10 @@ func (h *Handler) listEntries(c *gin.Context) {
 	if page.NextCursor != nil {
 		nextCursor = *page.NextCursor
 	}
-	c.JSON(http.StatusOK, httpx.Cursor(items, req.PageSize, nextCursor))
+	c.JSON(http.StatusOK, httpx.SuccessWithMeta(items, struct {
+		httpx.CursorMeta
+		Watermark string `json:"watermark,omitempty"`
+	}{CursorMeta: httpx.CursorMeta{PageSize: req.PageSize, NextCursor: nextCursor}, Watermark: page.Watermark}))
 }
 
 type entryMutator func(ctx context.Context, id uuid.UUID) (*domain.Entry, error)

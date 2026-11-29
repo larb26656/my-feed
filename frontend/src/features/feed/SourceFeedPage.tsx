@@ -1,11 +1,15 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { AppBar, AppBarBackButton } from "#/components/layout/AppBar";
 import { NoDataState } from "#/components/NoDataState";
 import { PullToRefresh } from "#/components/PullToRefresh";
 import { buttonVariants } from "#/components/ui/button";
 import { useSourceActions } from "#/features/sources/useSourceActions";
 import { useEntries } from "#/hooks/queries";
+import { api } from "#/lib/api";
+import { sourceStoryKey } from "#/lib/query-keys";
 import { FeedEntries } from "./FeedEntries";
 import { FeedSort } from "./FeedSort";
 import { useFeedState } from "./FeedState";
@@ -21,11 +25,44 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 			? "createdAtSort"
 			: "publishedAtSort",
 	);
-	const query = useEntries({
+	const queryClient = useQueryClient();
+	const lastAcknowledged = useRef("");
+	const query = useEntries(
+		{
+			sourceId,
+			sortField: sort.sortField,
+			sortDirection: sort.sortDirection,
+		},
+		true,
+	);
+	const watermark = query.data?.pages[0]?.meta.watermark;
+	useEffect(() => {
+		if (
+			!query.isFetchedAfterMount ||
+			query.isFetching ||
+			query.isError ||
+			!watermark ||
+			lastAcknowledged.current === watermark
+		)
+			return;
+		lastAcknowledged.current = watermark;
+		void api(`/source-stories/${sourceId}/seen`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ watermark }),
+		})
+			.then(() => queryClient.invalidateQueries({ queryKey: sourceStoryKey }))
+			.catch(() => {
+				lastAcknowledged.current = "";
+			});
+	}, [
 		sourceId,
-		sortField: sort.sortField,
-		sortDirection: sort.sortDirection,
-	});
+		watermark,
+		query.isFetchedAfterMount,
+		query.isFetching,
+		query.isError,
+		queryClient,
+	]);
 	return (
 		<>
 			<AppBar title="Source" left={<AppBarBackButton to="/sources" />} />

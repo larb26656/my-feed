@@ -65,6 +65,7 @@ func toSourceRef(src *domain.Source) *sourceapi.SourceRef {
 		Config:           src.Config,
 		ID:               src.ID,
 		Name:             src.Name,
+		ProfileImageID:   src.ProfileImageID,
 		Type:             sourceapi.SourceType(src.Type),
 		Active:           src.Active,
 		RSSURL:           src.RSSURL,
