@@ -9,7 +9,9 @@ import (
 
 	entryfx "github.com/larb26656/my-feed/backend/internal/modules/entry/fx"
 	fileapi "github.com/larb26656/my-feed/backend/internal/modules/file/api"
+	filefx "github.com/larb26656/my-feed/backend/internal/modules/file/fx"
 	sourcefx "github.com/larb26656/my-feed/backend/internal/modules/source/fx"
+	sourcetypefx "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/fx"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/larb26656/my-feed/backend/internal/testkit/fxtest"
 )
@@ -25,6 +27,8 @@ func TestReplaceSwapsFileStorageWithoutRewiringModules(t *testing.T) {
 	var got fileapi.Storage
 
 	app := fxtest.NewApp(t,
+		filefx.Module,
+		sourcetypefx.Module,
 		sourcefx.Module,
 		entryfx.Module,
 		entryfx.HTTP,

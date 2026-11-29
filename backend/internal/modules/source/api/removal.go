@@ -15,3 +15,8 @@ type SourceRemover interface {
 type SourceDeletionPreview interface {
 	CountForSourceDeletion(ctx context.Context, id uuid.UUID) (int, error)
 }
+
+// DeletionSourceReader loads Source identity needed before counting deletion impact.
+type DeletionSourceReader interface {
+	GetDeletionSource(ctx context.Context, id uuid.UUID) (SourceType, error)
+}

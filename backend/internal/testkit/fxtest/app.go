@@ -16,9 +16,13 @@ import (
 	uberfxtest "go.uber.org/fx/fxtest"
 
 	entryfx "github.com/larb26656/my-feed/backend/internal/modules/entry/fx"
+	filefx "github.com/larb26656/my-feed/backend/internal/modules/file/fx"
 	sourcefx "github.com/larb26656/my-feed/backend/internal/modules/source/fx"
+	typeapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
+	sourcetypefx "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/fx"
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
+	httpfx "github.com/larb26656/my-feed/backend/internal/platform/http/fx"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 )
 
@@ -59,15 +63,22 @@ func ValidationPlatform() fx.Option {
 		fx.NopLogger,
 		fx.Provide(
 			func() (*database.Pool, error) { return nil, nil },
+			fx.Annotate(func(p *database.Pool) database.Transactor { return p }, fx.As(new(database.Transactor))),
 			httpx.NewRouter,
+			func() filefx.UploadsDir { return "uploads" },
+			func() []typeapi.Definition { return nil },
 		),
+		httpfx.OpenAPIGroups,
 	)
 }
 
-// PoCGraph is the Phase 1 Entry ← Source composition used with ValidateApp.
+// PoCGraph is the Entry ← Source composition used with ValidateApp.
+// File and sourcetype modules supply Source constructor ports.
 func PoCGraph() []fx.Option {
 	return []fx.Option{
 		ValidationPlatform(),
+		filefx.Module,
+		sourcetypefx.Module,
 		sourcefx.Module,
 		entryfx.Module,
 		entryfx.HTTP,
@@ -83,8 +94,12 @@ func platform(t testing.TB) fx.Option {
 				testkit.Migrate(t, pool.DB)
 				return pool
 			},
+			fx.Annotate(func(p *database.Pool) database.Transactor { return p }, fx.As(new(database.Transactor))),
 			httpx.NewRouter,
+			func() filefx.UploadsDir { return filefx.UploadsDir(t.TempDir()) },
+			func() []typeapi.Definition { return nil },
 		),
+		httpfx.OpenAPIGroups,
 		fx.Invoke(func(lc fx.Lifecycle, pool *database.Pool) {
 			lc.Append(fx.Hook{
 				OnStop: func(context.Context) error { return pool.Close() },
