@@ -21,9 +21,9 @@ import (
 )
 
 type Service struct {
-	repo         repository.Repository
-	sources      sourceapi.EntryReader
-	tx           database.Transactor
+	repo    repository.Repository
+	sources sourceapi.EntryReader
+	tx      database.Transactor
 }
 
 func New(repo repository.Repository, sources sourceapi.EntryReader, tx database.Transactor) *Service {
