@@ -58,7 +58,7 @@ fmt-check:
 		if [ -n "$$files" ]; then printf '%s\n' "$$files"; exit 1; fi
 
 lint:
-	GOTOOLCHAIN=$$(go env GOVERSION) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.11.4 run --no-config --default=standard ./...
+	GOTOOLCHAIN=$$(go env GOVERSION) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.11.4 run ./...
 
 tidy:
 	go mod tidy

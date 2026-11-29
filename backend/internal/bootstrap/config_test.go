@@ -17,6 +17,7 @@ func setRequiredAuthEnv(t *testing.T) {
 }
 
 func TestLoadConfigDefaults(t *testing.T) {
+	// Arrange
 	setRequiredAuthEnv(t)
 	t.Setenv("DATABASE_PATH", "")
 	t.Setenv("HTTP_ADDR", "")
@@ -26,7 +27,9 @@ func TestLoadConfigDefaults(t *testing.T) {
 	t.Setenv("MY_FEED_ACCESS_TTL", "")
 	t.Setenv("MY_FEED_REFRESH_TTL", "")
 
+	// Act
 	cfg, err := LoadConfig()
+	// Assert
 	require.NoError(t, err)
 	require.Equal(t, defaultDatabasePath, cfg.DatabasePath)
 	require.Equal(t, defaultHTTPAddr, cfg.HTTPAddr)
@@ -41,6 +44,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 }
 
 func TestLoadConfigFromEnv(t *testing.T) {
+	// Arrange
 	setRequiredAuthEnv(t)
 	t.Setenv("DATABASE_PATH", "var/library.db")
 	t.Setenv("HTTP_ADDR", ":9090")
@@ -54,7 +58,9 @@ func TestLoadConfigFromEnv(t *testing.T) {
 	t.Setenv("FETCH_SCHEDULE_INTERVAL", "5m")
 	t.Setenv("FETCH_EXECUTOR_POLL", "1s")
 
+	// Act
 	cfg, err := LoadConfig()
+	// Assert
 	require.NoError(t, err)
 	require.Equal(t, "var/library.db", cfg.DatabasePath)
 	require.Equal(t, ":9090", cfg.HTTPAddr)
@@ -70,19 +76,24 @@ func TestLoadConfigFromEnv(t *testing.T) {
 }
 
 func TestLoadConfigAPIKeyEmptyWhenUnset(t *testing.T) {
+	// Arrange
 	setRequiredAuthEnv(t)
 	t.Setenv("MY_FEED_API_KEY", "")
 
+	// Act
 	cfg, err := LoadConfig()
+	// Assert
 	require.NoError(t, err)
 	require.Empty(t, cfg.APIKey)
 }
 
 func TestLoadConfigRequiresAuthCredentials(t *testing.T) {
+	// Arrange
 	t.Setenv("MY_FEED_USERNAME", "")
 	t.Setenv("MY_FEED_PASSWORD", "secret")
 	t.Setenv("MY_FEED_JWT_SECRET", "jwt")
 
+	// Act & Assert
 	_, err := LoadConfig()
 	require.Error(t, err)
 
@@ -98,6 +109,7 @@ func TestLoadConfigRequiresAuthCredentials(t *testing.T) {
 }
 
 func TestLoadConfigInvalidDurationFallsBack(t *testing.T) {
+	// Arrange
 	setRequiredAuthEnv(t)
 	t.Setenv("FETCH_RETRY_BACKOFF", "not-a-duration")
 	t.Setenv("FETCH_SCHEDULE_INTERVAL", "0s")
@@ -105,7 +117,9 @@ func TestLoadConfigInvalidDurationFallsBack(t *testing.T) {
 	t.Setenv("MY_FEED_ACCESS_TTL", "nope")
 	t.Setenv("MY_FEED_REFRESH_TTL", "0s")
 
+	// Act
 	cfg, err := LoadConfig()
+	// Assert
 	require.NoError(t, err)
 	require.Equal(t, fetchsvc.DefaultRetryBackoff, cfg.Fetch.RetryBackoff)
 	require.Equal(t, fetchsvc.DefaultScheduleInterval, cfg.Fetch.ScheduleInterval)

@@ -22,6 +22,7 @@ func createPushSource(t *testing.T, router http.Handler, name string) source {
 }
 
 func TestPushSourceTypesListsPush(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	listed := testkit.Decode[httpx.SuccessResponse[struct {
 		Types []struct {
@@ -49,6 +50,7 @@ func TestPushSourceTypesListsPush(t *testing.T) {
 }
 
 func TestCreateMultipleNamedPushSources(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	daily := createPushSource(t, router, "Daily news")
 	releases := createPushSource(t, router, "Release notes")
@@ -65,6 +67,7 @@ func TestCreateMultipleNamedPushSources(t *testing.T) {
 }
 
 func TestRenamingPushSourcePreservesIdentity(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	created := createPushSource(t, router, "Daily")
 
@@ -79,12 +82,14 @@ func TestRenamingPushSourcePreservesIdentity(t *testing.T) {
 }
 
 func TestDeactivateAndReactivatePushSource(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	created := createPushSource(t, router, "Workflow")
 	path := "/api/v1/sources/" + created.ID
 
 	paused := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/deactivate", nil, 200))
 	require.False(t, paused.Active)
+	// Act
 	require.Equal(t, created.ID, paused.ID)
 
 	resumed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/reactivate", nil, 200))
@@ -93,6 +98,7 @@ func TestDeactivateAndReactivatePushSource(t *testing.T) {
 }
 
 func TestPreviewRejectsPushSource(t *testing.T) {
+	// Act
 	router := api.New(t)
 	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/preview", map[string]any{
 		"type": "push", "config": map[string]any{},
@@ -123,6 +129,7 @@ func TestPushSourceAllowsProfileImageChange(t *testing.T) {
 }
 
 func TestManualSourceRemainsImmutableAlongsidePush(t *testing.T) {
+	// Assert
 	router := api.New(t)
 	createPushSource(t, router, "Workflow")
 	sources := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))

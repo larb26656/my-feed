@@ -138,6 +138,7 @@ func TestSQLiteReturnsNotFoundForAMissingSource(t *testing.T) {
 }
 
 func TestSQLiteReadsStoredRSSConfig(t *testing.T) {
+	// Arrange
 	pool := testkit.NewDatabase(t)
 	fix := sourcefix.New(t, pool)
 	src := fix.RSS("Feed", "https://old.example/feed")
@@ -150,6 +151,7 @@ func TestSQLiteReadsStoredRSSConfig(t *testing.T) {
 }
 
 func TestSQLiteStoresRegisteredTypeConfigAndEnforcesPerTypeKey(t *testing.T) {
+	// Arrange
 	pool := testkit.NewDatabase(t)
 	repo := sqlite.NewRepository(pool)
 	ctx := context.Background()

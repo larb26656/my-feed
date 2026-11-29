@@ -21,6 +21,7 @@ import (
 )
 
 func TestScheduleRoundCreatesPendingJobPerEligibleSource(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	a := seedActiveRSS(h.sources)
 	b := seedActiveRSS(h.sources)
@@ -47,6 +48,7 @@ func TestScheduleRoundCreatesPendingJobPerEligibleSource(t *testing.T) {
 }
 
 func TestScheduleRoundSkipsSourcesWithUnfinishedJob(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	busy := seedActiveRSS(h.sources)
 	free := seedActiveRSS(h.sources)
@@ -66,6 +68,7 @@ func TestScheduleRoundSkipsSourcesWithUnfinishedJob(t *testing.T) {
 }
 
 func TestScheduleRoundExcludesDeactivatedAndManualSources(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	active := seedActiveRSS(h.sources)
 
@@ -86,18 +89,21 @@ func TestScheduleRoundExcludesDeactivatedAndManualSources(t *testing.T) {
 	require.Equal(t, apperr.ResourceNotFound.Code, ae.Code)
 
 	_, err = h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), manual)
+	// Act
 	require.Error(t, err)
 	require.ErrorAs(t, err, &ae)
 	require.Equal(t, apperr.ResourceNotFound.Code, ae.Code)
 }
 
 func TestScheduleIntervalDefaultsToFifteenMinutes(t *testing.T) {
+	// Arrange
 	svc := newValidationHarness(t, nil)
 	require.Equal(t, 15*time.Minute, svc.ScheduleInterval())
 	require.Equal(t, service.DefaultScheduleInterval, svc.ScheduleInterval())
 }
 
 func TestCreateManualFetchJobStartsPending(t *testing.T) {
+	// Act
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
@@ -113,6 +119,7 @@ func TestCreateManualFetchJobStartsPending(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsWhenPendingJobExists(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
@@ -128,6 +135,7 @@ func TestCreateManualFetchJobRejectsWhenPendingJobExists(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsWhenRunningJobExists(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
@@ -145,8 +153,10 @@ func TestCreateManualFetchJobRejectsWhenRunningJobExists(t *testing.T) {
 }
 
 func TestExecuteFetchJobRejectsWhenAlreadyClaimed(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
+	// Act
 	h.obtain.items = nil
 
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -163,6 +173,7 @@ func TestExecuteFetchJobRejectsWhenAlreadyClaimed(t *testing.T) {
 }
 
 func TestCreateManualFetchJobAllowedAfterTerminalJob(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = nil
@@ -179,6 +190,7 @@ func TestCreateManualFetchJobAllowedAfterTerminalJob(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsManualSource(t *testing.T) {
+	// Arrange
 	manualID := uuid.New()
 	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
 		reader.EXPECT().Get(gomock.Any(), manualID).Return(&sourceapi.SourceRef{
@@ -196,6 +208,7 @@ func TestCreateManualFetchJobRejectsManualSource(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsPushSource(t *testing.T) {
+	// Arrange
 	pushID := uuid.New()
 	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
 		reader.EXPECT().Get(gomock.Any(), pushID).Return(&sourceapi.SourceRef{
@@ -213,6 +226,7 @@ func TestCreateManualFetchJobRejectsPushSource(t *testing.T) {
 }
 
 func TestScheduleRoundExcludesPushSources(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	active := seedActiveRSS(h.sources)
 	pushID := uuid.New()
@@ -228,6 +242,7 @@ func TestScheduleRoundExcludesPushSources(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsMissingSource(t *testing.T) {
+	// Arrange
 	missing := uuid.New()
 	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
 		reader.EXPECT().Get(gomock.Any(), missing).Return(nil, apperr.ResourceNotFound.New("source not found"))
@@ -241,6 +256,7 @@ func TestCreateManualFetchJobRejectsMissingSource(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsDeactivatedSource(t *testing.T) {
+	// Arrange
 	sourceID := uuid.New()
 	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
 		reader.EXPECT().Get(gomock.Any(), sourceID).Return(&sourceapi.SourceRef{
@@ -259,6 +275,7 @@ func TestCreateManualFetchJobRejectsDeactivatedSource(t *testing.T) {
 }
 
 func TestHandleSourceDeactivatedFailsPendingJob(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
@@ -274,11 +291,13 @@ func TestHandleSourceDeactivatedFailsPendingJob(t *testing.T) {
 }
 
 func TestHandleSourceDeactivatedLeavesRunningJobUncancelledButIngestMayFail(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "One", Link: "https://example.com/1"},
 	}
+	// Act
 
 	var statusDuringObtain domain.Status
 	h.obtain.hook = func() {
@@ -311,6 +330,7 @@ func TestHandleSourceDeactivatedLeavesRunningJobUncancelledButIngestMayFail(t *t
 }
 
 func TestDeactivatedSourceReceivesNoNewFetchJobs(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
@@ -332,6 +352,7 @@ func TestDeactivatedSourceReceivesNoNewFetchJobs(t *testing.T) {
 }
 
 func TestExecuteFetchJobSucceedsWithCreatedCount(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
@@ -355,6 +376,7 @@ func TestExecuteFetchJobSucceedsWithCreatedCount(t *testing.T) {
 }
 
 func TestExecuteFetchJobSucceedsWithZeroCreated(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = nil
@@ -369,6 +391,7 @@ func TestExecuteFetchJobSucceedsWithZeroCreated(t *testing.T) {
 }
 
 func TestExecuteFetchJobRefreshDoesNotIncrementCreated(t *testing.T) {
+	// Act
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
@@ -388,6 +411,7 @@ func TestExecuteFetchJobRefreshDoesNotIncrementCreated(t *testing.T) {
 }
 
 func TestExecuteFetchJobObtainFailureSchedulesRetryOnSameJob(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.err = errors.New("origin unreachable")
@@ -414,6 +438,7 @@ func TestExecuteFetchJobObtainFailureSchedulesRetryOnSameJob(t *testing.T) {
 }
 
 func TestExecuteFetchJobRetriesAfterBackoffAndSucceeds(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.err = errors.New("origin unreachable")
@@ -442,6 +467,7 @@ func TestExecuteFetchJobRetriesAfterBackoffAndSucceeds(t *testing.T) {
 }
 
 func TestExecuteFetchJobRecordFailureSchedulesRetry(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
@@ -460,6 +486,7 @@ func TestExecuteFetchJobRecordFailureSchedulesRetry(t *testing.T) {
 }
 
 func TestExecuteFetchJobReachesMaxAttemptsThenFailed(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.err = errors.New("origin unreachable")
@@ -491,11 +518,13 @@ func TestExecuteFetchJobReachesMaxAttemptsThenFailed(t *testing.T) {
 }
 
 func TestExecuteFetchJobEachAttemptRerunsFullPath(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "One", Link: "https://example.com/1"},
 	}
+	// Act
 	h.ingest.err = errors.New("ingest blew up")
 
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -517,6 +546,7 @@ func TestExecuteFetchJobEachAttemptRerunsFullPath(t *testing.T) {
 }
 
 func TestExecuteFetchJobPassesPreparedFieldsToIngest(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	thumb := "https://example.com/t.png"
@@ -546,6 +576,7 @@ func TestExecuteFetchJobPassesPreparedFieldsToIngest(t *testing.T) {
 }
 
 func TestGetFetchJobReturnsStoredJob(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -558,12 +589,14 @@ func TestGetFetchJobReturnsStoredJob(t *testing.T) {
 }
 
 func TestExecuteReadyFetchJobsRunsPendingJobsAcrossSources(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	a := seedActiveRSS(h.sources)
 	b := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "Shared", Link: "https://example.com/shared"},
 	}
+	// Act
 
 	jobA, err := h.svc.CreateManualFetchJob(context.Background(), a)
 	require.NoError(t, err)
@@ -590,6 +623,7 @@ func TestExecuteReadyFetchJobsRunsPendingJobsAcrossSources(t *testing.T) {
 }
 
 func TestExecuteReadyFetchJobsStillEnforcesOneUnfinishedPerSource(t *testing.T) {
+	// Act
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	first, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -606,6 +640,7 @@ func TestExecuteReadyFetchJobsStillEnforcesOneUnfinishedPerSource(t *testing.T) 
 }
 
 func TestRecoverInterruptedFetchJobSchedulesRetry(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -621,6 +656,7 @@ func TestRecoverInterruptedFetchJobSchedulesRetry(t *testing.T) {
 }
 
 func TestRecoverInterruptedFetchJobsFailsExhaustedOrDeactivated(t *testing.T) {
+	// Act
 	for _, tc := range []struct {
 		name    string
 		active  bool
@@ -661,6 +697,7 @@ func (b *blockingObtain) Obtain(ctx context.Context, _ *obtainapi.Input) ([]obta
 }
 
 func TestExecutorTimeoutReleasesSlotForAnotherJob(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	first, second := seedActiveRSS(h.sources), seedActiveRSS(h.sources)
 	one, err := h.svc.CreateManualFetchJob(context.Background(), first)
@@ -699,6 +736,7 @@ func TestExecutorTimeoutReleasesSlotForAnotherJob(t *testing.T) {
 }
 
 func TestExecutorShutdownWaitsForRunningAttempt(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -739,6 +777,7 @@ func TestExecutorShutdownWaitsForRunningAttempt(t *testing.T) {
 }
 
 func TestShutdownInterruptionRemainsRunningForRecovery(t *testing.T) {
+	// Arrange
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -775,6 +814,7 @@ func TestShutdownInterruptionRemainsRunningForRecovery(t *testing.T) {
 }
 
 func TestTimeoutDuringSuccessUpdateSchedulesRetry(t *testing.T) {
+	// Act
 	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{{Title: "Entry", Link: "https://example.com/entry"}}

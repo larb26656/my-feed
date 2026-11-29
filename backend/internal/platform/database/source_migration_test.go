@@ -12,6 +12,7 @@ import (
 )
 
 func TestSourceConfigMigrationPreservesLibrary(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	db, err := database.NewPool(ctx, filepath.Join(t.TempDir(), "library.db"))
 	require.NoError(t, err)

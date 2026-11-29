@@ -9,6 +9,7 @@ import (
 )
 
 func TestNewPoolPersistsDataAndEnablesForeignKeys(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "nested", "my-feed.db")
 
@@ -33,6 +34,7 @@ func TestNewPoolPersistsDataAndEnablesForeignKeys(t *testing.T) {
 }
 
 func TestWithinTransactionCommitsAndRollsBack(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	db, err := NewPool(ctx, filepath.Join(t.TempDir(), "my-feed.db"))
 	require.NoError(t, err)
@@ -59,6 +61,7 @@ func TestWithinTransactionCommitsAndRollsBack(t *testing.T) {
 }
 
 func TestWithinTransactionJoinsOuterAndDefersCommit(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	db, err := NewPool(ctx, filepath.Join(t.TempDir(), "my-feed.db"))
 	require.NoError(t, err)
@@ -100,6 +103,7 @@ func TestWithinTransactionJoinsOuterAndDefersCommit(t *testing.T) {
 }
 
 func TestAfterCommitRunsOnlyAfterOutermostCommit(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	db, err := NewPool(ctx, filepath.Join(t.TempDir(), "my-feed.db"))
 	require.NoError(t, err)
@@ -140,6 +144,7 @@ func TestAfterCommitRunsOnlyAfterOutermostCommit(t *testing.T) {
 }
 
 func TestAfterCommitHookFailureIsLoggedAndIgnored(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	db, err := NewPool(ctx, filepath.Join(t.TempDir(), "my-feed.db"))
 	require.NoError(t, err)

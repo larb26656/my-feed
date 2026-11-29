@@ -16,6 +16,7 @@ import (
 )
 
 func TestDeactivateSourceUpdatesSourceAndPendingFetchJobInOneTransaction(t *testing.T) {
+	// Arrange
 	ctrl := gomock.NewController(t)
 	ctx := context.Background()
 	sourceID := uuid.New()
@@ -42,6 +43,7 @@ func TestDeactivateSourceUpdatesSourceAndPendingFetchJobInOneTransaction(t *test
 }
 
 func TestDeactivateSourcePropagatesFetchJobFailureThroughTransaction(t *testing.T) {
+	// Arrange
 	ctrl := gomock.NewController(t)
 	ctx := context.Background()
 	sourceID := uuid.New()

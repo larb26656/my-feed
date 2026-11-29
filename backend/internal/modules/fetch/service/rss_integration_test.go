@@ -26,6 +26,7 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestFetchJobLoadsStoredConfigAndRejectsPrivateRedirect(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	repo := sourcesqlite.NewRepository(pool)
@@ -53,6 +54,7 @@ func TestFetchJobLoadsStoredConfigAndRejectsPrivateRedirect(t *testing.T) {
 }
 
 func TestFetchJobRecordsEntriesFromStoredRSSConfig(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	repo := sourcesqlite.NewRepository(pool)
@@ -82,6 +84,7 @@ func TestFetchJobRecordsEntriesFromStoredRSSConfig(t *testing.T) {
 }
 
 func TestFetchJobObtainsYouTubeEntriesThroughRegistry(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	repo := sourcesqlite.NewRepository(pool)
@@ -109,6 +112,7 @@ func TestFetchJobObtainsYouTubeEntriesThroughRegistry(t *testing.T) {
 }
 
 func TestFetchAttemptsUseConfigLoadedAtTheirStart(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	repo := sourcesqlite.NewRepository(pool)
@@ -140,6 +144,7 @@ func TestFetchAttemptsUseConfigLoadedAtTheirStart(t *testing.T) {
 }
 
 func TestFetchJobObtainsRegisteredTypeConfig(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))

@@ -90,11 +90,16 @@ func TestEnsuringSavedLinksPropagatesStorageFailures(t *testing.T) {
 }
 
 func TestListSourcesPageRejectsInvalidSortWithoutHTTP(t *testing.T) {
+	// Arrange
 	svc := service.New(nil)
+
+	// Act
 	_, _, err := svc.ListSourcesPage(context.Background(), service.ListSourcesPageInput{
 		Page: repository.SourcePage{Page: 1, PageSize: 10},
 		Sort: repository.SourceListSort{TypeSort: "sideways"},
 	})
+
+	// Assert
 	var appErr *apperr.AppError
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, apperr.KindInvalid, appErr.Kind)

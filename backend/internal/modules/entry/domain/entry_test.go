@@ -38,6 +38,7 @@ func TestNewEntryTrimsMetadata(t *testing.T) {
 }
 
 func TestRefreshMetadataPreservesBody(t *testing.T) {
+	// Arrange
 	entry := newEntry(t)
 	entry.Body = "# Keep"
 	err := entry.RefreshMetadata(domain.EntryMetadata{Title: "Updated", Link: entry.Link, Description: "New", Body: "# Ignore"})
@@ -221,6 +222,7 @@ func TestRefreshMetadataRejectsBlankRequiredFields(t *testing.T) {
 }
 
 func TestReplaceBodyUpdatesMarkdownOnly(t *testing.T) {
+	// Arrange
 	entry := newEntry(t)
 	entry.Body = "# Original"
 	createdAt, sourceID, link, description, id := entry.CreatedAt, entry.SourceID, entry.Link, entry.Description, entry.ID

@@ -11,6 +11,7 @@ import (
 )
 
 func TestAcceptsPushSubmission(t *testing.T) {
+	// Arrange
 	t.Run("active push", func(t *testing.T) {
 		err := sourceapi.SourceRef{Type: sourceapi.SourceTypePush, Active: true}.AcceptsPushSubmission()
 		require.NoError(t, err)

@@ -17,6 +17,7 @@ type previewTransport func(*http.Request) (*http.Response, error)
 func (f previewTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestPreviewRouteYouTubeAndPersistence(t *testing.T) {
+	// Arrange
 	app := newTestApp(t, "test-secret")
 	defer app.Close()
 	old := http.DefaultClient.Transport
@@ -37,11 +38,13 @@ func TestPreviewRouteYouTubeAndPersistence(t *testing.T) {
 	for _, input := range []string{"UC1234567890123456789012", "https://www.youtube.com/channel/UC1234567890123456789012"} {
 		body, err := json.Marshal(map[string]any{"type": "youtube", "config": map[string]any{"channelId": input}})
 		require.NoError(t, err)
+		// Act
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/sources/preview", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer test-secret")
 		w := httptest.NewRecorder()
 		app.Router.ServeHTTP(w, req)
+		// Assert
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		var response struct {
 			Data struct {
@@ -54,15 +57,20 @@ func TestPreviewRouteYouTubeAndPersistence(t *testing.T) {
 		require.Equal(t, "Video description", response.Data.Entry.Description)
 		require.Equal(t, "https://example.test/thumb.jpg", response.Data.Entry.Thumbnail)
 	}
+	// Assert
 	require.Equal(t, before, counts())
+	// Act
 	denied := httptest.NewRecorder()
 	app.Router.ServeHTTP(denied, httptest.NewRequest(http.MethodPost, "/api/v1/sources/preview", strings.NewReader(`{"type":"rss","config":{"url":"https://example.test"}}`)))
+	// Assert
 	require.Equal(t, http.StatusUnauthorized, denied.Code)
 }
 
 func TestPreviewRouteRejectsInvalidConfiguration(t *testing.T) {
+	// Arrange
 	app := newTestApp(t, "test-secret")
 	defer app.Close()
+	// Act & Assert
 	for _, input := range []string{
 		`{"type":"rss","config":{"url":"not a URL"}}`,
 		`{"type":"youtube","config":{"channelId":"invalid"}}`,
@@ -82,6 +90,7 @@ func TestPreviewRouteRejectsInvalidConfiguration(t *testing.T) {
 }
 
 func TestPreviewRSSConfigUsesCreateValidation(t *testing.T) {
+	// Arrange
 	app := newTestApp(t, "test-secret")
 	defer app.Close()
 	old := http.DefaultClient.Transport
@@ -111,20 +120,24 @@ func TestPreviewRSSConfigUsesCreateValidation(t *testing.T) {
 		{`{"type":"rss","config":{"url":"https://example.test/empty"}}`, http.StatusOK, `"entry":null`},
 		{`{"type":"rss","config":{"url":"https://example.test/feed","extra":true}}`, http.StatusBadRequest, ""},
 	} {
+		// Act
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/sources/preview", strings.NewReader(tc.body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer test-secret")
 		w := httptest.NewRecorder()
 		app.Router.ServeHTTP(w, req)
+		// Assert
 		require.Equal(t, tc.status, w.Code, w.Body.String())
 		if tc.entry != "" {
 			require.Contains(t, w.Body.String(), tc.entry)
 		}
 	}
+	// Assert
 	require.Equal(t, before, counts())
 }
 
 func TestPreviewRejectsRedirectToPrivateAddress(t *testing.T) {
+	// Arrange
 	app := newTestApp(t, "test-secret")
 	defer app.Close()
 	old := http.DefaultClient.Transport
@@ -133,15 +146,18 @@ func TestPreviewRejectsRedirectToPrivateAddress(t *testing.T) {
 		require.NotEqual(t, "127.0.0.1", r.URL.Hostname())
 		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": []string{"http://127.0.0.1/internal"}}, Body: io.NopCloser(strings.NewReader(""))}, nil
 	})
+	// Act
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/sources/preview", strings.NewReader(`{"type":"rss","config":{"url":"https://example.test/feed"}}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer test-secret")
 	w := httptest.NewRecorder()
 	app.Router.ServeHTTP(w, req)
+	// Assert
 	require.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 }
 
 func TestDevToPreviewAndSourceIdentity(t *testing.T) {
+	// Arrange
 	app := newTestApp(t, "test-secret")
 	defer app.Close()
 
@@ -181,6 +197,7 @@ func TestDevToPreviewAndSourceIdentity(t *testing.T) {
 	const sources = "/api/v1/sources"
 	const tag = `{"kind":"tag","value":" #Go "}`
 	const username = `{"kind":"username","value":" @Go "}`
+	// Act & Assert
 	for _, config := range []string{tag, username} {
 		preview := post(sources+"/preview", config, http.StatusOK)
 		require.Contains(t, preview, `"link":"https://dev.to/go/article"`)
@@ -194,6 +211,7 @@ func TestDevToPreviewAndSourceIdentity(t *testing.T) {
 }
 
 func TestBlueskyPreviewAndSourceIdentity(t *testing.T) {
+	// Arrange
 	app := newTestApp(t, "test-secret")
 	defer app.Close()
 
@@ -274,6 +292,7 @@ func TestBlueskyPreviewAndSourceIdentity(t *testing.T) {
 	}
 
 	const sources = "/api/v1/sources"
+	// Act & Assert
 	for _, config := range []string{
 		`{"did":"alice.bsky.social"}`,
 		`{"did":" @alice.bsky.social "}`,
@@ -304,12 +323,14 @@ func TestBlueskyPreviewAndSourceIdentity(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal([]byte(created), &envelope))
 
+	// Act & Assert
 	post(http.MethodPatch, sources+"/"+envelope.Data.ID, `{"name":"Renamed Alice"}`, http.StatusOK)
 	reject := post(http.MethodPatch, sources+"/"+envelope.Data.ID, `{"name":"Renamed Alice","config":{"did":"did:plc:otherprofile00000000000"}}`, http.StatusBadRequest)
 	require.Contains(t, reject, "bluesky profile cannot be changed")
 }
 
 func TestBlueskyPreviewEmptyEligibleFeedPersistsNothing(t *testing.T) {
+	// Arrange
 	app := newTestApp(t, "test-secret")
 	defer app.Close()
 
@@ -343,11 +364,13 @@ func TestBlueskyPreviewEmptyEligibleFeedPersistsNothing(t *testing.T) {
 		return result
 	}
 	before := counts()
+	// Act
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/sources/preview", strings.NewReader(`{"type":"bluesky","config":{"did":"alice.bsky.social"}}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer test-secret")
 	w := httptest.NewRecorder()
 	app.Router.ServeHTTP(w, req)
+	// Assert
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), `"entry":null`)
 	require.Equal(t, before, counts())

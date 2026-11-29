@@ -10,6 +10,7 @@ import (
 )
 
 func TestDefinitionRegistersWithoutObtain(t *testing.T) {
+	// Arrange
 	registry, err := service.New(push.Definition())
 	require.NoError(t, err)
 	defs := registry.Definitions()
@@ -20,6 +21,7 @@ func TestDefinitionRegistersWithoutObtain(t *testing.T) {
 }
 
 func TestPrepareEmitsUniqueKeyPerCall(t *testing.T) {
+	// Arrange
 	registry, err := service.New(push.Definition())
 	require.NoError(t, err)
 
@@ -38,6 +40,7 @@ func TestPrepareEmitsUniqueKeyPerCall(t *testing.T) {
 }
 
 func TestPrepareRejectsUnknownProperties(t *testing.T) {
+	// Arrange
 	registry, err := service.New(push.Definition())
 	require.NoError(t, err)
 

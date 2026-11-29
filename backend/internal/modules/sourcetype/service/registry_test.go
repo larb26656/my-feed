@@ -11,6 +11,7 @@ import (
 )
 
 func TestStartupRejectsInvalidSourceTypeDefinitions(t *testing.T) {
+	// Arrange
 	invalid := rss.Definition(nil)
 	invalid.UI["url"] = map[string]any{"label": "URL", "widget": "unsupported"}
 	_, err := service.New(invalid)
@@ -18,6 +19,7 @@ func TestStartupRejectsInvalidSourceTypeDefinitions(t *testing.T) {
 }
 
 func TestStartupRejectsWidgetTypeMismatch(t *testing.T) {
+	// Arrange
 	definition := rss.Definition(nil)
 	definition.UI["url"] = map[string]any{"label": "URL", "widget": "checkbox"}
 	_, err := service.New(definition)
@@ -25,6 +27,7 @@ func TestStartupRejectsWidgetTypeMismatch(t *testing.T) {
 }
 
 func TestStartupAllowsMissingObtainHandler(t *testing.T) {
+	// Arrange
 	definition := rss.Definition(nil)
 	definition.Obtainer = nil
 	_, err := service.New(definition)
@@ -32,6 +35,7 @@ func TestStartupAllowsMissingObtainHandler(t *testing.T) {
 }
 
 func TestStartupAllowsEmptyConfigSchemaWithoutObtain(t *testing.T) {
+	// Arrange
 	definition := api.Definition{
 		Code: "push", Label: "Push",
 		Schema: map[string]any{
@@ -46,6 +50,7 @@ func TestStartupAllowsEmptyConfigSchemaWithoutObtain(t *testing.T) {
 		},
 	}
 	registry, err := service.New(definition)
+	// Act
 	require.NoError(t, err)
 	config, key, err := registry.Prepare(t.Context(), "push", map[string]any{})
 	require.NoError(t, err)
@@ -54,6 +59,7 @@ func TestStartupAllowsEmptyConfigSchemaWithoutObtain(t *testing.T) {
 }
 
 func TestStartupRejectsInvalidFieldOrder(t *testing.T) {
+	// Act
 	for _, order := range [][]string{nil, {"missing"}, {"url", "url"}} {
 		definition := rss.Definition(nil)
 		definition.FieldOrder = order

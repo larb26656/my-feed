@@ -13,6 +13,7 @@ import (
 )
 
 func TestWebServesFrontendAndPreservesOtherRoutes(t *testing.T) {
+	// Arrange
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "index.html"), []byte("app shell"), 0o600))
 	require.NoError(t, os.Mkdir(filepath.Join(root, "assets"), 0o700))
@@ -45,6 +46,7 @@ func TestWebServesFrontendAndPreservesOtherRoutes(t *testing.T) {
 }
 
 func TestWebDisabledWithoutRoot(t *testing.T) {
+	// Arrange
 	router := httpx.NewRouter()
 	router.GET("/healthz", func(c *gin.Context) { c.Status(200) })
 	httpx.ServeWeb(router, "")

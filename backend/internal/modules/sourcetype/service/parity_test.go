@@ -13,6 +13,7 @@ import (
 )
 
 func TestSharedConfigCases(t *testing.T) {
+	// Arrange
 	data, err := os.ReadFile("../../../../../testdata/source-config-cases.json")
 	require.NoError(t, err)
 	var cases []struct {

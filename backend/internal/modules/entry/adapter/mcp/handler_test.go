@@ -423,7 +423,6 @@ func TestReplaceEntryBodyToolRejectsMissingAndInvalidEntryIDs(t *testing.T) {
 	entries, _, _ := newEntryService(t)
 	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
 
-	// Act
 	missing, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name: "replace_entry_body",
 		Arguments: map[string]any{

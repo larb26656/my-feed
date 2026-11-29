@@ -44,6 +44,7 @@ func loadFixture(t *testing.T, name string) string {
 }
 
 func TestObtainMapsRSSItemsFromFeedFixture(t *testing.T) {
+	// Arrange
 	body := loadFixture(t, "sample.xml")
 	client := &http.Client{Transport: fixtureTransport{body: body}}
 	adapter := rss.New(client)
@@ -69,6 +70,7 @@ func TestObtainMapsRSSItemsFromFeedFixture(t *testing.T) {
 }
 
 func TestObtainRejectsMissingFeedURL(t *testing.T) {
+	// Arrange
 	adapter := rss.New(&http.Client{Transport: fixtureTransport{body: ""}})
 	_, err := adapter.Obtain(context.Background(), &obtainapi.Input{
 		Type: obtainapi.ProviderRSS,
@@ -80,6 +82,7 @@ func TestObtainRejectsMissingFeedURL(t *testing.T) {
 }
 
 func TestObtainSurfacesHTTPFailure(t *testing.T) {
+	// Arrange
 	client := &http.Client{Transport: fixtureTransport{body: "nope", code: http.StatusBadGateway}}
 	adapter := rss.New(client)
 	_, err := adapter.Obtain(context.Background(), &obtainapi.Input{
@@ -93,6 +96,7 @@ func TestObtainSurfacesHTTPFailure(t *testing.T) {
 }
 
 func TestObtainSurfacesInvalidFeedDocument(t *testing.T) {
+	// Arrange
 	client := &http.Client{Transport: fixtureTransport{body: "not xml at all"}}
 	adapter := rss.New(client)
 	_, err := adapter.Obtain(context.Background(), &obtainapi.Input{

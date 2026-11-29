@@ -17,6 +17,7 @@ import (
 )
 
 func TestPreviewPreservesOriginFailure(t *testing.T) {
+	// Arrange
 	ctrl := gomock.NewController(t)
 	cause := errors.New("origin unavailable")
 	obtain := obtainmocks.NewMockObtainer(ctrl)
@@ -26,11 +27,15 @@ func TestPreviewPreservesOriginFailure(t *testing.T) {
 	require.NoError(t, err)
 	svc.SetSourceTypes(registry)
 	svc.SetObtainer(obtain)
+
+	// Act
 	_, err = svc.Preview(context.Background(), sourceapi.PreviewInput{Type: "rss", Config: map[string]any{"url": "https://example.test/feed"}})
+	// Assert
 	require.ErrorIs(t, err, cause)
 }
 
 func TestPreviewSetsFifteenSecondTimeout(t *testing.T) {
+	// Arrange
 	ctrl := gomock.NewController(t)
 	obtain := obtainmocks.NewMockObtainer(ctrl)
 	obtain.EXPECT().Obtain(gomock.Any(), gomock.Any()).DoAndReturn(func(ctx context.Context, _ *obtainapi.Input) ([]obtainapi.PreparedEntry, error) {
@@ -46,6 +51,9 @@ func TestPreviewSetsFifteenSecondTimeout(t *testing.T) {
 	require.NoError(t, err)
 	svc.SetSourceTypes(registry)
 	svc.SetObtainer(obtain)
+
+	// Act
 	_, err = svc.Preview(context.Background(), sourceapi.PreviewInput{Type: "rss", Config: map[string]any{"url": "https://example.test/feed"}})
+	// Assert
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

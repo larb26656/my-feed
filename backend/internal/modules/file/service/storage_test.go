@@ -13,6 +13,7 @@ import (
 )
 
 func TestStorageSaveReadDelete(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	storage := service.New(filepath.Join(t.TempDir(), "files"))
 	data := []byte("file contents\x00")
@@ -42,6 +43,7 @@ func TestStorageSaveReadDelete(t *testing.T) {
 }
 
 func TestStorageRejectsInvalidIDs(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	storage := service.New(t.TempDir())
 	for _, id := range []string{"", "not-a-uuid", "../outside"} {
@@ -57,6 +59,7 @@ func TestStorageRejectsInvalidIDs(t *testing.T) {
 }
 
 func TestStorageSaveReturnsDirectoryError(t *testing.T) {
+	// Arrange
 	path := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(path, []byte("existing"), 0o600); err != nil {
 		t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 )
 
 func TestFixturePersistsCanonicalSourceShapes(t *testing.T) {
+	// Arrange
 	t.Parallel()
 	pool := testkit.NewDatabase(t)
 	fix := sourcefix.New(t, pool)

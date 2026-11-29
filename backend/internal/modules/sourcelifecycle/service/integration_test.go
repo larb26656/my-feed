@@ -42,6 +42,7 @@ func (f failingFetchLifecycle) HandleSourceDeactivated(context.Context, uuid.UUI
 }
 
 func TestDeactivateSourceRollsBackAcrossModules(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	sourceRepo := sourcesqlite.NewRepository(pool)
@@ -74,6 +75,7 @@ func TestDeactivateSourceRollsBackAcrossModules(t *testing.T) {
 }
 
 func TestDeleteSourceCommitsAcrossModules(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	sourceRepo := sourcesqlite.NewRepository(pool)
@@ -108,6 +110,7 @@ func TestDeleteSourceCommitsAcrossModules(t *testing.T) {
 }
 
 func TestDeleteSourceRollsBackWhenLaterModuleFails(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	sourceRepo := sourcesqlite.NewRepository(pool)
@@ -146,6 +149,7 @@ func TestDeleteSourceRollsBackWhenLaterModuleFails(t *testing.T) {
 }
 
 func TestDeleteSourceRunsProfileImageCleanupAfterCommit(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	dir := t.TempDir()
@@ -173,6 +177,7 @@ func TestDeleteSourceRunsProfileImageCleanupAfterCommit(t *testing.T) {
 }
 
 func TestDeleteSourceSkipsCleanupWhenTransactionRollsBack(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	dir := t.TempDir()

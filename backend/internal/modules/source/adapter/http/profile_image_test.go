@@ -239,6 +239,7 @@ func TestReplacementDatabaseFailurePreservesExistingImage(t *testing.T) {
 }
 
 func TestDeleteSourceCleansImageAndSucceedsWhenCleanupFails(t *testing.T) {
+	// Arrange
 	for _, fail := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cleanup-fails-%v", fail), func(t *testing.T) {
 			dir := t.TempDir()

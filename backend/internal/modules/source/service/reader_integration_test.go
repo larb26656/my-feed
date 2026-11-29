@@ -35,6 +35,7 @@ func TestListActiveFetchableIncludesSourcesBeyondFirstPage(t *testing.T) {
 }
 
 func TestListActiveFetchableExcludesPushSources(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	sources := service.New(sourcesqlite.NewRepository(pool))
@@ -47,13 +48,16 @@ func TestListActiveFetchableExcludesPushSources(t *testing.T) {
 	_, err = sources.CreateSource(ctx, service.CreateSourceInput{Name: "Workflow", Type: "push", Config: map[string]any{}})
 	require.NoError(t, err)
 
+	// Act
 	got, err := sources.ListActiveFetchable(ctx)
+	// Assert
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	require.Equal(t, rssSource.ID, got[0].ID)
 }
 
 func TestRenameLegacySourceWithEmptyStoredURL(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	repo := sourcesqlite.NewRepository(pool)
@@ -62,7 +66,10 @@ func TestRenameLegacySourceWithEmptyStoredURL(t *testing.T) {
 	require.NoError(t, repo.CreateSource(ctx, legacy))
 	_, err = pool.Exec(`UPDATE sources SET config = '{"url":""}', key = '' WHERE id = ?`, legacy.ID.String())
 	require.NoError(t, err)
+
+	// Act
 	updated, err := service.New(repo).UpdateSource(ctx, legacy.ID, service.UpdateSourceInput{Name: "Renamed"})
+	// Assert
 	require.NoError(t, err)
 	require.Equal(t, "Renamed", updated.Name)
 	require.Equal(t, map[string]any{"url": ""}, updated.Config)

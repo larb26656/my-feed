@@ -21,6 +21,7 @@ func (failingListRepo) ListSourcesPage(context.Context, repository.SourceListCri
 }
 
 func TestListErrorsUseCentralEnvelope(t *testing.T) {
+	// Arrange
 	router := httpx.NewRouter()
 	NewHandler(service.New(failingListRepo{}), nil, nil, nil).RegisterRoutes(router.Group("/sources"))
 	for _, tc := range []struct {

@@ -12,6 +12,7 @@ import (
 )
 
 func TestGlobalEntryLinkMigrationPreservesWinnerAndState(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	db, err := database.NewPool(ctx, filepath.Join(t.TempDir(), "library.db"))
 	require.NoError(t, err)
@@ -26,8 +27,12 @@ func TestGlobalEntryLinkMigrationPreservesWinnerAndState(t *testing.T) {
  ('unsaved','a','Older',' link ',1,1,2,NULL),('saved-z','b','Z','link',3,3,5,7),('saved-a','c','Winner','link',3,3,4,8),
  ('no-saved-z','a','Z',' other ',4,4,NULL,NULL),('no-saved-a','b','A','other',4,4,NULL,NULL);`)
 	require.NoError(t, err)
+
+	// Act
 	_, err = provider.Up(ctx)
 	require.NoError(t, err)
+
+	// Assert
 	var source, title string
 	var read, saved int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT source_id,title,read_at,saved_at FROM entries WHERE id='saved-a' AND link='link'`).Scan(&source, &title, &read, &saved))

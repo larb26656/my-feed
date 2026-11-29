@@ -457,6 +457,7 @@ func TestYouTubeRetargetingIsRejected(t *testing.T) {
 }
 
 func TestPreviewRSSReturnsFirstEntryWithoutPersisting(t *testing.T) {
+	// Arrange
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`<rss version="2.0"><channel><title>News</title><link>https://example.test</link><description>News</description><item><title>First</title><link>https://example.test/first</link></item><item><title>Second</title><link>https://example.test/second</link></item></channel></rss>`))
 	}))
@@ -471,6 +472,7 @@ func TestPreviewRSSReturnsFirstEntryWithoutPersisting(t *testing.T) {
 }
 
 func TestPreviewAtomAndEmptyAndFailures(t *testing.T) {
+	// Arrange
 	for _, tc := range []struct {
 		name, body string
 		status     int
@@ -504,6 +506,7 @@ func TestPreviewAtomAndEmptyAndFailures(t *testing.T) {
 }
 
 func TestReaderDiscoversRSSConfiguration(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	response := testkit.Request(t, router, "GET", "/api/v1/source-types", nil, 200)
 	result := testkit.Decode[httpx.SuccessResponse[struct {
@@ -522,6 +525,7 @@ func TestReaderDiscoversRSSConfiguration(t *testing.T) {
 }
 
 func TestCreatingRSSFromConfigNormalizesAndRejectsInvalidInput(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	response := testkit.Request(t, router, "POST", "/api/v1/sources", map[string]any{"type": "rss", "name": "News", "config": map[string]any{"url": " https://example.org/feed "}}, 201)
 	result := testkit.Decode[httpx.SuccessResponse[struct {
@@ -535,6 +539,7 @@ func TestCreatingRSSFromConfigNormalizesAndRejectsInvalidInput(t *testing.T) {
 }
 
 func TestUnknownConfigPropertyIdentifiesTheField(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	response := testkit.Request(t, router, "POST", "/api/v1/sources", map[string]any{"name": "News", "type": "rss", "config": map[string]any{"url": "https://example.test", "extra": true}}, 400)
 	result := testkit.Decode[struct {
@@ -548,9 +553,11 @@ func TestUnknownConfigPropertyIdentifiesTheField(t *testing.T) {
 }
 
 func TestInvalidRSSConfigIdentifiesTheField(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	response := testkit.Request(t, router, "POST", "/api/v1/sources", map[string]any{"name": "News", "type": "rss", "config": map[string]any{}}, 400)
 	result := testkit.Decode[struct {
+		// Act
 		Error struct {
 			Code   string `json:"code"`
 			Detail struct {
@@ -563,6 +570,7 @@ func TestInvalidRSSConfigIdentifiesTheField(t *testing.T) {
 }
 
 func TestCreatingYouTubeFromConfigNormalizesAndConflicts(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	response := testkit.Request(t, router, "POST", "/api/v1/sources", map[string]any{"type": "youtube", "name": "Channel", "config": map[string]any{"channelId": " https://www.youtube.com/channel/UC1234567890123456789012 "}}, 201)
 	result := testkit.Decode[httpx.SuccessResponse[struct {
@@ -576,6 +584,7 @@ func TestCreatingYouTubeFromConfigNormalizesAndConflicts(t *testing.T) {
 }
 
 func TestEditSourceConfigNormalizesAndReservesOrigin(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	first := createRSSSource(t, router, "First", "https://example.test/first")
 	second := createRSSSource(t, router, "Second", "https://example.test/second")
@@ -590,6 +599,7 @@ func TestEditSourceConfigNormalizesAndReservesOrigin(t *testing.T) {
 }
 
 func TestEditYouTubeConfigCanonicalizesAndRejectsInvalidInput(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
 	path := "/api/v1/sources/" + created.ID
@@ -600,6 +610,7 @@ func TestEditYouTubeConfigCanonicalizesAndRejectsInvalidInput(t *testing.T) {
 }
 
 func TestRegisteredTypeCreateEditAndPreview(t *testing.T) {
+	// Arrange
 	definition := customtype.Definition(t)
 	router := api.NewWithDefinitions(t, t.TempDir(), definition)
 	discovered := testkit.Decode[httpx.SuccessResponse[struct {
@@ -614,11 +625,13 @@ func TestRegisteredTypeCreateEditAndPreview(t *testing.T) {
 			break
 		}
 	}
+	// Act
 	require.True(t, foundCustom)
 	preview := testkit.Request(t, router, "POST", "/api/v1/sources/preview", map[string]any{"type": "custom", "config": customtype.Input("ok-alpha")}, 200)
 	result := testkit.Decode[httpx.SuccessResponse[map[string]any]](t, preview)
 	require.Equal(t, "ok-alpha", result.Data["entry"].(map[string]any)["title"])
 	created := testkit.Decode[httpx.SuccessResponse[struct {
+		// Act
 		ID     string         `json:"id"`
 		Config map[string]any `json:"config"`
 	}]](t, testkit.Request(t, router, "POST", "/api/v1/sources", map[string]any{"name": "Custom", "type": "custom", "config": customtype.Input("ok-alpha")}, 201))
@@ -634,12 +647,14 @@ func TestRegisteredTypeCreateEditAndPreview(t *testing.T) {
 }
 
 func TestCreateAndPreviewRequireConfig(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	testkit.Request(t, router, "POST", "/api/v1/sources", map[string]any{"name": "News", "type": "rss", "rssUrl": "https://example.test/feed"}, 400)
 	testkit.Request(t, router, "POST", "/api/v1/sources/preview", map[string]any{"type": "rss", "rssUrl": "https://example.test/feed"}, 400)
 }
 
 func TestSourceListMultiFieldSortAndPagination(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	first := createRSSSource(t, router, "Alpha", "https://example.test/multi-a")
 	second := createRSSSource(t, router, "Alpha", "https://example.test/multi-b")
@@ -655,6 +670,7 @@ func TestSourceListMultiFieldSortAndPagination(t *testing.T) {
 }
 
 func TestDeletionPreviewOfEmptySource(t *testing.T) {
+	// Act
 	router := api.New(t)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
 	got := testkit.DecodeSuccess[struct {
@@ -664,6 +680,7 @@ func TestDeletionPreviewOfEmptySource(t *testing.T) {
 }
 
 func TestDeletionPreviewCountsOnlySourceEntriesAccurately(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
 	other := createRSSSource(t, router, "Other", "https://example.test/other")
@@ -690,6 +707,7 @@ func TestDeletionPreviewCountsOnlySourceEntriesAccurately(t *testing.T) {
 }
 
 func TestDeleteSourceRemovesEntriesAndPreservesOthers(t *testing.T) {
+	// Arrange
 	pool := testkit.NewDatabase(t)
 	router := api.NewWithPool(t, t.TempDir(), pool)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
@@ -718,6 +736,7 @@ func TestDeleteSourceRemovesEntriesAndPreservesOthers(t *testing.T) {
 }
 
 func TestDeleteSourceRunningJobConflictAndRetry(t *testing.T) {
+	// Arrange
 	pool := testkit.NewDatabase(t)
 	router := api.NewWithPool(t, t.TempDir(), pool)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
@@ -737,6 +756,7 @@ func TestDeleteSourceRunningJobConflictAndRetry(t *testing.T) {
 }
 
 func TestDeleteSourceGuardsAndDeactivatedSource(t *testing.T) {
+	// Act
 	router := api.New(t)
 	all := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+all[0].ID, nil, 409)
@@ -751,6 +771,7 @@ func TestDeleteSourceGuardsAndDeactivatedSource(t *testing.T) {
 }
 
 func TestDeleteYouTubeSourceRemovesPendingFetchJob(t *testing.T) {
+	// Act
 	router := api.New(t)
 	src := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
 	jobs := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/", nil, 200))

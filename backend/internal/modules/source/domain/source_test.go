@@ -226,6 +226,7 @@ func TestNewYouTubeSourceRejectsInvalidChannelID(t *testing.T) {
 }
 
 func TestFetchableSourceOwnsPreparedConfigChanges(t *testing.T) {
+	// Arrange
 	source, err := domain.NewFetchableSource(" News ", "custom", map[string]any{"slug": "first"}, "first")
 	require.NoError(t, err)
 	require.Equal(t, "News", source.Name)
@@ -269,6 +270,7 @@ func TestMediumUpdateConfigRejectsTargetChange(t *testing.T) {
 }
 
 func TestBlueskySourceRejectsProfileIdentityChange(t *testing.T) {
+	// Arrange
 	source, err := domain.NewFetchableSource("Alice", domain.TypeBluesky, map[string]any{"did": "did:plc:one"}, "did:plc:one")
 	require.NoError(t, err)
 	require.NoError(t, source.UpdateConfig("Renamed", map[string]any{"did": "did:plc:one"}, "did:plc:one"))
@@ -282,6 +284,7 @@ func TestBlueskySourceRejectsProfileIdentityChange(t *testing.T) {
 }
 
 func TestPushSourceIsNotFetchable(t *testing.T) {
+	// Arrange
 	require.False(t, domain.TypePush.IsFetchable())
 	require.True(t, domain.TypePush.IsPush())
 	require.True(t, domain.TypeRSS.IsFetchable())
@@ -290,6 +293,7 @@ func TestPushSourceIsNotFetchable(t *testing.T) {
 }
 
 func TestPushSourceCanBeDeactivatedAndReactivated(t *testing.T) {
+	// Arrange
 	source, err := domain.NewFetchableSource("Workflow", domain.TypePush, map[string]any{}, "key-1")
 	require.NoError(t, err)
 	require.True(t, source.Active)
@@ -302,6 +306,7 @@ func TestPushSourceCanBeDeactivatedAndReactivated(t *testing.T) {
 }
 
 func TestRenamingPushSourcePreservesIdentityKey(t *testing.T) {
+	// Arrange
 	source, err := domain.NewFetchableSource("Daily", domain.TypePush, map[string]any{}, "stable-key")
 	require.NoError(t, err)
 	id := source.ID

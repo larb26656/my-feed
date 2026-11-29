@@ -649,6 +649,7 @@ func TestSQLiteSortPriorityAndNullsLastAcrossPages(t *testing.T) {
 }
 
 func TestConcurrentSourcesCannotInsertTheSameLink(t *testing.T) {
+	// Arrange
 	path := filepath.Join(t.TempDir(), "race.db")
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 	require.NoError(t, err)

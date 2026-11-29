@@ -12,6 +12,7 @@ import (
 )
 
 func TestNewFetchJobStartsPending(t *testing.T) {
+	// Arrange
 	sourceID := uuid.New()
 	job, err := domain.NewFetchJob(sourceID)
 	require.NoError(t, err)
@@ -26,6 +27,7 @@ func TestNewFetchJobStartsPending(t *testing.T) {
 }
 
 func TestNewFetchJobRejectsNilSourceID(t *testing.T) {
+	// Arrange
 	_, err := domain.NewFetchJob(uuid.Nil)
 	require.Error(t, err)
 	var ae *apperr.AppError
@@ -34,6 +36,7 @@ func TestNewFetchJobRejectsNilSourceID(t *testing.T) {
 }
 
 func TestClaimPendingMovesToRunningAndIncrementsAttempt(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	before := job.UpdatedAt
@@ -47,6 +50,7 @@ func TestClaimPendingMovesToRunningAndIncrementsAttempt(t *testing.T) {
 }
 
 func TestClaimRejectsNonPending(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	require.NoError(t, job.Claim(time.Now().UTC()))
@@ -59,12 +63,14 @@ func TestClaimRejectsNonPending(t *testing.T) {
 }
 
 func TestClaimRejectsBeforeNextAttemptAt(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	now := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
 	require.NoError(t, job.Claim(now))
 	require.NoError(t, job.ScheduleRetry(now.Add(time.Minute)))
 
+	// Act
 	err = job.Claim(now.Add(30 * time.Second))
 	require.Error(t, err)
 	var ae *apperr.AppError
@@ -75,6 +81,7 @@ func TestClaimRejectsBeforeNextAttemptAt(t *testing.T) {
 }
 
 func TestSucceedRunningRecordsCreatedCount(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	require.NoError(t, job.Claim(time.Now().UTC()))
@@ -85,6 +92,7 @@ func TestSucceedRunningRecordsCreatedCount(t *testing.T) {
 }
 
 func TestSucceedAllowsZeroCreated(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	require.NoError(t, job.Claim(time.Now().UTC()))
@@ -95,6 +103,7 @@ func TestSucceedAllowsZeroCreated(t *testing.T) {
 }
 
 func TestSucceedRejectsNegativeCreated(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	require.NoError(t, job.Claim(time.Now().UTC()))
@@ -107,7 +116,9 @@ func TestSucceedRejectsNegativeCreated(t *testing.T) {
 }
 
 func TestSucceedRejectsNonRunning(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
+	// Act
 	require.NoError(t, err)
 
 	err = job.Succeed(1)
@@ -118,6 +129,7 @@ func TestSucceedRejectsNonRunning(t *testing.T) {
 }
 
 func TestFailRunningMovesToFailed(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	require.NoError(t, job.Claim(time.Now().UTC()))
@@ -127,6 +139,7 @@ func TestFailRunningMovesToFailed(t *testing.T) {
 }
 
 func TestFailRejectsNonRunning(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 
@@ -138,6 +151,7 @@ func TestFailRejectsNonRunning(t *testing.T) {
 }
 
 func TestFailPendingMovesPendingToFailed(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 
@@ -146,6 +160,7 @@ func TestFailPendingMovesPendingToFailed(t *testing.T) {
 }
 
 func TestFailPendingRejectsNonPending(t *testing.T) {
+	// Act
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	require.NoError(t, job.Claim(time.Now().UTC()))
@@ -158,6 +173,7 @@ func TestFailPendingRejectsNonPending(t *testing.T) {
 }
 
 func TestScheduleRetryMovesToPendingWithNextAttemptAt(t *testing.T) {
+	// Arrange
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	now := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
@@ -176,6 +192,7 @@ func TestScheduleRetryMovesToPendingWithNextAttemptAt(t *testing.T) {
 }
 
 func TestScheduleRetryRejectsWhenNoAttemptsRemain(t *testing.T) {
+	// Act
 	job, err := domain.NewFetchJob(uuid.New())
 	require.NoError(t, err)
 	job.MaxAttempts = 1

@@ -8,6 +8,7 @@ import (
 )
 
 func TestPageOptionBinding(t *testing.T) {
+	// Arrange
 	gin.SetMode(gin.TestMode)
 	for _, tc := range []struct {
 		name, query string
@@ -36,6 +37,7 @@ func TestPageOptionBinding(t *testing.T) {
 }
 
 func TestCursorPageOptionBinding(t *testing.T) {
+	// Arrange
 	gin.SetMode(gin.TestMode)
 	for _, tc := range []struct {
 		name, query, cursor string

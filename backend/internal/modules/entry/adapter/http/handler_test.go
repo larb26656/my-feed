@@ -378,9 +378,14 @@ func TestInvalidEntryRequestsReturnUsefulBusinessErrors(t *testing.T) {
 }
 
 func TestSaveLinkReturnsValidationDetails(t *testing.T) {
+	// Arrange
 	router := api.New(t)
+
+	// Act
 	response := testkit.Request(t, router, "POST", "/api/v1/entries/save-link",
 		map[string]string{"link": "https://example.test"}, http.StatusBadRequest)
+
+	// Assert
 	failure := testkit.DecodeFailure(t, response)
 	require.Equal(t, "VALIDATION", failure.Code)
 	require.Contains(t, response.Body.String(), `"rule":"required"`)
@@ -553,16 +558,21 @@ func TestFilteringByAnUnknownSourceReturnsAnEmptyArray(t *testing.T) {
 }
 
 func TestEntryPageUsesSharedPageSizeDefaultsAndBounds(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	for i := 0; i < 11; i++ {
 		testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": fmt.Sprintf("https://example.test/%d", i)}, 201)
 	}
 
+	// Act
 	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/", nil, 200))
+
+	// Assert
 	require.Len(t, page.Data, 10)
 	require.Equal(t, 10, page.Meta.PageSize)
 	require.NotEmpty(t, page.Meta.NextCursor)
 
+	// Act & Assert
 	for _, size := range []string{"0", "-1", "101"} {
 		failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/entries/?pageSize="+size, nil, 400))
 		require.Equal(t, "VALIDATION", failure.Code)
@@ -715,6 +725,7 @@ func idsOf(entries []entry) []string {
 }
 
 func TestOldestFirstPaginationAndCursorDirection(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	var ids []string
@@ -723,19 +734,30 @@ func TestOldestFirstPaginationAndCursorDirection(t *testing.T) {
 		ids = append(ids, article.ID)
 	}
 	sort.Strings(ids)
+
+	// Act
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/?pageSize=2&publishedAtSort=asc", nil, 200))
+
+	// Assert
 	require.Len(t, first.Data, 2)
 	require.Equal(t, ids[:2], []string{first.Data[0].ID, first.Data[1].ID})
 	require.NotEmpty(t, first.Meta.NextCursor)
+
+	// Act
 	cursor := url.QueryEscape(first.Meta.NextCursor)
 	second := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/?pageSize=2&publishedAtSort=asc&cursor="+cursor, nil, 200))
+
+	// Assert
 	require.Len(t, second.Data, 1)
 	require.Equal(t, ids[2], second.Data[0].ID)
+
+	// Act & Assert
 	testkit.Request(t, router, "GET", "/api/v1/entries/?publishedAtSort=desc&cursor="+cursor, nil, 400)
 	testkit.Request(t, router, "GET", "/api/v1/entries/?publishedAtSort=invalid", nil, 400)
 }
 
 func TestMultipleSortFieldsContinueAcrossNulls(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	makeEntry := func(name, published string) entry {
@@ -750,6 +772,8 @@ func TestMultipleSortFieldsContinueAcrossNulls(t *testing.T) {
 	c := makeEntry("c", "")
 	testkit.Request(t, router, "POST", "/api/v1/entries/"+b.ID+"/save", nil, 200)
 	query := "/api/v1/entries/?pageSize=1&publishedAtSort=desc&savedAtSort=asc"
+
+	// Act
 	var got []string
 	for {
 		page := decodePage(t, testkit.Request(t, router, "GET", query, nil, 200))
@@ -760,34 +784,56 @@ func TestMultipleSortFieldsContinueAcrossNulls(t *testing.T) {
 		}
 		query = "/api/v1/entries/?pageSize=1&publishedAtSort=desc&savedAtSort=asc&cursor=" + url.QueryEscape(page.Meta.NextCursor)
 	}
+
+	// Assert
 	require.Equal(t, []string{b.ID, a.ID, c.ID}, got)
 }
 
 func TestLinklessEntriesCoexistAndCanBeRead(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	var ids []string
 	for _, link := range []any{nil, "", "  "} {
 		body := map[string]any{"sourceId": sourceID, "title": "Linkless", "link": link}
+
+		// Act
 		got := testkit.DecodeSuccess[struct {
 			ID   string
 			Link *string
 		}](t, testkit.Request(t, router, "POST", "/api/v1/entries/", body, 201))
+
+		// Assert
 		require.Nil(t, got.Link)
 		ids = append(ids, got.ID)
+
+		// Act
 		read := testkit.DecodeSuccess[struct{ Link *string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+got.ID, nil, 200))
+
+		// Assert
 		require.Nil(t, read.Link)
 	}
+	// Assert
 	require.Len(t, map[string]bool{ids[0]: true, ids[1]: true, ids[2]: true}, 3)
+
+	// Act
 	manual := testkit.DecodeSuccess[struct{ Link *string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]any{"title": "Manual", "link": "  "}, 201))
+
+	// Assert
 	require.Nil(t, manual.Link)
+
+	// Act
 	linked := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]any{"title": "Linked", "link": "  https://example.test/trim  "}, 201))
+
+	// Assert
 	require.Equal(t, "https://example.test/trim", linked.Link)
 }
 
 func TestMissingLinksCreateIndependentEntriesAtBothRecordingEndpoints(t *testing.T) {
+	// Arrange
 	for _, endpoint := range []string{"/api/v1/entries/", "/api/v1/entries/save-link"} {
 		t.Run(endpoint, func(t *testing.T) {
+			// Arrange
 			router := api.New(t)
 			sourceID := rssSource(t, router)
 			var ids []string
@@ -796,7 +842,11 @@ func TestMissingLinksCreateIndependentEntriesAtBothRecordingEndpoints(t *testing
 				if value != "omitted" {
 					body["link"] = value
 				}
+
+				// Act
 				got := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", endpoint, body, 201))
+
+				// Assert
 				require.Empty(t, got.Link)
 				require.NotContains(t, ids, got.ID)
 				ids = append(ids, got.ID)
@@ -806,28 +856,41 @@ func TestMissingLinksCreateIndependentEntriesAtBothRecordingEndpoints(t *testing
 }
 
 func TestLinkComparisonTrimsWhitespaceButPreservesQueryStrings(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	record := func(link string, status int) entry {
 		return testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Article", "link": link}, status))
 	}
+
+	// Act
 	first := record("  https://example.test/a?version=1  ", 201)
 	same := record("https://example.test/a?version=1", 200)
 	different := record("https://example.test/a?version=2", 201)
+
+	// Assert
 	require.Equal(t, first.ID, same.ID)
 	require.NotEqual(t, first.ID, different.ID)
 	require.Equal(t, "https://example.test/a?version=1", first.Link)
 }
 
 func TestFeedDefaultsToNewestAndRejectsInvalidModes(t *testing.T) {
+	// Arrange
 	router := api.New(t)
+
+	// Act
 	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed", nil, 200))
+
+	// Assert
 	require.Empty(t, page.Data)
+
+	// Act & Assert
 	testkit.Request(t, router, "GET", "/api/v1/feed?mode=invalid", nil, 400)
 	testkit.Request(t, router, "GET", "/api/v1/feed?mode=", nil, 400)
 }
 
 func TestFeedChronologicalPaginationAndCursorIsolation(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	source := rssSource(t, router)
 	var tied []string
@@ -842,27 +905,37 @@ func TestFeedChronologicalPaginationAndCursorIsolation(t *testing.T) {
 		mode     string
 		expected []string
 	}{{"newest", []string{newer.ID, tied[0], tied[1], unknown.ID}}, {"oldest", []string{tied[0], tied[1], newer.ID, unknown.ID}}} {
+		// Act
 		first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+tc.mode+"&pageSize=2", nil, 200))
+		// Assert
 		require.Equal(t, tc.expected[:2], idsOf(first.Data))
 		require.NotEmpty(t, first.Meta.NextCursor)
+
+		// Act
 		cursor := url.QueryEscape(first.Meta.NextCursor)
 		second := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+tc.mode+"&pageSize=2&cursor="+cursor, nil, 200))
+		// Assert
 		require.Equal(t, tc.expected[2:], idsOf(second.Data))
 		require.Empty(t, second.Meta.NextCursor)
 		other := "oldest"
 		if tc.mode == other {
 			other = "newest"
 		}
+		// Act & Assert
 		require.Equal(t, "VALIDATION", testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+other+"&cursor="+cursor, nil, 400)).Code)
 		testkit.Request(t, router, "GET", "/api/v1/entries?cursor="+cursor, nil, 400)
 	}
+
+	// Act
 	entries := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries?pageSize=1", nil, 200))
+	// Act & Assert
 	for _, query := range []string{"pageSize=0", "pageSize=101", "cursor=bad", "cursor=" + url.QueryEscape(entries.Meta.NextCursor)} {
 		require.Equal(t, "VALIDATION", testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?"+query, nil, 400)).Code)
 	}
 }
 
 func TestBalancedFeedRanksSourcesAndContinuesIntoHistory(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	a := rssSource(t, router)
 	b := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Other", "type": "rss", "config": map[string]any{"url": "https://example.test/other"}}, 201)).ID
@@ -874,21 +947,31 @@ func TestBalancedFeedRanksSourcesAndContinuesIntoHistory(t *testing.T) {
 	a2 := add(a, "a2", now.Add(-2*time.Hour))
 	b1 := add(b, "b1", now.Add(-3*time.Hour))
 	old := add(b, "old", now.Add(-8*24*time.Hour))
+
+	// Act
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?pageSize=2", nil, 200))
+	// Assert
 	require.Equal(t, []string{a1, a2}, idsOf(first.Data))
+
+	// Act
 	second := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced&pageSize=2&cursor="+url.QueryEscape(first.Meta.NextCursor), nil, 200))
+	// Assert
 	require.Equal(t, []string{b1, old}, idsOf(second.Data))
 	require.Empty(t, second.Meta.NextCursor)
 }
 
 func TestBalancedFeedRejectsLegacyCursor(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	legacy, err := cursor.Encode(map[string]any{"version": 1, "mode": "balanced", "position": map[string]any{"initial": time.Now().UTC(), "group": 0, "rank": 1, "sortAt": time.Now().UTC(), "id": uuid.New()}})
 	require.NoError(t, err)
+
+	// Act & Assert
 	require.Equal(t, "VALIDATION", testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?cursor="+url.QueryEscape(legacy), nil, 400)).Code)
 }
 
 func TestBalancedFeedKeepsSnapshotAndTiesAcrossPages(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	source := rssSource(t, router)
 	now := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
@@ -898,23 +981,37 @@ func TestBalancedFeedKeepsSnapshotAndTiesAcrossPages(t *testing.T) {
 		ids = append(ids, e.ID)
 	}
 	sort.Strings(ids)
+
+	// Act
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced&pageSize=1", nil, 200))
+	// Assert
 	require.Equal(t, ids[:1], idsOf(first.Data))
+
+	// Act & Assert
 	testkit.Request(t, router, "GET", "/api/v1/feed?mode=newest&cursor="+url.QueryEscape(first.Meta.NextCursor), nil, 400)
+
+	// Arrange
 	later := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Later", "link": "https://example.test/later", "publishedAt": now}, 201))
 	cursor := first.Meta.NextCursor
+
+	// Act
 	var remaining []string
 	for cursor != "" {
 		page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced&pageSize=1&cursor="+url.QueryEscape(cursor), nil, 200))
 		remaining = append(remaining, idsOf(page.Data)...)
 		cursor = page.Meta.NextCursor
 	}
+	// Assert
 	require.Equal(t, ids[1:], remaining)
+
+	// Act
 	fresh := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced", nil, 200))
+	// Assert
 	require.Contains(t, idsOf(fresh.Data), later.ID)
 }
 
 func TestBalancedFeedExcludesEntriesRecordedAfterFirstPageUntilRefresh(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	source := rssSource(t, router)
 	now := time.Now().UTC()
@@ -924,27 +1021,42 @@ func TestBalancedFeedExcludesEntriesRecordedAfterFirstPageUntilRefresh(t *testin
 	firstID := add("first", now.Add(-time.Hour))
 	secondID := add("second", now.Add(-2*time.Hour))
 	oldID := add("old", now.Add(-10*24*time.Hour))
+
+	// Act
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?pageSize=1", nil, 200))
+	// Assert
 	require.Equal(t, []string{firstID}, idsOf(first.Data))
+
+	// Arrange
 	laterRecent := add("later-recent", now.Add(-30*time.Minute))
 	laterOld := add("later-old", now.Add(-9*24*time.Hour))
+
+	// Act
 	var continued []string
 	for cursor := first.Meta.NextCursor; cursor != ""; {
 		page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?pageSize=1&cursor="+url.QueryEscape(cursor), nil, 200))
 		continued = append(continued, idsOf(page.Data)...)
 		cursor = page.Meta.NextCursor
 	}
+	// Assert
 	require.Equal(t, []string{secondID, oldID}, continued)
+
+	// Act
 	fresh := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed", nil, 200))
+	// Assert
 	require.Equal(t, []string{laterRecent, firstID, secondID, laterOld, oldID}, idsOf(fresh.Data))
 }
 
 func TestBalancedFeedIncludesManualAndDeactivatedSourceAndUsesRecordedTime(t *testing.T) {
+	// Arrange
 	router := api.New(t)
 	source := rssSource(t, router)
 	old := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Old", "link": "https://example.test/old", "publishedAt": "2020-01-01T00:00:00Z"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+source+"/deactivate", nil, 200)
 	manual := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Manual", "link": "https://example.test/manual"}, 201))
+
+	// Act
 	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced", nil, 200))
+	// Assert
 	require.Equal(t, []string{manual.ID, old.ID}, idsOf(page.Data))
 }

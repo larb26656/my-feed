@@ -53,6 +53,7 @@ func addTestSource(t *testing.T, db *sql.DB, id uuid.UUID) {
 }
 
 func TestFetchJobsPersistLifecycleAndPermitNewJobAfterTerminalOutcome(t *testing.T) {
+	// Arrange
 	db, repo := openTestRepository(t)
 	ctx := context.Background()
 	sourceID := uuid.New()
@@ -80,6 +81,7 @@ func TestFetchJobsPersistLifecycleAndPermitNewJobAfterTerminalOutcome(t *testing
 }
 
 func TestFetchJobsAllowOnlyOneUnfinishedJobPerSourceUnderConcurrentCreation(t *testing.T) {
+	// Arrange
 	db, repo := openTestRepository(t)
 	ctx := context.Background()
 	sourceID := uuid.New()
@@ -120,6 +122,7 @@ func TestFetchJobsAllowOnlyOneUnfinishedJobPerSourceUnderConcurrentCreation(t *t
 }
 
 func TestFetchJobHasOnlyOneWinnerWhenClaimedConcurrently(t *testing.T) {
+	// Arrange
 	ctx := context.Background()
 	sourceID := uuid.New()
 	job := newTestJob(sourceID, time.Now().UTC())
@@ -164,6 +167,7 @@ func TestFetchJobHasOnlyOneWinnerWhenClaimedConcurrently(t *testing.T) {
 }
 
 func TestClaimableFetchJobsRespectRetryBackoff(t *testing.T) {
+	// Arrange
 	db, repo := openTestRepository(t)
 	ctx := context.Background()
 	sourceID := uuid.New()

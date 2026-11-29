@@ -84,6 +84,7 @@ func TestBindJSONRejectsMissingRequiredField(t *testing.T) {
 }
 
 func TestBindQuery(t *testing.T) {
+	// Arrange
 	gin.SetMode(gin.TestMode)
 	type query struct {
 		PageSize int `form:"pageSize" binding:"min=1,max=100"`

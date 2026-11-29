@@ -442,6 +442,7 @@ func TestObtainAcceptsEmptyEligibleFeed(t *testing.T) {
 }
 
 func TestObtainRejectsMissingSourceAndInvalidDID(t *testing.T) {
+	// Arrange
 	obtainer := bluesky.Definition(&responseClient{}).Obtainer
 
 	t.Run("missing source", func(t *testing.T) {
