@@ -9,8 +9,8 @@ Write tests as business scenarios: name the behavior and expected outcome, keep 
 | Gin handler, route, DTO binding, error envelope, API-visible outcome | **HTTP integration** | `httptest` through production `RegisterRoutes`, real module service, real SQLite |
 | MCP tool registration, input schema, structured tool output, tool error text | **MCP integration** | Streamable HTTP + MCP client SDK through the module’s MCP handler (or shared server), real module service, real SQLite |
 | Domain invariant or transition | **Domain unit** | Domain package only; no database, no mocks |
-| Service branching, orchestration, error translation | **Service unit** | Real service + domain; **gomock** every injected collaborator (repository ports, module APIs, clocks, …) |
-| SQL constraints, ordering, ranking, filter, pagination, reopen persistence | **Persistence** | Repository against SQLite with production migrations |
+| Service branching, orchestration, error translation | **Service unit** | Real service + domain; **gomock** for repository ports and module APIs; fixed clocks / simple utilities may be real |
+| SQL constraints, ordering, ranking, filter, pagination, reopen persistence | **Persistence** | Repository against SQLite with production migrations; skip trivial CRUD when HTTP/MCP already proves pass-through |
 | Middleware, auth wiring, fetch hooks, worker composition, combined MCP tool registration | **Bootstrap** | Full `bootstrap.NewWithConfig` (or equivalent); backend critical journeys |
 | Cross-module atomicity / rollback | **Selective cross-module** | Real orchestrator (e.g. `sourcelifecycle`) + real DB; add HTTP only when the outcome is API-visible |
 
@@ -20,7 +20,7 @@ HTTP+SQLite (module fixtures) is the **primary regression safety net** for API-v
 
 Handlers take the concrete `*service.Service`. Do not introduce a module-wide service interface so handlers can be unit-tested with mocks.
 
-For Entry and Source module routes, use `internal/testkit/api.New(t)`; it mounts production handlers **without** auth middleware or fetch workers. Passing module HTTP tests does **not** prove auth or worker paths — use Bootstrap for those.
+For module HTTP routes, use `internal/testkit/api.New(t)`; it mounts production handlers for **Entry**, **Source**, **Fetch**, and **SourceType** **without** auth middleware or fetch workers. Passing module HTTP tests does **not** prove auth or worker paths — use Bootstrap for those.
 
 Cover contract, validation, status, error envelope, serialization, and representative outcomes. Do **not** replay every Persistence ranking/filter matrix at the HTTP layer: keep one or two API-visible cases and leave the matrix to Persistence.
 
@@ -38,7 +38,8 @@ Cover tool names, input schemas, structured outputs, `IsError` plus a useful mes
 
 Encourage a Service unit when the service has branching, multi-port orchestration, important error mapping, or order/side-effects that matter for correctness. Pure pass-through methods already covered by HTTP/Persistence do not require a Service unit.
 
-- Mock **every injected dependency** of that service with **gomock** generated from the port/API interface.
+- Mock **repository ports** and **module APIs** with **gomock** generated from the port/API interface.
+- Deterministic simple utilities (for example a fixed clock) may be real implementations — do **not** require gomock for those.
 - Use **real domain** types.
 - Prefer `EXPECT()....Return` / `DoAndReturn` to stub behavior. Tighten matchers, call counts, or `gomock.InOrder` only when those details matter for correctness — not as a default `verify` of every collaborator.
 - Generate mocks next to the interface owner, e.g. `modules/<m>/repository/mocks`, `modules/<m>/api/mocks`, via `//go:generate` on the port file.
@@ -49,6 +50,8 @@ Hand-rolled narrow stubs (embed the port, implement only methods under test) rem
 ### Persistence
 
 Use real SQLite and production Goose migrations. Do not mock SQL. Isolate each test with `testkit.NewDatabase(t)` (temp file DB). Prefer domain-language fixtures over raw SQL seed; raw SQL is reserved for cases that must assert DB/migration behavior directly.
+
+Omit Persistence tests for **trivial CRUD** only when the adapter is pass-through and HTTP/MCP integration already proves representative persistence. Custom SQL, constraints, ordering, ranking, filters, and pagination still require Persistence ownership.
 
 ### Bootstrap
 
@@ -75,6 +78,7 @@ Integration tests (Persistence and HTTP) should read like business scenarios. Pu
 - **Canonical fixtures** live under `internal/testkit/<module>/` (e.g. `testkit/source`, `testkit/entry`) and create data the owning module’s way (domain + sqlite adapter / service APIs as appropriate). Use them from MCP integration tests when seeding Sources/Entries for Arrange.
 - **Consumer aliases** live with the consuming tests (or a thin consumer helper) and call the canonical fixture — e.g. Fetch may expose `ReadyToFetchRSS(...)` that delegates to `testkit/source`, never a second Source seeder.
 - Shared infrastructure stays in `internal/testkit` (`NewDatabase`, `Request`, `Decode`, `api.New`, `mcp.Connect`).
+- Testkit helpers must **not** hide important business actions or assertions — keep those visible in the test body.
 - Same-package adapter tests (`package sqlite`) must not import that module’s own `testkit/<module>` fixture if the fixture imports the same adapter — that is an import cycle. Compose the **other** module’s canonical fixture instead (e.g. entry sqlite tests use `testkit/source`) or use an external `package sqlite_test`.
 - Fresh fixtures per test; no shared mutable fixture state across cases.
 - Test names must describe expected behavior (`TestIngestionRecoversWhen...` / clear subtest names). Java-style `ShouldX_WhenY` is optional.
@@ -121,7 +125,7 @@ Do not change production logic merely to satisfy tests; document discovered bugs
 
 ## Migration roadmap
 
-Local tickets (gitignored): `.scratch/backend-testing-standard/` on a developer machine. The checklist below is the portable handoff for any session.
+Local tickets (gitignored): `.scratch/backend-testing-follow-up/` (prior Phase 2 under `.scratch/backend-testing-standard/`). The checklist below is the portable handoff for any session.
 
 ### Done (Phase 0–1)
 
@@ -130,31 +134,35 @@ Local tickets (gitignored): `.scratch/backend-testing-standard/` on a developer 
 - `entry/service` tests on gomock
 - Canonical fixtures: `internal/testkit/source`, `internal/testkit/entry`
 
-### Phase 2 — opportunistic (not whole-repo)
+### Phase 2 — status
 
-Do one area at a time when touching code, or as a focused PR:
+Done (items 1–4 and 6):
 
 1. **Fetch service unit → gomock** — shrink `fetch/service/service_test.go` mega-fakes; generate mocks for injected ports
 2. **Auth HTTP ↔ testkit** — align AAA/`testkit.Request`; use Bootstrap when middleware is required
-3. **Fetch + sourcetype HTTP** — contract + representative outcomes only (extend `testkit/api` if needed; no worker loops)
+3. **Fetch + sourcetype HTTP** — contract + representative outcomes only (`testkit/api` mounts Fetch + SourceType; no worker loops)
 4. **Auth sqlite Persistence** — constraints/round-trip with migrations + fixtures
-5. **Expand fixtures** — common seeds (e.g. deactivated Push); replace noisy raw SQL; consumer aliases must call canonical fixtures
 6. **Other service units → gomock** — after fetch; skip pass-through services already covered by HTTP
+
+Remaining opportunistic (item 5 — not claimed finished):
+
+5. **Expand fixtures** — common seeds (e.g. deactivated Push); replace noisy raw SQL; consumer aliases must call canonical fixtures
 
 ### Phase 3 — deferred until pain
 
 - Split unit vs integration in CI / build tags when the suite is slow
 - Mandatory `-race` in CI when cost is acceptable
 - ADR only if a CI split is hard to reverse
+- Do **not** start Phase 3 without documented suite pain
 
 ### Next-session prompt (copy/paste)
 
 ```text
-Continue backend testing Phase 2 from docs/patterns/testing.md (Migration roadmap).
-Branch: docs/backend-testing-standard (or current PR branch).
-Pick one Phase 2 item, implement only that scope, follow the testing pattern,
-run go test for affected packages. Do not start Phase 3 unless suite pain is documented.
-Local tickets if present: .scratch/backend-testing-standard/issues/
+Backend testing follow-up residuals from docs/patterns/testing.md (Migration roadmap).
+Phase 2 items 1–4 and 6 are done; expand-fixtures remains opportunistic only.
+Do not blindly “continue Phase 2”. Do not start Phase 3 without documented suite pain.
+Do not re-bundle Balanced Feed ranking/pagination Persistence scenarios into one mega-test.
+Local tickets if present: .scratch/backend-testing-follow-up/issues/
 ```
 
 ## Glossary alignment
