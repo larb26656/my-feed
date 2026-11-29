@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type StoryEntry struct {
+type EntryActivity struct {
 	SourceID    uuid.UUID
 	RecordedAt  time.Time
 	PublishedAt *time.Time

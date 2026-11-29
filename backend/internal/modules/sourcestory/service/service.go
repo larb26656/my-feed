@@ -16,7 +16,7 @@ import (
 )
 
 type Service struct {
-	entries entryapi.StoryReader
+	entries entryapi.ActivityReader
 	sources sourceapi.Reader
 	seen    repository.Repository
 }
@@ -28,13 +28,13 @@ type Story struct {
 	recordedAt     time.Time
 }
 
-func New(entries entryapi.StoryReader, sources sourceapi.Reader, seen repository.Repository) *Service {
+func New(entries entryapi.ActivityReader, sources sourceapi.Reader, seen repository.Repository) *Service {
 	return &Service{entries: entries, sources: sources, seen: seen}
 }
 
 func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 	since := now.Add(-48 * time.Hour)
-	entries, err := s.entries.StoryEntries(ctx, since)
+	entries, err := s.entries.ListRecentActivity(ctx, since)
 	if err != nil {
 		return nil, fmt.Errorf("list story entries: %w", err)
 	}
