@@ -17,6 +17,10 @@ import { SavedPage } from "./SavedPage";
 import { SourceFeedPage } from "./SourceFeedPage";
 
 vi.mock("@tanstack/react-router", () => ({
+	useRouter: () => ({
+		history: { canGoBack: () => false, back: vi.fn() },
+		navigate: vi.fn(),
+	}),
 	Link: ({
 		children,
 		to,
@@ -334,7 +338,7 @@ test.each([
 	{
 		name: "Source header",
 		page: <SourceFeedPage sourceId="news" />,
-		target: "All Sources",
+		target: "News",
 	},
 ])("refreshes from the $name", async ({ page, target }) => {
 	let entryRequests = 0;

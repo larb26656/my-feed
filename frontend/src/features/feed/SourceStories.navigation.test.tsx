@@ -77,4 +77,6 @@ test("opens the Source Feed when a Reader selects a Source Story", async () => {
 		await screen.findByRole("button", { name: "Actions for Quiet Source" }),
 	).toBeTruthy();
 	await waitFor(() => expect(acknowledgments).toEqual(["snapshot"]));
+	await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
 });

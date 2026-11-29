@@ -1,13 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { AppBar, AppBarBackButton } from "#/components/layout/AppBar";
+import { AppBarButton } from "#/components/layout/AppBar";
 import { NoDataState } from "#/components/NoDataState";
 import { PullToRefresh } from "#/components/PullToRefresh";
-import { buttonVariants } from "#/components/ui/button";
 import { useSourceActions } from "#/features/sources/useSourceActions";
 import { useEntries } from "#/hooks/queries";
+import { useBackNavigation } from "#/hooks/useBackNavigation";
 import { api } from "#/lib/api";
 import { sourceStoryKey } from "#/lib/query-keys";
 import { FeedEntries } from "./FeedEntries";
@@ -17,6 +16,7 @@ import { SourceHeader } from "./SourceHeader";
 import { useFeedSort } from "./useFeedSort";
 
 export function SourceFeedPage({ sourceId }: { sourceId: string }) {
+	const goBack = useBackNavigation("/sources");
 	const { allSources, sourcesLoading, sourcesError } = useFeedState();
 	const source = allSources.find((item) => item.id === sourceId);
 	const { actions, dialogs } = useSourceActions();
@@ -65,19 +65,16 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 	]);
 	return (
 		<>
-			<AppBar title="Source" left={<AppBarBackButton to="/sources" />} />
+			<header className="flex h-16 items-center gap-2 border-b bg-card px-4">
+				<AppBarButton aria-label="Go back" onClick={goBack}>
+					<ArrowLeft />
+				</AppBarButton>
+				<h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
+					Source
+				</h1>
+			</header>
 			<PullToRefresh onRefresh={() => query.refetch()}>
 				<section className="mx-auto max-w-6xl md:px-5 md:py-7">
-					<Link
-						to="/sources"
-						className={buttonVariants({
-							variant: "ghost",
-							className: "hidden md:inline-flex md:-ml-3 md:mt-0 md:mb-2",
-						})}
-					>
-						<ArrowLeft data-icon="inline-start" />
-						All Sources
-					</Link>
 					<SourceHeader
 						source={source}
 						loading={sourcesLoading}

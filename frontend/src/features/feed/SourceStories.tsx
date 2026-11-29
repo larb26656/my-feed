@@ -16,7 +16,7 @@ export function SourceStories() {
 	return (
 		<nav
 			aria-label="Source Stories"
-			className="mb-5 flex gap-4 overflow-x-auto px-4 pb-2 md:px-0"
+			className="mb-5 flex gap-4 overflow-x-auto px-4 pt-1 pb-2 md:px-1"
 		>
 			{data.map((story) => (
 				<Link
@@ -33,7 +33,7 @@ export function SourceStories() {
 						size={56}
 						className="ring-2 ring-primary ring-offset-2 ring-offset-background"
 					/>
-					<span className="line-clamp-2">{story.name}</span>
+					<span className="line-clamp-2 w-full break-words">{story.name}</span>
 				</Link>
 			))}
 		</nav>
