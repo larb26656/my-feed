@@ -72,3 +72,17 @@ func toSourceRef(src *domain.Source) *sourceapi.SourceRef {
 		YouTubeChannelID: src.YouTubeChannelID,
 	}
 }
+
+func (s *Service) ListActive(ctx context.Context) ([]sourceapi.SourceRef, error) {
+	list, err := s.ListSources(ctx, ListSourcesInput{})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sourceapi.SourceRef, 0, len(list))
+	for _, src := range list {
+		if src.Active {
+			out = append(out, *toSourceRef(src))
+		}
+	}
+	return out, nil
+}
