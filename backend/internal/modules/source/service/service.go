@@ -33,14 +33,14 @@ type Service struct {
 	imageMu *sync.Mutex
 }
 
-func New(repo repository.Repository) *Service {
-	return &Service{repo: repo, imageMu: &sync.Mutex{}}
-}
-
-func (s *Service) SetSourceTypes(types typeapi.Preparer) { s.types = types }
-
-func (s *Service) SetObtainer(obtain typeapi.Obtainer) {
-	s.obtain = obtain
+func New(repo repository.Repository, types typeapi.Preparer, obtain typeapi.Obtainer, files fileapi.Storage) *Service {
+	return &Service{
+		repo:    repo,
+		types:   types,
+		obtain:  obtain,
+		files:   files,
+		imageMu: &sync.Mutex{},
+	}
 }
 
 var (
@@ -218,9 +218,6 @@ func lifecycleSnapshot(src *domain.Source) *sourceapi.Source {
 		UpdatedAt:        src.UpdatedAt,
 	}
 }
-
-// SetFileStorage injects the file module at bootstrap.
-func (s *Service) SetFileStorage(files fileapi.Storage) { s.files = files }
 
 func (s *Service) ReplaceProfileImage(ctx context.Context, id uuid.UUID, data []byte) (*domain.Source, error) {
 	s.imageMu.Lock()

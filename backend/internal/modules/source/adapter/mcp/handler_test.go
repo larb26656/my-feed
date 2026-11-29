@@ -66,10 +66,9 @@ func TestListPushSourcesReturnsActiveNamesAndIDs(t *testing.T) {
 func newSourceService(t *testing.T) (*sourcesvc.Service, *database.Pool) {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
-	sources := sourcesvc.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
 	require.NoError(t, err)
-	sources.SetSourceTypes(registry)
+	sources := sourcesvc.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
 	_, err = sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
 	return sources, pool

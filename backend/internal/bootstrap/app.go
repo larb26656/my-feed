@@ -75,15 +75,12 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	}
 
 	sourceRepo := sourcesqlite.NewRepository(pool)
-	sourceService := sourcesvc.New(sourceRepo)
-	sourceService.SetFileStorage(filestorage.New(cfg.UploadsDir))
-
 	client := outbound.NewClient(http.DefaultClient)
 	typeRegistry, err := typesvc.New(sourcerss.Definition(client), sourceyoutube.Definition(client), sourcedevto.Definition(client), sourcemedium.Definition(client), sourcebluesky.Definition(client), sourcepush.Definition())
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("register source types: %w", err), pool.Close())
 	}
-	sourceService.SetSourceTypes(typeRegistry)
+	sourceService := sourcesvc.New(sourceRepo, typeRegistry, typeRegistry, filestorage.New(cfg.UploadsDir))
 
 	// init default source
 	if _, err := sourceService.EnsureSavedLinks(ctx); err != nil {
@@ -93,14 +90,11 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	entryRepo := entrysqlite.NewRepository(pool)
 	entryService := entrysvc.New(entryRepo, sourceService)
 
-	obtainRegistry := typeRegistry
-	sourceService.SetObtainer(obtainRegistry)
-
 	fetchRepo := fetchsqlite.NewRepository(pool)
 	fetchService := fetchsvc.New(
 		fetchRepo,
 		sourceService,
-		obtainRegistry,
+		typeRegistry,
 		entrysvc.NewIngester(entryService),
 		realClock{},
 		cfg.Fetch.RetryBackoff,

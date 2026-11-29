@@ -21,11 +21,9 @@ func TestPreviewPreservesOriginFailure(t *testing.T) {
 	cause := errors.New("origin unavailable")
 	obtain := obtainmocks.NewMockObtainer(ctrl)
 	obtain.EXPECT().Obtain(gomock.Any(), gomock.Any()).Return(nil, cause)
-	svc := sourcesvc.New(nil)
 	registry, err := typesvc.New(rss.Definition(nil))
 	require.NoError(t, err)
-	svc.SetSourceTypes(registry)
-	svc.SetObtainer(obtain)
+	svc := sourcesvc.New(nil, registry, obtain, nil)
 	_, err = svc.Preview(context.Background(), sourceapi.PreviewInput{Type: "rss", Config: map[string]any{"url": "https://example.test/feed"}})
 	require.ErrorIs(t, err, cause)
 }
@@ -41,11 +39,9 @@ func TestPreviewSetsFifteenSecondTimeout(t *testing.T) {
 		require.LessOrEqual(t, remaining, 15*time.Second)
 		return nil, context.DeadlineExceeded
 	})
-	svc := sourcesvc.New(nil)
 	registry, err := typesvc.New(rss.Definition(nil))
 	require.NoError(t, err)
-	svc.SetSourceTypes(registry)
-	svc.SetObtainer(obtain)
+	svc := sourcesvc.New(nil, registry, obtain, nil)
 	_, err = svc.Preview(context.Background(), sourceapi.PreviewInput{Type: "rss", Config: map[string]any{"url": "https://example.test/feed"}})
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

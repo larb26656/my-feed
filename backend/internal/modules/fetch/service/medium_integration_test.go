@@ -26,8 +26,6 @@ func TestFetchJobObtainsMediumEntriesFromStoredConfig(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
-
 	var requested []string
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		requested = append(requested, r.URL.String())
@@ -36,7 +34,7 @@ func TestFetchJobObtainsMediumEntriesFromStoredConfig(t *testing.T) {
 	})})
 	registry, err := typesvc.New(medium.Definition(client))
 	require.NoError(t, err)
-	sourceService.SetSourceTypes(registry)
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
 
 	src, err := sourceService.CreateSource(ctx, sourceapi.CreateSourceInput{
 		Name: "Alice", Type: string(sourceapi.SourceTypeMedium), Config: map[string]any{"kind": "profile", "identifier": "@Alice"},
@@ -76,8 +74,6 @@ func TestFetchJobObtainsMediumPublicationEntriesFromStoredConfig(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
-
 	var requested []string
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		requested = append(requested, r.URL.String())
@@ -86,7 +82,7 @@ func TestFetchJobObtainsMediumPublicationEntriesFromStoredConfig(t *testing.T) {
 	})})
 	registry, err := typesvc.New(medium.Definition(client))
 	require.NoError(t, err)
-	sourceService.SetSourceTypes(registry)
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
 
 	src, err := sourceService.CreateSource(ctx, sourceapi.CreateSourceInput{
 		Name: "Alice Pub", Type: string(sourceapi.SourceTypeMedium), Config: map[string]any{"kind": "publication", "identifier": "Alice"},
@@ -125,8 +121,6 @@ func TestFetchJobRejectsMediumCustomDomainRedirect(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
-
 	var requested []string
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		requested = append(requested, r.URL.String())
@@ -138,7 +132,7 @@ func TestFetchJobRejectsMediumCustomDomainRedirect(t *testing.T) {
 	})})
 	registry, err := typesvc.New(medium.Definition(client))
 	require.NoError(t, err)
-	sourceService.SetSourceTypes(registry)
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
 
 	src, err := sourceService.CreateSource(ctx, sourceapi.CreateSourceInput{
 		Name: "Alice", Type: string(sourceapi.SourceTypeMedium), Config: map[string]any{"kind": "profile", "identifier": "alice"},
@@ -178,8 +172,6 @@ func TestMediumAndRSSSameFeedURLHaveSeparateEntryIdentity(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
-
 	const feedURL = "https://medium.com/feed/alice"
 	const article = "https://medium.com/alice/story"
 	body := `<rss version="2.0"><channel><title>Alice</title><item><title>Story</title><link>` + article + `</link></item></channel></rss>`
@@ -189,7 +181,7 @@ func TestMediumAndRSSSameFeedURLHaveSeparateEntryIdentity(t *testing.T) {
 	})})
 	registry, err := typesvc.New(medium.Definition(client), rss.Definition(client))
 	require.NoError(t, err)
-	sourceService.SetSourceTypes(registry)
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
 
 	mediumSrc, err := sourceService.CreateSource(ctx, sourceapi.CreateSourceInput{
 		Name: "Alice Pub", Type: string(sourceapi.SourceTypeMedium), Config: map[string]any{"kind": "publication", "identifier": "alice"},

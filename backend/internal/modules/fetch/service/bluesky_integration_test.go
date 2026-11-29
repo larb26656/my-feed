@@ -70,11 +70,9 @@ func newBlueskyHarness(t *testing.T) *blueskyHarness {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	sourceRepo := sourcesqlite.NewRepository(pool)
-	sources := sourcesvc.New(sourceRepo)
 	h := &blueskyHarness{
 		ctx:        ctx,
 		pool:       pool,
-		sources:    sources,
 		feedStatus: http.StatusOK,
 	}
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -97,7 +95,8 @@ func newBlueskyHarness(t *testing.T) *blueskyHarness {
 	})})
 	registry, err := typesvc.New(bluesky.Definition(client))
 	require.NoError(t, err)
-	sources.SetSourceTypes(registry)
+	sources := sourcesvc.New(sourceRepo, registry, nil, nil)
+	h.sources = sources
 	entryRepo := entrysqlite.NewRepository(pool)
 	h.entries = entrysvc.New(entryRepo, sources)
 	h.clock = &fixedClock{now: time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)}
