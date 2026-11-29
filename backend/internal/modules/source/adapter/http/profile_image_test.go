@@ -19,13 +19,13 @@ import (
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestSourceProfileImageCanBeUploadedAndRetrieved(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	src := createRSSSource(t, router, "News", "https://example.test/image")
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
@@ -44,7 +44,7 @@ func TestSourceProfileImageCanBeUploadedAndRetrieved(t *testing.T) {
 
 func TestInvalidReplacementPreservesExistingImage(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	src := createRSSSource(t, router, "News", "https://example.test/keep")
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
@@ -66,7 +66,7 @@ func TestInvalidReplacementPreservesExistingImage(t *testing.T) {
 
 func TestProfileImageSupportsDeactivatedSourcesAndRejectsManualOrUnknown(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	src := createRSSSource(t, router, "Paused", "https://example.test/paused-image")
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+src.ID+"/deactivate", nil, 200)
 	var buf bytes.Buffer
@@ -86,7 +86,7 @@ func TestProfileImageSupportsDeactivatedSourcesAndRejectsManualOrUnknown(t *test
 
 func TestRemoveSourceProfileImage(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	src := createRSSSource(t, router, "News", "https://example.test/remove")
 	var buf bytes.Buffer
 	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
@@ -108,7 +108,7 @@ func TestRemoveSourceProfileImage(t *testing.T) {
 func TestRemoveProfileImageSucceedsWhenFileCleanupFails(t *testing.T) {
 	// Arrange
 	dir := t.TempDir()
-	router := api.NewWithUploads(t, dir)
+	router := newRouterWithUploads(t, dir)
 	src := createRSSSource(t, router, "News", "https://example.test/cleanup")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var buf bytes.Buffer
@@ -135,7 +135,7 @@ func TestRemoveProfileImageSucceedsWhenFileCleanupFails(t *testing.T) {
 
 func TestRemoveProfileImageSupportsDeactivatedAndRejectsManualOrUnknown(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	src := createRSSSource(t, router, "Paused", "https://example.test/remove-paused")
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+src.ID+"/deactivate", nil, 200)
 	remove := func(id string) int {
@@ -153,7 +153,7 @@ func TestRemoveProfileImageSupportsDeactivatedAndRejectsManualOrUnknown(t *testi
 
 func TestReplacingProfileImageServesNewImage(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	src := createRSSSource(t, router, "News", "https://example.test/replace")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var first, second bytes.Buffer
@@ -178,7 +178,7 @@ func TestReplacingProfileImageServesNewImage(t *testing.T) {
 func TestReplacementStorageFailurePreservesExistingImage(t *testing.T) {
 	// Arrange
 	dir := filepath.Join(t.TempDir(), "uploads")
-	router := api.NewWithUploads(t, dir)
+	router := newRouterWithUploads(t, dir)
 	src := createRSSSource(t, router, "News", "https://example.test/storage-failure")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var data bytes.Buffer
@@ -240,7 +240,7 @@ func TestDeleteSourceCleansImageAndSucceedsWhenCleanupFails(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cleanup-fails-%v", fail), func(t *testing.T) {
 			dir := t.TempDir()
-			router := api.NewWithUploads(t, dir)
+			router := newRouterWithUploads(t, dir)
 			src := createRSSSource(t, router, "News", "https://example.test/image-delete")
 			var buf bytes.Buffer
 			require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))

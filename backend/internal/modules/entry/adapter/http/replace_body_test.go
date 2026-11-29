@@ -4,13 +4,13 @@ import (
 	"testing"
 
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestReplacingEntryBodyMakesRevisedMarkdownReadable(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Reports")
 	created := testkit.DecodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId": sourceID, "title": "Report", "description": "Short", "body": "# Original",
@@ -33,7 +33,7 @@ func TestReplacingEntryBodyMakesRevisedMarkdownReadable(t *testing.T) {
 
 func TestReplacingEntryBodyPreservesIdentityAndReaderState(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Preserve")
 	created := testkit.DecodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId":    sourceID,
@@ -68,7 +68,7 @@ func TestReplacingEntryBodyPreservesIdentityAndReaderState(t *testing.T) {
 
 func TestReplacingEntryBodyWorksForAnySource(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	rssID := rssSource(t, router)
 	created := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]any{
 		"sourceId": rssID, "title": "Fetched", "link": "https://example.test/fetched", "description": "From feed",
@@ -91,7 +91,7 @@ func TestReplacingEntryBodyWorksForAnySource(t *testing.T) {
 
 func TestReplacingMissingEntryBodyIsRejected(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 
 	// Act
 	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PUT", "/api/v1/entries/00000000-0000-4000-8000-000000000099/body", map[string]any{
@@ -104,7 +104,7 @@ func TestReplacingMissingEntryBodyIsRejected(t *testing.T) {
 
 func TestReplacingEntryBodyRejectsInvalidEntryID(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 
 	// Act
 	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PUT", "/api/v1/entries/not-a-uuid/body", map[string]any{

@@ -11,13 +11,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestDeleteActivePushSourceRemovesEntriesIncludingSaved(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	pushID := createPushSource(t, router, "Briefings")
 	otherID := createPushSource(t, router, "Other push")
 
@@ -71,7 +71,7 @@ func TestDeleteActivePushSourceRemovesEntriesIncludingSaved(t *testing.T) {
 
 func TestDeleteDeactivatedPushSourceRemovesEntries(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	pushID := createPushSource(t, router, "Paused")
 	created := testkit.DecodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId": pushID, "title": "Note", "link": "https://example.test/paused-note",
@@ -88,7 +88,7 @@ func TestDeleteDeactivatedPushSourceRemovesEntries(t *testing.T) {
 
 func TestSubmitRejectedAfterPushSourceDeleted(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	pushID := createPushSource(t, router, "Gone")
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+pushID, nil, 204)
 
@@ -103,7 +103,7 @@ func TestSubmitRejectedAfterPushSourceDeleted(t *testing.T) {
 
 func TestDeletionPreviewCountsAllPushEntries(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	pushID := createPushSource(t, router, "Many")
 	const n = 105
 	for i := range n {
@@ -125,7 +125,7 @@ func TestDeletionPreviewCountsAllPushEntries(t *testing.T) {
 
 func TestConcurrentDeleteAndSubmitOnPushSource(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	pushID := createPushSource(t, router, "Race")
 
 	var wg sync.WaitGroup
