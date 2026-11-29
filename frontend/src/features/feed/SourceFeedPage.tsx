@@ -26,7 +26,7 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 			: "publishedAtSort",
 	);
 	const queryClient = useQueryClient();
-	const lastAcknowledged = useRef("");
+	const lastAcknowledged = useRef<number | undefined>(undefined);
 	const query = useEntries(
 		{
 			sourceId,
@@ -41,7 +41,7 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 			!query.isFetchedAfterMount ||
 			query.isFetching ||
 			query.isError ||
-			!watermark ||
+			watermark === undefined ||
 			lastAcknowledged.current === watermark
 		)
 			return;
@@ -53,7 +53,7 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 		})
 			.then(() => queryClient.invalidateQueries({ queryKey: sourceStoryKey }))
 			.catch(() => {
-				lastAcknowledged.current = "";
+				lastAcknowledged.current = undefined;
 			});
 	}, [
 		sourceId,

@@ -94,7 +94,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	}
 
 	entryRepo := entrysqlite.NewRepository(pool)
-	entryService := entrysvc.New(entryRepo, sourceService, pool, cfg.Auth.JWTSecret)
+	entryService := entrysvc.New(entryRepo, sourceService, pool)
 
 	obtainRegistry := typeRegistry
 	sourceService.SetObtainer(obtainRegistry)

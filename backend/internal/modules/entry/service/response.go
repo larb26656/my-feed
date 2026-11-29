@@ -31,7 +31,7 @@ type SubmitToPushSourceResult struct {
 }
 
 type ListEntriesResult struct {
-	Watermark  string
+	Watermark  *int64
 	Entries    []*domain.Entry
 	NextCursor *string
 }

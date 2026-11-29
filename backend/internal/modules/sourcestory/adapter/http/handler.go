@@ -42,7 +42,7 @@ func (h *Handler) acknowledge(c *gin.Context) {
 	if !httpx.BindJSON(c, &req) {
 		return
 	}
-	if err := h.svc.Acknowledge(c.Request.Context(), id, req.Watermark); err != nil {
+	if err := h.svc.Acknowledge(c.Request.Context(), id, *req.Watermark); err != nil {
 		_ = c.Error(err)
 		return
 	}

@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 test("opens the Source Feed when a Reader selects a Source Story", async () => {
-	const acknowledgments: string[] = [];
+	const acknowledgments: number[] = [];
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
@@ -38,7 +38,7 @@ test("opens the Source Feed when a Reader selects a Source Story", async () => {
 				]);
 			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
 			if (url.includes("/entries/?"))
-				return okJson([], { pageSize: 10, watermark: "snapshot" });
+				return okJson([], { pageSize: 10, watermark: 1 });
 			return okJson([]);
 		}),
 	);
@@ -76,7 +76,7 @@ test("opens the Source Feed when a Reader selects a Source Story", async () => {
 	expect(
 		await screen.findByRole("button", { name: "Actions for Quiet Source" }),
 	).toBeTruthy();
-	await waitFor(() => expect(acknowledgments).toEqual(["snapshot"]));
+	await waitFor(() => expect(acknowledgments).toEqual([1]));
 	await userEvent.click(screen.getByRole("button", { name: "Go back" }));
 	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
 });

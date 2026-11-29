@@ -66,7 +66,7 @@ func TestSourceFeedPageAndWatermarkUseOneSnapshotDuringAnInsert(t *testing.T) {
 	wrapped := snapshotRepository{Repository: readerRepo, afterBoundary: func() {
 		_, insertErr = writerRepo.CreateEntry(ctx, later)
 	}}
-	svc := service.New(wrapped, nil, reader, "test-watermark-key")
+	svc := service.New(wrapped, nil, reader)
 
 	// Act
 	page, err := svc.ListEntries(ctx, service.ListEntriesInput{
@@ -83,8 +83,8 @@ func TestSourceFeedPageAndWatermarkUseOneSnapshotDuringAnInsert(t *testing.T) {
 
 	_, err = writerRepo.CreateEntry(ctx, later)
 	require.NoError(t, err)
-	validator := service.New(readerRepo, nil, reader, "test-watermark-key")
-	boundary, err := validator.ValidateWatermark(ctx, source.ID, page.Watermark)
+	validator := service.New(readerRepo, nil, reader)
+	boundary, err := validator.ValidateWatermark(ctx, source.ID, *page.Watermark)
 	require.NoError(t, err)
 	stories, err := validator.ListRecentActivity(ctx, recorded)
 	require.NoError(t, err)

@@ -59,7 +59,7 @@ func (mr *MockActivityReaderMockRecorder) ListRecentActivity(arg0, arg1 any) *go
 }
 
 // ValidateWatermark mocks base method.
-func (m *MockActivityReader) ValidateWatermark(arg0 context.Context, arg1 uuid.UUID, arg2 string) (int64, error) {
+func (m *MockActivityReader) ValidateWatermark(arg0 context.Context, arg1 uuid.UUID, arg2 int64) (int64, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "ValidateWatermark", arg0, arg1, arg2)
 	ret0, _ := ret[0].(int64)

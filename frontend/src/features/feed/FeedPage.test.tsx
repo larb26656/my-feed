@@ -569,7 +569,7 @@ test("refreshes Source Stories with the Main Feed", async () => {
 test("acknowledges a displayed Source Feed and its successful refresh, but not a failed refresh", async () => {
 	let snapshot = 0;
 	let fail = false;
-	const acknowledged: string[] = [];
+	const acknowledged: number[] = [];
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
@@ -585,7 +585,7 @@ test("acknowledges a displayed Source Feed and its successful refresh, but not a
 			if (url.includes("/entries/?")) {
 				if (fail) return failJson(500, { message: "unavailable" });
 				snapshot++;
-				return okJson([], { pageSize: 10, watermark: `snapshot-${snapshot}` });
+				return okJson([], { pageSize: 10, watermark: snapshot });
 			}
 			return okJson([]);
 		}),
@@ -600,20 +600,18 @@ test("acknowledges a displayed Source Feed and its successful refresh, but not a
 			</FeedProvider>
 		</QueryClientProvider>,
 	);
-	await waitFor(() => expect(acknowledged).toEqual(["snapshot-1"]));
+	await waitFor(() => expect(acknowledged).toEqual([1]));
 	await client.refetchQueries({
 		predicate: (query) =>
 			query.queryKey[0] === "entries" && typeof query.queryKey[1] === "object",
 	});
-	await waitFor(() =>
-		expect(acknowledged).toEqual(["snapshot-1", "snapshot-2"]),
-	);
+	await waitFor(() => expect(acknowledged).toEqual([1, 2]));
 	fail = true;
 	await client.refetchQueries({
 		predicate: (query) =>
 			query.queryKey[0] === "entries" && typeof query.queryKey[1] === "object",
 	});
-	expect(acknowledged).toEqual(["snapshot-1", "snapshot-2"]);
+	expect(acknowledged).toEqual([1, 2]);
 });
 
 test("does not acknowledge a failed Source Feed load", async () => {

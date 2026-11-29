@@ -267,7 +267,7 @@ func (h *Handler) listEntries(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, httpx.SuccessWithMeta(items, struct {
 		httpx.CursorMeta
-		Watermark string `json:"watermark,omitempty"`
+		Watermark *int64 `json:"watermark,omitempty"`
 	}{CursorMeta: httpx.CursorMeta{PageSize: req.PageSize, NextCursor: nextCursor}, Watermark: page.Watermark}))
 }
 

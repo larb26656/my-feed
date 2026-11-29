@@ -78,7 +78,7 @@ func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra 
 	sources.SetFileStorage(filestorage.New(uploads))
 	_, err := sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
-	entries := entrysvc.New(entrysqlite.NewRepository(pool), sources, pool, "test-watermark-key")
+	entries := entrysvc.New(entrysqlite.NewRepository(pool), sources, pool)
 	router := httpx.NewRouter()
 	fetch := fetchsvc.New(fetchsqlite.NewRepository(pool), sources, nil, nil, nil, time.Minute, time.Minute)
 	sourceHandler := sourcehttp.NewHandler(
