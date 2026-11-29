@@ -40,6 +40,8 @@ export const sourceKeys = {
 		] as const,
 };
 
+export const sourceStoryKey = [...sourceKeys.all, "stories"] as const;
+
 export const entryKeys = {
 	root: ["entries"] as const,
 	list: (filters: EntryFilters) => ["entries", filters] as const,

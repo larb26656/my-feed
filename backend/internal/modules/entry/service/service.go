@@ -21,17 +21,14 @@ import (
 )
 
 type Service struct {
-	repo    repository.Repository
-	sources sourceapi.EntryReader
-	tx      database.Transactor
+	repo         repository.Repository
+	sources      sourceapi.EntryReader
+	tx           database.Transactor
+	watermarkKey string
 }
 
-func New(repo repository.Repository, sources sourceapi.EntryReader, tx ...database.Transactor) *Service {
-	s := &Service{repo: repo, sources: sources}
-	if len(tx) > 0 {
-		s.tx = tx[0]
-	}
-	return s
+func New(repo repository.Repository, sources sourceapi.EntryReader, tx database.Transactor, watermarkKey string) *Service {
+	return &Service{repo: repo, sources: sources, tx: tx, watermarkKey: watermarkKey}
 }
 
 var _ entryapi.Deletion = (*Service)(nil)
@@ -238,26 +235,25 @@ func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEn
 	if in.Criteria.SourceID == nil || in.Cursor != nil {
 		return s.listEntries(ctx, in, "")
 	}
-	var result *ListEntriesResult
-	read := func(ctx context.Context) error {
-		boundary, err := s.repo.SnapshotBoundary(ctx, *in.Criteria.SourceID)
+	sourceID := *in.Criteria.SourceID
+	var (
+		result   *ListEntriesResult
+		boundary int64
+	)
+	err := s.tx.WithinTransaction(ctx, func(ctx context.Context) error {
+		var err error
+		boundary, err = s.repo.SnapshotBoundary(ctx, sourceID)
 		if err != nil {
-			return err
+			return fmt.Errorf("read Source Feed snapshot boundary: %w", err)
 		}
 		result, err = s.listEntries(ctx, in, "")
-		if err != nil {
-			return err
-		}
-		result.Watermark = (entryapi.Watermark{SourceID: *in.Criteria.SourceID, Boundary: boundary}).Encode()
-		return nil
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
-	var err error
-	if s.tx != nil {
-		err = s.tx.WithinTransaction(ctx, read)
-	} else {
-		err = read(ctx)
-	}
-	return result, err
+	result.Watermark = s.encodeWatermark(watermark{SourceID: sourceID, Boundary: boundary})
+	return result, nil
 }
 
 func (s *Service) listEntries(ctx context.Context, in ListEntriesInput, feedMode string) (*ListEntriesResult, error) {

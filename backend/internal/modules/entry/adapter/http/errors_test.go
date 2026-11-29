@@ -23,7 +23,7 @@ func (failingSavedCountRepo) CountSavedEntries(context.Context) (int, error) {
 func TestStorageFailuresReturnAnInternalErrorWithoutLeakingDatabaseDetails(t *testing.T) {
 	// Arrange
 	router := httpx.NewRouter()
-	entryhttp.NewHandler(service.New(failingSavedCountRepo{}, nil)).RegisterRoutes(router.Group("/entries"))
+	entryhttp.NewHandler(service.New(failingSavedCountRepo{}, nil, nil, "")).RegisterRoutes(router.Group("/entries"))
 
 	// Act: request the saved count while storage is unavailable.
 	response := testkit.Request(t, router, "GET", "/entries/saved-count", nil, 500)

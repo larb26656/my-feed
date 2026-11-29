@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { failJson, okJson } from "#/lib/api/test-helpers";
+import { sourceStoryKey } from "#/lib/query-keys";
 import { FeedPage } from "./FeedPage";
 import { FeedProvider, useFeedState } from "./FeedState";
 import { SavedPage } from "./SavedPage";
@@ -524,6 +525,43 @@ test("shows recent Source Stories with links to their Source Feeds", async () =>
 	).toBe("/sources/source-1");
 });
 
+test("refreshes Source Stories with the Main Feed", async () => {
+	let storyRequests = 0;
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/source-stories")) {
+				storyRequests++;
+				return okJson(
+					storyRequests === 1 ? [] : [{ id: "new", name: "New activity" }],
+				);
+			}
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() => expect(storyRequests).toBe(1));
+
+	const tab = screen.getByRole("tab", { name: "Balanced" });
+	fireEvent.touchStart(tab, { touches: [{ clientX: 0, clientY: 0 }] });
+	fireEvent.touchMove(tab, { touches: [{ clientX: 0, clientY: 180 }] });
+	fireEvent.touchEnd(tab);
+
+	expect(
+		await screen.findByRole("link", { name: "New activity" }),
+	).toBeTruthy();
+});
+
 test("acknowledges a displayed Source Feed and its successful refresh, but not a failed refresh", async () => {
 	let snapshot = 0;
 	let fail = false;
@@ -623,9 +661,7 @@ test("hides Source Stories when no Source has unseen activity", async () => {
 			</FeedProvider>
 		</QueryClientProvider>,
 	);
-	await waitFor(() =>
-		expect(client.getQueryData(["source-stories"])).toEqual([]),
-	);
+	await waitFor(() => expect(client.getQueryData(sourceStoryKey)).toEqual([]));
 	expect(
 		screen.queryByRole("navigation", { name: "Source Stories" }),
 	).toBeNull();

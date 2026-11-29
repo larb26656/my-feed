@@ -50,7 +50,7 @@ func TestIngestionRecoversWhenAnotherWriterCreatesTheSameArticleFirst(t *testing
 	)
 
 	// Act
-	result, err := service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+	result, err := service.New(repo, sources, nil, "").IngestEntry(context.Background(), service.IngestEntryInput{
 		SourceID: sourceID, Title: "Latest metadata", Link: winner.Link,
 	})
 
@@ -123,7 +123,7 @@ func TestIngestionPropagatesStorageFailuresInsteadOfReportingSuccess(t *testing.
 			tc.setup(repo, sourceID, existing)
 
 			// Act
-			result, err := service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+			result, err := service.New(repo, sources, nil, "").IngestEntry(context.Background(), service.IngestEntryInput{
 				SourceID: sourceID, Title: "Incoming", Link: existing.Link,
 			})
 
@@ -146,7 +146,7 @@ func TestIngestLinklessEntriesAreCreatedIndependently(t *testing.T) {
 		return e, nil
 	}).Times(2)
 
-	svc := service.New(repo, sources)
+	svc := service.New(repo, sources, nil, "")
 
 	// Act
 	first, err := svc.IngestEntry(context.Background(), service.IngestEntryInput{SourceID: sourceID, Title: "First", Link: "  "})
@@ -175,7 +175,7 @@ func TestIngestionLeavesAnotherSourcesEntryUnchanged(t *testing.T) {
 	repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(existing, nil)
 
 	// Act
-	result, err := service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+	result, err := service.New(repo, sources, nil, "").IngestEntry(context.Background(), service.IngestEntryInput{
 		SourceID: incoming, Title: "Different", Link: existing.Link,
 	})
 
@@ -201,7 +201,7 @@ func TestIngestionRejectsMissingTitleEvenWhenAnotherSourceOwnsLink(t *testing.T)
 	// Domain rejects empty title before any repository call.
 
 	// Act
-	_, err = service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+	_, err = service.New(repo, sources, nil, "").IngestEntry(context.Background(), service.IngestEntryInput{
 		SourceID: incoming, Title: "  ", Link: existing.Link,
 	})
 
@@ -227,7 +227,7 @@ func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
 	)
 
 	// Act
-	result, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
+	result, err := service.New(repo, sources, nil, "").SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
 		SourceID: sourceID, Title: "Later title", Link: winner.Link, Description: "Later",
 	})
 
@@ -249,7 +249,7 @@ func TestPushSubmitRejectsWhenDestinationDeactivatesBeforeCreate(t *testing.T) {
 	// Rejected on the initial active-push check; create never runs.
 
 	// Act
-	_, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
+	_, err := service.New(repo, sources, nil, "").SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
 		SourceID: sourceID, Title: "Too late", Link: "https://example.test/race",
 	})
 
@@ -274,7 +274,7 @@ func TestPushSubmitRejectsWhenAtomicCreateSeesInactiveDestination(t *testing.T) 
 	)
 
 	// Act
-	_, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
+	_, err := service.New(repo, sources, nil, "").SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
 		SourceID: sourceID, Title: "Too late", Link: "https://example.test/race-atomic",
 	})
 
@@ -289,7 +289,7 @@ func TestListBalancedValidatesPageSizeAndWrapsRepositoryErrors(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	repo := entryrepomocks.NewMockRepository(ctrl)
 	failure := errors.New("storage unavailable")
-	svc := service.New(repo, nil)
+	svc := service.New(repo, nil, nil, "")
 
 	for _, size := range []int{-1, 0, 101} {
 		_, err := svc.ListFeed(context.Background(), service.ListFeedInput{Mode: "balanced", PageSize: size})

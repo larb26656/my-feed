@@ -99,7 +99,7 @@ func TestDeleteSourceCommitsAcrossModules(t *testing.T) {
 	del := sourcelifecycle.NewDeletion(
 		pool,
 		sourcesvc.New(sourceRepo),
-		entrysvc.New(entryRepo, sourcesvc.New(sourceRepo)),
+		entrysvc.New(entryRepo, sourcesvc.New(sourceRepo), pool, "test-watermark-key"),
 		fetchsvc.New(fetchRepo, nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval),
 	)
 	require.NoError(t, del.DeleteSource(ctx, source.ID))
@@ -171,7 +171,7 @@ func TestDeleteSourceRunsProfileImageCleanupAfterCommit(t *testing.T) {
 	del := sourcelifecycle.NewDeletion(
 		pool,
 		sourceService,
-		entrysvc.New(entrysqlite.NewRepository(pool), sourceService),
+		entrysvc.New(entrysqlite.NewRepository(pool), sourceService, pool, "test-watermark-key"),
 		fetchsvc.New(fetchsqlite.NewRepository(pool), nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval),
 	)
 	require.NoError(t, del.DeleteSource(ctx, source.ID))

@@ -9,11 +9,11 @@ import { buttonVariants } from "#/components/ui/button";
 import { useSourceActions } from "#/features/sources/useSourceActions";
 import { useEntries } from "#/hooks/queries";
 import { api } from "#/lib/api";
+import { sourceStoryKey } from "#/lib/query-keys";
 import { FeedEntries } from "./FeedEntries";
 import { FeedSort } from "./FeedSort";
 import { useFeedState } from "./FeedState";
 import { SourceHeader } from "./SourceHeader";
-import { storyKey } from "./SourceStories";
 import { useFeedSort } from "./useFeedSort";
 
 export function SourceFeedPage({ sourceId }: { sourceId: string }) {
@@ -51,7 +51,7 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ watermark }),
 		})
-			.then(() => queryClient.invalidateQueries({ queryKey: storyKey }))
+			.then(() => queryClient.invalidateQueries({ queryKey: sourceStoryKey }))
 			.catch(() => {
 				lastAcknowledged.current = "";
 			});

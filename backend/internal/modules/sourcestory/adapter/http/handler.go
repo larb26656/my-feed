@@ -11,18 +11,6 @@ import (
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 )
 
-type storyResponse struct {
-	ID             uuid.UUID `json:"id"`
-	Name           string    `json:"name"`
-	ProfileImageID string    `json:"profileImageId,omitempty"`
-}
-type acknowledgeRequest struct {
-	Watermark string `json:"watermark" binding:"required"`
-}
-type acknowledgeResponse struct {
-	Seen bool `json:"seen"`
-}
-
 type Handler struct{ svc *service.Service }
 
 func NewHandler(svc *service.Service) *Handler { return &Handler{svc: svc} }

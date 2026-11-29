@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { SourceAvatar } from "#/components/SourceAvatar";
 import { api } from "#/lib/api";
+import { sourceStoryKey } from "#/lib/query-keys";
 
 type Story = { id: string; name: string; profileImageId?: string };
-export const storyKey = ["source-stories"] as const;
 
 export function SourceStories() {
 	const { data } = useQuery({
-		queryKey: storyKey,
+		queryKey: sourceStoryKey,
 		queryFn: async () => (await api<Story[]>("/source-stories")).data,
 		refetchOnMount: "always",
 	});

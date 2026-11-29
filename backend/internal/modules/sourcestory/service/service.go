@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -32,7 +33,8 @@ func New(entries entryapi.StoryReader, sources sourceapi.Reader, seen repository
 }
 
 func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
-	entries, err := s.entries.StoryEntries(ctx, now.Add(-48*time.Hour))
+	since := now.Add(-48 * time.Hour)
+	entries, err := s.entries.StoryEntries(ctx, since)
 	if err != nil {
 		return nil, fmt.Errorf("list story entries: %w", err)
 	}
@@ -54,7 +56,7 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 		if e.PublishedAt != nil {
 			freshness = *e.PublishedAt
 		}
-		if freshness.Before(now.Add(-48 * time.Hour)) {
+		if freshness.Before(since) || freshness.After(now) {
 			continue
 		}
 		if prev, ok := latest[e.SourceID]; !ok || e.RecordedAt.After(prev) {
@@ -65,6 +67,10 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 	for id, recorded := range latest {
 		src, err := s.sources.Get(ctx, id)
 		if err != nil {
+			var appErr *apperr.AppError
+			if errors.As(err, &appErr) && appErr.Kind == apperr.KindNotFound {
+				continue
+			}
 			return nil, fmt.Errorf("get story Source: %w", err)
 		}
 		if !src.Active || (!src.Type.IsFetchable() && !src.Type.IsPush()) {
@@ -82,16 +88,9 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 }
 
 func (s *Service) Acknowledge(ctx context.Context, sourceID uuid.UUID, token string) error {
-	w, err := entryapi.DecodeWatermark(token)
-	if err != nil || w.SourceID != sourceID {
-		return apperr.InvalidInput.New("invalid Source watermark")
-	}
-	latest, err := s.entries.SnapshotBoundary(ctx, sourceID)
+	boundary, err := s.entries.ValidateWatermark(ctx, sourceID, token)
 	if err != nil {
-		return fmt.Errorf("get snapshot boundary: %w", err)
-	}
-	if w.Boundary > latest {
-		return apperr.InvalidInput.New("invalid Source watermark")
+		return fmt.Errorf("validate Source watermark: %w", err)
 	}
 	if _, err := s.sources.Get(ctx, sourceID); err != nil {
 		return fmt.Errorf("get Source: %w", err)
@@ -100,9 +99,9 @@ func (s *Service) Acknowledge(ctx context.Context, sourceID uuid.UUID, token str
 	if err != nil {
 		return fmt.Errorf("get Source seen boundary: %w", err)
 	}
-	seen := domain.Seen{Boundary: current}
-	seen.Acknowledge(w.Boundary)
-	if err := s.seen.Acknowledge(ctx, sourceID, seen.Boundary); err != nil {
+	seen := domain.NewSeen(current)
+	seen.Acknowledge(boundary)
+	if err := s.seen.Acknowledge(ctx, sourceID, seen.Boundary()); err != nil {
 		return fmt.Errorf("acknowledge Source snapshot: %w", err)
 	}
 	return nil

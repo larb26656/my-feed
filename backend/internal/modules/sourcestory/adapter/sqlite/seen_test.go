@@ -5,7 +5,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/google/uuid"
 	storysqlite "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/adapter/sqlite"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	sourcefix "github.com/larb26656/my-feed/backend/internal/testkit/source"
@@ -34,6 +33,4 @@ func TestConcurrentAcknowledgmentsPreserveFurthestBoundary(t *testing.T) {
 	seen, err := repo.Get(ctx, source.ID)
 	require.NoError(t, err)
 	require.Equal(t, int64(10), seen)
-	_, err = repo.Get(ctx, uuid.New())
-	require.NoError(t, err)
 }

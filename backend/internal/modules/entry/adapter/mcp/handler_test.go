@@ -458,7 +458,7 @@ func newEntryService(t *testing.T) (*entrysvc.Service, *sourcesvc.Service, *data
 	sources.SetSourceTypes(registry)
 	_, err = sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
-	return entrysvc.New(entrysqlite.NewRepository(pool), sources), sources, pool
+	return entrysvc.New(entrysqlite.NewRepository(pool), sources, pool, "test-watermark-key"), sources, pool
 }
 
 type saveLinkOut struct {
