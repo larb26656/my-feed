@@ -41,7 +41,7 @@ func TestFetchJobLoadsStoredConfigAndRejectsPrivateRedirect(t *testing.T) {
 	require.NoError(t, err)
 	h := newHarness(t)
 	sourceReader := sourcesvc.New(repo)
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceReader, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceReader, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	_, err = pool.Exec(`UPDATE sources SET config = ? WHERE id = ?`, `{"url":"https://new.example/feed"}`, src.ID.String())
@@ -68,7 +68,7 @@ func TestFetchJobRecordsEntriesFromStoredRSSConfig(t *testing.T) {
 	require.NoError(t, err)
 	h := newHarness(t)
 	ingest := &linkIngest{createdByLink: map[string]bool{"https://example.test/entry": true}}
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	_, err = pool.Exec(`UPDATE sources SET config = ? WHERE id = ?`, `{"url":"https://new.example/feed"}`, src.ID.String())
@@ -97,7 +97,7 @@ func TestFetchJobObtainsYouTubeEntriesThroughRegistry(t *testing.T) {
 	require.NoError(t, err)
 	h := newHarness(t)
 	ingest := &linkIngest{createdByLink: map[string]bool{"https://www.youtube.com/watch?v=video1": true}}
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	result, err := h.svc.ExecuteFetchJob(ctx, job.ID)
@@ -129,7 +129,7 @@ func TestFetchAttemptsUseConfigLoadedAtTheirStart(t *testing.T) {
 	require.NoError(t, err)
 	sourceService.SetSourceTypes(registry)
 	h := newHarness(t)
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	for range 2 {
 		job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 		require.NoError(t, err)
@@ -151,7 +151,7 @@ func TestFetchJobObtainsRegisteredTypeConfig(t *testing.T) {
 	require.NoError(t, err)
 	h := newHarness(t)
 	ingest := &linkIngest{createdByLink: map[string]bool{"https://example.test/custom": true}}
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	_, err = h.svc.ExecuteFetchJob(ctx, job.ID)

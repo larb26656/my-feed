@@ -4,7 +4,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/larb26656/my-feed/backend/internal/testkit/api"
 	"github.com/larb26656/my-feed/backend/internal/testkit/customtype"
@@ -66,7 +65,5 @@ func TestExtraSourceTypeDefinitionAppearsInCatalog(t *testing.T) {
 
 func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
 	t.Helper()
-	result := testkit.Decode[httpx.SuccessResponse[T]](t, response)
-	require.True(t, result.Success)
-	return result.Data
+	return testkit.DecodeSuccess[T](t, response)
 }

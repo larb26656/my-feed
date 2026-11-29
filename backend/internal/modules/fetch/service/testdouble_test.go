@@ -136,9 +136,7 @@ func (s *jobMem) UpdateFetchJob(_ context.Context, job *domain.FetchJob) error {
 	return nil
 }
 
-func (s *jobMem) DeleteForSource(context.Context, uuid.UUID) error { return nil }
-
-func wireJobRepo(ctrl *gomock.Controller, store *jobMem) *fetchrepomocks.MockRepository {
+func wireJobRepo(ctrl *gomock.Controller, store *jobMem, updateFn func(context.Context, *domain.FetchJob) error) *fetchrepomocks.MockRepository {
 	repo := fetchrepomocks.NewMockRepository(ctrl)
 	repo.EXPECT().CreateFetchJob(gomock.Any(), gomock.Any()).DoAndReturn(store.CreateFetchJob).AnyTimes()
 	repo.EXPECT().GetFetchJobByID(gomock.Any(), gomock.Any()).DoAndReturn(store.GetFetchJobByID).AnyTimes()
@@ -146,7 +144,11 @@ func wireJobRepo(ctrl *gomock.Controller, store *jobMem) *fetchrepomocks.MockRep
 	repo.EXPECT().GetUnfinishedFetchJobBySourceID(gomock.Any(), gomock.Any()).DoAndReturn(store.GetUnfinishedFetchJobBySourceID).AnyTimes()
 	repo.EXPECT().ListClaimableFetchJobs(gomock.Any(), gomock.Any()).DoAndReturn(store.ListClaimableFetchJobs).AnyTimes()
 	repo.EXPECT().ClaimFetchJob(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(store.ClaimFetchJob).AnyTimes()
-	repo.EXPECT().UpdateFetchJob(gomock.Any(), gomock.Any()).DoAndReturn(store.UpdateFetchJob).AnyTimes()
+	update := store.UpdateFetchJob
+	if updateFn != nil {
+		update = updateFn
+	}
+	repo.EXPECT().UpdateFetchJob(gomock.Any(), gomock.Any()).DoAndReturn(update).AnyTimes()
 	repo.EXPECT().DeleteForSource(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	return repo
 }
@@ -314,7 +316,7 @@ func newHarness(t *testing.T) *harness {
 	ingest := &ingestRecorder{sources: sources, createdByLink: make(map[string]bool)}
 	clock := &fixedClock{now: time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)}
 	svc := service.New(
-		wireJobRepo(ctrl, jobs),
+		wireJobRepo(ctrl, jobs, nil),
 		wireSourceReader(ctrl, sources),
 		wireObtain(ctrl, obtain),
 		wireIngester(ctrl, ingest),
@@ -337,6 +339,19 @@ func seedActiveRSS(sources *sourceMem) uuid.UUID {
 	id := uuid.New()
 	sources.seedActiveFetchable(id, "https://example.com/feed.xml")
 	return id
+}
+
+// newValidationHarness builds a fetch service with gomock stubs instead of the full in-memory job store.
+func newValidationHarness(t *testing.T, setup func(reader *sourceapimocks.MockReader, repo *fetchrepomocks.MockRepository)) *service.Service {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+	reader := sourceapimocks.NewMockReader(ctrl)
+	repo := fetchrepomocks.NewMockRepository(ctrl)
+	if setup != nil {
+		setup(reader, repo)
+	}
+	clock := &fixedClock{now: time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)}
+	return service.New(repo, reader, nil, nil, clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 }
 
 func requireObtainCalls(t *testing.T, rec *obtainRecorder, want int) {

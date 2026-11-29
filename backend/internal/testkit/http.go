@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/stretchr/testify/require"
 )
 
@@ -43,4 +44,20 @@ func Decode[T any](t testing.TB, response *httptest.ResponseRecorder) T {
 	var result T
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result), response.Body.String())
 	return result
+}
+
+// DecodeSuccess unwraps a successful JSON API envelope.
+func DecodeSuccess[T any](t testing.TB, response *httptest.ResponseRecorder) T {
+	t.Helper()
+	result := Decode[httpx.SuccessResponse[T]](t, response)
+	require.True(t, result.Success)
+	return result.Data
+}
+
+// DecodeFailure unwraps a failed JSON API envelope.
+func DecodeFailure(t testing.TB, response *httptest.ResponseRecorder) httpx.ErrorBody {
+	t.Helper()
+	result := Decode[httpx.ErrorResponse](t, response)
+	require.False(t, result.Success)
+	return result.Error
 }

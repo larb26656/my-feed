@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	fetchsqlite "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/sqlite"
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
@@ -48,8 +49,13 @@ func createYouTubeSource(t *testing.T, router http.Handler, name, channelID stri
 
 func finishPendingJobForSource(t *testing.T, pool *database.Pool, sourceID string) {
 	t.Helper()
-	_, err := pool.ExecContext(context.Background(), `UPDATE fetch_jobs SET status='succeeded' WHERE source_id=? AND status='pending'`, sourceID)
+	repo := fetchsqlite.NewRepository(pool)
+	id, err := uuid.Parse(sourceID)
 	require.NoError(t, err)
+	job, err := repo.GetUnfinishedFetchJobBySourceID(context.Background(), id)
+	require.NoError(t, err)
+	require.NoError(t, job.FailPending())
+	require.NoError(t, repo.UpdateFetchJob(context.Background(), job))
 }
 
 func TestCreatingManualFetchJobReturnsPendingJob(t *testing.T) {
@@ -223,14 +229,10 @@ func decodeFetchJobPage(t *testing.T, response *httptest.ResponseRecorder) fetch
 
 func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
 	t.Helper()
-	result := testkit.Decode[httpx.SuccessResponse[T]](t, response)
-	require.True(t, result.Success)
-	return result.Data
+	return testkit.DecodeSuccess[T](t, response)
 }
 
 func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
 	t.Helper()
-	result := testkit.Decode[httpx.ErrorResponse](t, response)
-	require.False(t, result.Success)
-	return result.Error
+	return testkit.DecodeFailure(t, response)
 }

@@ -152,14 +152,10 @@ type logoutData struct {
 
 func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
 	t.Helper()
-	body := testkit.Decode[httpx.SuccessResponse[T]](t, response)
-	require.True(t, body.Success)
-	return body.Data
+	return testkit.DecodeSuccess[T](t, response)
 }
 
 func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
 	t.Helper()
-	body := testkit.Decode[httpx.ErrorResponse](t, response)
-	require.False(t, body.Success)
-	return body.Error
+	return testkit.DecodeFailure(t, response)
 }

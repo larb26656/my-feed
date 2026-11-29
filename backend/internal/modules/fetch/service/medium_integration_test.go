@@ -46,7 +46,7 @@ func TestFetchJobObtainsMediumEntriesFromStoredConfig(t *testing.T) {
 
 	h := newHarness(t)
 	ingest := &linkIngest{createdByLink: map[string]bool{"https://medium.com/@alice/story": true}}
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 
 	// Act
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
@@ -96,7 +96,7 @@ func TestFetchJobObtainsMediumPublicationEntriesFromStoredConfig(t *testing.T) {
 
 	h := newHarness(t)
 	ingest := &linkIngest{createdByLink: map[string]bool{"https://medium.com/alice/story": true}}
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 
 	// Act
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
@@ -146,7 +146,7 @@ func TestFetchJobRejectsMediumCustomDomainRedirect(t *testing.T) {
 	require.NoError(t, err)
 
 	h := newHarness(t)
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 
@@ -203,7 +203,7 @@ func TestMediumAndRSSSameFeedURLHaveSeparateEntryIdentity(t *testing.T) {
 
 	ingest := &perSourceIngest{seen: map[string]bool{}}
 	h := newHarness(t)
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 
 	// Act
 	for _, id := range []uuid.UUID{mediumSrc.ID, rssSrc.ID} {

@@ -12,9 +12,10 @@ import (
 
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/runtime"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/domain"
-	"github.com/larb26656/my-feed/backend/internal/modules/fetch/repository/mocks"
+	fetchrepomocks "github.com/larb26656/my-feed/backend/internal/modules/fetch/repository/mocks"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
+	sourceapimocks "github.com/larb26656/my-feed/backend/internal/modules/source/api/mocks"
 	obtainapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
@@ -91,9 +92,9 @@ func TestScheduleRoundExcludesDeactivatedAndManualSources(t *testing.T) {
 }
 
 func TestScheduleIntervalDefaultsToFifteenMinutes(t *testing.T) {
-	h := newHarness(t)
-	require.Equal(t, 15*time.Minute, h.svc.ScheduleInterval())
-	require.Equal(t, service.DefaultScheduleInterval, h.svc.ScheduleInterval())
+	svc := newValidationHarness(t, nil)
+	require.Equal(t, 15*time.Minute, svc.ScheduleInterval())
+	require.Equal(t, service.DefaultScheduleInterval, svc.ScheduleInterval())
 }
 
 func TestCreateManualFetchJobStartsPending(t *testing.T) {
@@ -178,11 +179,16 @@ func TestCreateManualFetchJobAllowedAfterTerminalJob(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsManualSource(t *testing.T) {
-	h := newHarness(t)
 	manualID := uuid.New()
-	h.sources.seed(manualID, sourceapi.SourceTypeManual, true, "")
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), manualID).Return(&sourceapi.SourceRef{
+			ID:     manualID,
+			Type:   sourceapi.SourceTypeManual,
+			Active: true,
+		}, nil)
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), manualID)
+	_, err := svc.CreateManualFetchJob(context.Background(), manualID)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -190,11 +196,16 @@ func TestCreateManualFetchJobRejectsManualSource(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsPushSource(t *testing.T) {
-	h := newHarness(t)
 	pushID := uuid.New()
-	h.sources.seed(pushID, sourceapi.SourceTypePush, true, "")
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), pushID).Return(&sourceapi.SourceRef{
+			ID:     pushID,
+			Type:   sourceapi.SourceTypePush,
+			Active: true,
+		}, nil)
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), pushID)
+	_, err := svc.CreateManualFetchJob(context.Background(), pushID)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -217,9 +228,12 @@ func TestScheduleRoundExcludesPushSources(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsMissingSource(t *testing.T) {
-	h := newHarness(t)
+	missing := uuid.New()
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), missing).Return(nil, apperr.ResourceNotFound.New("source not found"))
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), uuid.New())
+	_, err := svc.CreateManualFetchJob(context.Background(), missing)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -227,11 +241,17 @@ func TestCreateManualFetchJobRejectsMissingSource(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsDeactivatedSource(t *testing.T) {
-	h := newHarness(t)
 	sourceID := uuid.New()
-	h.sources.seed(sourceID, sourceapi.SourceTypeRSS, false, "https://example.com/feed.xml")
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), sourceID).Return(&sourceapi.SourceRef{
+			ID:     sourceID,
+			Type:   sourceapi.SourceTypeRSS,
+			Active: false,
+			RSSURL: "https://example.com/feed.xml",
+		}, nil)
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
+	_, err := svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -649,7 +669,7 @@ func TestExecutorTimeoutReleasesSlotForAnotherJob(t *testing.T) {
 	require.NoError(t, err)
 	block := &blockingObtain{started: make(chan struct{}, 2), release: make(chan struct{})}
 	svc := service.New(
-		wireJobRepo(h.ctrl, h.jobs),
+		wireJobRepo(h.ctrl, h.jobs, nil),
 		wireSourceReader(h.ctrl, h.sources),
 		block,
 		wireIngester(h.ctrl, h.ingest),
@@ -685,7 +705,7 @@ func TestExecutorShutdownWaitsForRunningAttempt(t *testing.T) {
 	require.NoError(t, err)
 	block := &blockingObtain{started: make(chan struct{}, 1), release: make(chan struct{})}
 	svc := service.New(
-		wireJobRepo(h.ctrl, h.jobs),
+		wireJobRepo(h.ctrl, h.jobs, nil),
 		wireSourceReader(h.ctrl, h.sources),
 		block,
 		wireIngester(h.ctrl, h.ingest),
@@ -725,7 +745,7 @@ func TestShutdownInterruptionRemainsRunningForRecovery(t *testing.T) {
 	require.NoError(t, err)
 	block := &blockingObtain{started: make(chan struct{}, 1), release: make(chan struct{})}
 	svc := service.New(
-		wireJobRepo(h.ctrl, h.jobs),
+		wireJobRepo(h.ctrl, h.jobs, nil),
 		wireSourceReader(h.ctrl, h.sources),
 		block,
 		wireIngester(h.ctrl, h.ingest),
@@ -761,21 +781,13 @@ func TestTimeoutDuringSuccessUpdateSchedulesRetry(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	repo := mocks.NewMockRepository(h.ctrl)
-	repo.EXPECT().CreateFetchJob(gomock.Any(), gomock.Any()).DoAndReturn(h.jobs.CreateFetchJob).AnyTimes()
-	repo.EXPECT().GetFetchJobByID(gomock.Any(), gomock.Any()).DoAndReturn(h.jobs.GetFetchJobByID).AnyTimes()
-	repo.EXPECT().ListFetchJobs(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(h.jobs.ListFetchJobs).AnyTimes()
-	repo.EXPECT().GetUnfinishedFetchJobBySourceID(gomock.Any(), gomock.Any()).DoAndReturn(h.jobs.GetUnfinishedFetchJobBySourceID).AnyTimes()
-	repo.EXPECT().ListClaimableFetchJobs(gomock.Any(), gomock.Any()).DoAndReturn(h.jobs.ListClaimableFetchJobs).AnyTimes()
-	repo.EXPECT().ClaimFetchJob(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(h.jobs.ClaimFetchJob).AnyTimes()
-	repo.EXPECT().DeleteForSource(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	repo.EXPECT().UpdateFetchJob(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, job *domain.FetchJob) error {
+	repo := wireJobRepo(h.ctrl, h.jobs, func(_ context.Context, job *domain.FetchJob) error {
 		if job.Status == domain.StatusSucceeded {
 			cancel()
 			return context.Canceled
 		}
 		return h.jobs.UpdateFetchJob(context.Background(), job)
-	}).AnyTimes()
+	})
 
 	svc := service.New(
 		repo,

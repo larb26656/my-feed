@@ -2,7 +2,6 @@ package sqlite
 
 import (
 	"context"
-	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -10,9 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/modules/auth/domain"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
 )
 
 func fixedAuthTime() time.Time {
@@ -87,7 +86,7 @@ func TestSQLiteRevokeSessionPersistsRevokedAt(t *testing.T) {
 	require.Equal(t, revoked.UnixNano(), got.RevokedAt.UnixNano())
 }
 
-func TestSQLiteRevokeSessionIsIdempotentWhenAlreadyRevokedOrMissing(t *testing.T) {
+func TestSQLiteRevokeSessionIsIdempotentWhenAlreadyRevoked(t *testing.T) {
 	// Arrange
 	repo, ctx := authRepository(t)
 	now := fixedAuthTime()
@@ -95,16 +94,22 @@ func TestSQLiteRevokeSessionIsIdempotentWhenAlreadyRevokedOrMissing(t *testing.T
 	session.Revoke(now.Add(time.Minute))
 	require.NoError(t, repo.RevokeSession(ctx, session))
 
-	// Act: second revoke on same session
+	// Act
 	err := repo.RevokeSession(ctx, session)
 
 	// Assert
 	require.NoError(t, err)
+}
 
-	// Act: revoke unknown session id
+func TestSQLiteRevokeSessionIsIdempotentWhenSessionMissing(t *testing.T) {
+	// Arrange
+	repo, ctx := authRepository(t)
+	now := fixedAuthTime()
 	unknown := domain.NewSession(now)
 	unknown.Revoke(now)
-	err = repo.RevokeSession(ctx, unknown)
+
+	// Act
+	err := repo.RevokeSession(ctx, unknown)
 
 	// Assert
 	require.NoError(t, err)
@@ -235,13 +240,12 @@ func TestSQLiteMarkRefreshTokenReplacedReturnsConflictWhenAlreadyReplaced(t *tes
 
 func TestSQLiteAuthStateSurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 	// Arrange
-	path := filepath.Join(t.TempDir(), "auth.db")
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-	testkit.Migrate(t, db)
-	repo := NewRepository(db)
 	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "auth.db")
+	pool, err := database.NewPool(ctx, path)
+	require.NoError(t, err)
+	testkit.Migrate(t, pool.DB)
+	repo := NewRepository(pool)
 	created := fixedAuthTime()
 	revoked := created.Add(2 * time.Hour)
 	session := domain.NewSession(created)
@@ -250,13 +254,14 @@ func TestSQLiteAuthStateSurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 	require.NoError(t, repo.RevokeSession(ctx, session))
 	token := domain.NewRefreshToken(session.ID, "reopen-hash", created.Add(24*time.Hour), created)
 	require.NoError(t, repo.CreateRefreshToken(ctx, token))
-	require.NoError(t, db.Close())
+	require.NoError(t, pool.Close())
 
 	// Act
-	db, err = sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
+	pool, err = database.NewPool(ctx, path)
 	require.NoError(t, err)
-	gotSession, err := NewRepository(db).GetSession(ctx, session.ID)
-	gotToken, errToken := NewRepository(db).GetRefreshTokenByHash(ctx, token.TokenHash)
+	t.Cleanup(func() { require.NoError(t, pool.Close()) })
+	gotSession, err := NewRepository(pool).GetSession(ctx, session.ID)
+	gotToken, errToken := NewRepository(pool).GetRefreshTokenByHash(ctx, token.TokenHash)
 
 	// Assert
 	require.NoError(t, err)
