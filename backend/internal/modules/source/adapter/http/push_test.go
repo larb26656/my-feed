@@ -1,7 +1,11 @@
 package http_test
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
@@ -97,19 +101,25 @@ func TestPreviewRejectsPushSource(t *testing.T) {
 	require.Equal(t, "preview is only available for fetchable sources", failure.Message)
 }
 
-func TestPushSourceRejectsProfileImageChange(t *testing.T) {
+func TestPushSourceAllowsProfileImageChange(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	src := createPushSource(t, router, "Workflow")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
 
 	// Act
-	put := decodeFailure(t, testkit.Request(t, router, "PUT", path, []byte{0x89, 0x50, 0x4e, 0x47}, 409))
-	del := decodeFailure(t, testkit.Request(t, router, "DELETE", path, nil, 409))
+	upload := httptest.NewRecorder()
+	router.ServeHTTP(upload, httptest.NewRequest("PUT", path, bytes.NewReader(buf.Bytes())))
+	removed := httptest.NewRecorder()
+	router.ServeHTTP(removed, httptest.NewRequest("DELETE", path, nil))
 
 	// Assert
-	require.Equal(t, "PUSH_SOURCE_IMMUTABLE", put.Code)
-	require.Equal(t, "PUSH_SOURCE_IMMUTABLE", del.Code)
+	require.Equal(t, 200, upload.Code, upload.Body.String())
+	require.Contains(t, upload.Body.String(), `"profileImageId":"`)
+	require.Equal(t, 200, removed.Code, removed.Body.String())
+	require.NotContains(t, removed.Body.String(), `"profileImageId":"`)
 }
 
 func TestManualSourceRemainsImmutableAlongsidePush(t *testing.T) {

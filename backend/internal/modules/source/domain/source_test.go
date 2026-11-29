@@ -312,7 +312,7 @@ func TestRenamingPushSourcePreservesIdentityKey(t *testing.T) {
 	require.Equal(t, "Renamed", source.Name)
 }
 
-func TestPushSourcesCannotHaveProfileImages(t *testing.T) {
+func TestPushSourcesCanHaveProfileImages(t *testing.T) {
 	// Arrange
 	source, err := domain.NewFetchableSource("Workflow", domain.TypePush, map[string]any{}, "key-1")
 	require.NoError(t, err)
@@ -321,8 +321,6 @@ func TestPushSourcesCannotHaveProfileImages(t *testing.T) {
 	err = source.SetProfileImage("img-1")
 
 	// Assert
-	var failure *apperr.AppError
-	require.ErrorAs(t, err, &failure)
-	require.Equal(t, domain.ErrPushSourceImmutable.Code, failure.Code)
-	require.Empty(t, source.ProfileImageID)
+	require.NoError(t, err)
+	require.Equal(t, "img-1", source.ProfileImageID)
 }

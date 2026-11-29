@@ -310,7 +310,7 @@ export function SourceDialog({
 					id: editing?.id,
 					includeConfig: configChanged,
 				}));
-			if (!editing && selectedType !== "push" && (cropState.image || created)) {
+			if (!editing && (cropState.image || created)) {
 				setCreated(source);
 				sourceCreated = true;
 				if (!cropState.image)
@@ -357,7 +357,7 @@ export function SourceDialog({
 					onSubmit={form.handleSubmit((values) => void save(values))}
 					noValidate
 				>
-					{!editing && selectedType !== "push" && (
+					{!editing && (
 						<ImageCropPicker
 							state={cropState}
 							disabled={pending}

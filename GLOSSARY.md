@@ -45,7 +45,7 @@ A Source that follows one Medium Profile by username or one Medium Publication b
 A Source that follows one tag or one account on DEV.to. An account can be an individual or an organization and is selected by username.
 
 **Source Profile Image**:
-An optional image chosen by the reader to represent a fetchable Source, whether active or deactivated. The manual Source cannot have a Source Profile Image.
+An optional image chosen by the reader to represent a fetchable Source or Push Source, whether active or deactivated. The manual Source cannot have a Source Profile Image.
 _Avoid_: thumbnail (for a Source)
 
 **Saved**:

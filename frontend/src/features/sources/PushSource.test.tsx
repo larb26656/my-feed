@@ -118,6 +118,7 @@ test("creates a Push Source without Test fetch and empty config", async () => {
 	await user.click(await screen.findByRole("button", { name: "Add Source" }));
 	await user.click(screen.getByRole("radio", { name: "Push" }));
 	expect(screen.queryByRole("button", { name: "Test fetch" })).toBeNull();
+	expect(screen.getByLabelText("Choose image")).toBeTruthy();
 	await user.type(screen.getByLabelText("Source name"), "Daily news");
 	await user.click(screen.getByRole("button", { name: "Save source" }));
 	await waitFor(() => {

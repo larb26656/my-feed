@@ -74,12 +74,10 @@ export function SourceActions({
 							Copy Source ID
 						</DropdownMenuItem>
 					)}
-					{source.type !== "push" && (
-						<DropdownMenuItem onClick={() => onImage(source)}>
-							<Camera />
-							Change profile image
-						</DropdownMenuItem>
-					)}
+					<DropdownMenuItem onClick={() => onImage(source)}>
+						<Camera />
+						Change profile image
+					</DropdownMenuItem>
 					<DropdownMenuItem
 						disabled={activationPending}
 						onClick={() => onToggleActive(source)}
