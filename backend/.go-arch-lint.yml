@@ -23,7 +23,8 @@ deps:
   platform:
     mayDependOn: [platform]
   api:
-    mayDependOn: [api, platform]
+    # Same-module api may wrap domain helpers; public types stay defined in api.
+    mayDependOn: [api, domain, platform]
   domain:
     mayDependOn: [domain, platform]
   repository:

@@ -4,28 +4,30 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+
+	"github.com/larb26656/my-feed/backend/internal/modules/source/domain"
 )
 
 // SourceType is the type of a Source exposed by Reader.
 type SourceType string
 
 const (
-	SourceTypeRSS     SourceType = "rss"
-	SourceTypeYouTube SourceType = "youtube"
-	SourceTypeMedium  SourceType = "medium"
-	SourceTypeBluesky SourceType = "bluesky"
-	SourceTypePush    SourceType = "push"
-	SourceTypeManual  SourceType = "manual"
+	SourceTypeRSS     SourceType = SourceType(domain.TypeRSS)
+	SourceTypeYouTube SourceType = SourceType(domain.TypeYouTube)
+	SourceTypeMedium  SourceType = SourceType(domain.TypeMedium)
+	SourceTypeBluesky SourceType = SourceType(domain.TypeBluesky)
+	SourceTypePush    SourceType = SourceType(domain.TypePush)
+	SourceTypeManual  SourceType = SourceType(domain.TypeManual)
 )
 
 // IsPush reports whether this is the fixed Push Source Type.
 func (t SourceType) IsPush() bool {
-	return t == SourceTypePush
+	return domain.Type(t).IsPush()
 }
 
 // IsFetchable reports whether Sources of this type participate in Fetch Jobs.
 func (t SourceType) IsFetchable() bool {
-	return t != SourceTypeManual && !t.IsPush() && t != ""
+	return domain.Type(t).IsFetchable()
 }
 
 // SourceRef is the Source data exposed to other modules.
