@@ -11,10 +11,14 @@ import (
 )
 
 // Module provides the type registry as Catalog/Preparer/Obtainer.
+// Concrete *typesvc.Registry stays private; peers resolve the api interfaces.
 // The composition root must Provide []typeapi.Definition.
 var Module = fx.Module("sourcetype",
 	fx.Provide(
 		provideRegistry,
+		fx.Private,
+	),
+	fx.Provide(
 		fx.Annotate(bindCatalog, fx.As(new(typeapi.Catalog))),
 		fx.Annotate(bindPreparer, fx.As(new(typeapi.Preparer))),
 		fx.Annotate(bindObtainer, fx.As(new(typeapi.Obtainer))),

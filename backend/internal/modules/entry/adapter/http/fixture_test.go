@@ -15,25 +15,35 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/testkit/fxtest"
 )
 
-// newApp composes Entry + Source HTTP for module fixtures: temp DB, open API
-// groups. Auth middleware and fetch workers stay off. Pass
-// fxtest.HarnessDefinitions once when replacing the empty platform catalog.
+// newApp composes Entry HTTP with Source providers and Saved Links seed.
+// Auth middleware, Fetch Module, and Source HTTP stay off unless opts add them.
 func newApp(t testing.TB, opts ...fx.Option) *fxtest.App {
 	t.Helper()
 	return fxtest.NewApp(t, append([]fx.Option{
-		fxtest.FetchConfig(),
 		filefx.Module,
 		sourcetypefx.Module,
 		sourcefx.Module,
+		sourcefx.EnsureSavedLinks,
 		entryfx.Module,
-		fetchfx.Module,
-		sourcelifecyclefx.Module,
-		sourcefx.HTTP,
 		entryfx.HTTP,
 	}, opts...)...)
 }
 
+// withSourceHTTP opts into Source HTTP plus the Fetch providers sourcelifecycle
+// needs. Fetch workers stay off.
+func withSourceHTTP() fx.Option {
+	return fx.Options(
+		fxtest.FetchConfig(),
+		fetchfx.Module,
+		sourcelifecyclefx.Module,
+		sourcefx.HTTP,
+	)
+}
+
+// newRouter is the Entry handler convenience that also mounts Source HTTP for
+// Arrange (create/list Sources). Scenarios that only need Entry routes should
+// call newApp directly.
 func newRouter(t testing.TB, opts ...fx.Option) *gin.Engine {
 	t.Helper()
-	return newApp(t, append([]fx.Option{fxtest.HarnessDefinitions()}, opts...)...).Engine()
+	return newApp(t, append([]fx.Option{fxtest.HarnessDefinitions(), withSourceHTTP()}, opts...)...).Engine()
 }

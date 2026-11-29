@@ -33,6 +33,7 @@ func newEntryMCP(t testing.TB) (*database.Pool, *mcp.ClientSession) {
 		filefx.Module,
 		sourcetypefx.Module,
 		sourcefx.Module,
+		sourcefx.EnsureSavedLinks,
 		entryfx.Module,
 		entryfx.MCP,
 		fx.Populate(&server),

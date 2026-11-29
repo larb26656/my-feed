@@ -27,6 +27,7 @@ func newApp(t testing.TB, opts ...fx.Option) *fxtest.App {
 		filefx.Module,
 		sourcetypefx.Module,
 		sourcefx.Module,
+		sourcefx.EnsureSavedLinks,
 		entryfx.Module,
 		fetchfx.Module,
 		sourcelifecyclefx.Module,

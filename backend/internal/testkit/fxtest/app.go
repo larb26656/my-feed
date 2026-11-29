@@ -6,7 +6,6 @@
 package fxtest
 
 import (
-	"context"
 	"database/sql"
 	"path/filepath"
 	"testing"
@@ -22,6 +21,7 @@ import (
 	typeapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	sourcetypefx "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/fx"
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
+	databasefx "github.com/larb26656/my-feed/backend/internal/platform/database/fx"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	httpfx "github.com/larb26656/my-feed/backend/internal/platform/http/fx"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
@@ -90,24 +90,20 @@ func PoCGraph() []fx.Option {
 }
 
 func platform(t testing.TB) fx.Option {
+	path := filepath.Join(t.TempDir(), "test.db")
 	return fx.Options(
+		fx.Supply(databasefx.Path(path)),
+		databasefx.Module,
+		// Decorate so migrations finish before any consumer (including seed Invokes) sees the pool.
+		fx.Decorate(func(pool *database.Pool) *database.Pool {
+			testkit.Migrate(t, pool.DB)
+			return pool
+		}),
 		fx.Provide(
-			func() *database.Pool {
-				pool, err := database.NewPool(context.Background(), filepath.Join(t.TempDir(), "test.db"))
-				require.NoError(t, err)
-				testkit.Migrate(t, pool.DB)
-				return pool
-			},
-			fx.Annotate(func(p *database.Pool) database.Transactor { return p }, fx.As(new(database.Transactor))),
 			httpx.NewRouter,
 			func() filefx.UploadsDir { return filefx.UploadsDir(t.TempDir()) },
 			func() []typeapi.Definition { return nil },
 		),
 		httpfx.OpenAPIGroups,
-		fx.Invoke(func(lc fx.Lifecycle, pool *database.Pool) {
-			lc.Append(fx.Hook{
-				OnStop: func(context.Context) error { return pool.Close() },
-			})
-		}),
 	)
 }

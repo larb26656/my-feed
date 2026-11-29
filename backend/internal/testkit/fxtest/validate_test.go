@@ -11,7 +11,9 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	sourcefx "github.com/larb26656/my-feed/backend/internal/modules/source/fx"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
+	typeapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	sourcetypefx "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/fx"
+	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
 	"github.com/larb26656/my-feed/backend/internal/testkit/fxtest"
 )
 
@@ -41,4 +43,15 @@ func TestPoCGraphDoesNotRequireFetch(t *testing.T) {
 		entryfx.Module,
 		entryfx.HTTP,
 	))
+}
+
+func TestSourcetypeExportsCatalogNotConcreteRegistry(t *testing.T) {
+	require.NoError(t, fx.ValidateApp(append(fxtest.PoCGraph(),
+		fx.Invoke(func(typeapi.Catalog) {}),
+	)...))
+
+	err := fx.ValidateApp(append(fxtest.PoCGraph(),
+		fx.Invoke(func(*typesvc.Registry) {}),
+	)...)
+	require.Error(t, err)
 }

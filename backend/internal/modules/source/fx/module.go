@@ -25,10 +25,14 @@ import (
 const CoreTag = `name:"sourceCore"`
 
 // Module provides Source persistence and Reader/EntryReader bindings without
-// mounting HTTP or registering MCP tools. Concrete *sourcesvc.Service stays
-// private; peers resolve sourceapi.EntryReader (and Reader) instead.
+// mounting HTTP, registering MCP tools, or seeding Saved Links. Concrete
+// *sourcesvc.Service stays private; peers resolve sourceapi.EntryReader (and
+// Reader) instead.
 //
 // Preparer, Obtainer, and Storage come from sourcetype and file modules.
+// DeletionSourceReader stays a distinct CoreTag binding so sourcelifecycle
+// Preview can take a tagged port without exporting *sourcesvc.Service or
+// retagging the public Reader.
 var Module = fx.Module("source",
 	fx.Provide(
 		fx.Annotate(provideRepository, fx.As(new(repository.Repository))),
@@ -43,8 +47,15 @@ var Module = fx.Module("source",
 		fx.Annotate(bindDeletionSourceReader, fx.As(new(sourceapi.DeletionSourceReader)), fx.ResultTags(CoreTag)),
 		sourcehttp.NewHandler,
 		provideMCPRegistrar,
+		provideSavedLinksSeeder,
 	),
-	fx.Invoke(ensureSavedLinks),
+)
+
+// EnsureSavedLinks seeds the system manual Source at start. Include explicitly;
+// registering Module alone does not seed. Production and fixtures that need
+// Saved Links (save-link, list Sources on empty DB) opt in.
+var EnsureSavedLinks = fx.Module("source.ensure_saved_links",
+	fx.Invoke(runSavedLinksSeeder),
 )
 
 // HTTP mounts Source routes on the shared API group. Include explicitly;
@@ -62,6 +73,11 @@ var MCP = fx.Module("source.mcp",
 // MCPRegistrar captures private Source service for tool registration.
 type MCPRegistrar struct {
 	register func(*mcp.Server)
+}
+
+// SavedLinksSeeder captures private Source service for optional startup seeding.
+type SavedLinksSeeder struct {
+	ensure func(context.Context) error
 }
 
 func provideRepository(pool *database.Pool) *sourcesqlite.Repository {
@@ -82,9 +98,15 @@ func provideMCPRegistrar(s *sourcesvc.Service) MCPRegistrar {
 	}}
 }
 
-func ensureSavedLinks(s *sourcesvc.Service) error {
-	_, err := s.EnsureSavedLinks(context.Background())
-	return err
+func provideSavedLinksSeeder(s *sourcesvc.Service) SavedLinksSeeder {
+	return SavedLinksSeeder{ensure: func(ctx context.Context) error {
+		_, err := s.EnsureSavedLinks(ctx)
+		return err
+	}}
+}
+
+func runSavedLinksSeeder(s SavedLinksSeeder) error {
+	return s.ensure(context.Background())
 }
 
 func registerHTTP(h *sourcehttp.Handler, api httpfx.APIRoutes) {

@@ -680,7 +680,7 @@ type clockedEntries struct {
 
 func arrangeIndependentEntryClocks(t *testing.T) clockedEntries {
 	t.Helper()
-	app := newApp(t, fxtest.HarnessDefinitions())
+	app := newApp(t, fxtest.HarnessDefinitions(), withSourceHTTP())
 	router, db := app.Engine(), app.DB()
 	sources := testkit.DecodeSuccess[[]struct {
 		ID, Type string
