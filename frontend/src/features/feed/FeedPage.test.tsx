@@ -521,3 +521,83 @@ test("shows recent Source Stories with links to their Source Feeds", async () =>
 		await screen.findByRole("link", { name: "Quiet Source" }),
 	).toBeTruthy();
 });
+
+test("acknowledges a displayed Source Feed and its successful refresh, but not a failed refresh", async () => {
+	let snapshot = 0;
+	let fail = false;
+	const acknowledged: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/seen")) {
+				acknowledged.push(JSON.parse(String(init?.body)).watermark);
+				return okJson({ seen: true });
+			}
+			if (url.includes("/sources/"))
+				return okJson([
+					{ id: "news", name: "News", type: "rss", active: true },
+				]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			if (url.includes("/entries/?")) {
+				if (fail) return failJson(500, { message: "unavailable" });
+				snapshot++;
+				return okJson([], { pageSize: 10, watermark: `snapshot-${snapshot}` });
+			}
+			return okJson([]);
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<SourceFeedPage sourceId="news" />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() => expect(acknowledged).toEqual(["snapshot-1"]));
+	await client.refetchQueries({
+		predicate: (query) =>
+			query.queryKey[0] === "entries" && typeof query.queryKey[1] === "object",
+	});
+	await waitFor(() =>
+		expect(acknowledged).toEqual(["snapshot-1", "snapshot-2"]),
+	);
+	fail = true;
+	await client.refetchQueries({
+		predicate: (query) =>
+			query.queryKey[0] === "entries" && typeof query.queryKey[1] === "object",
+	});
+	expect(acknowledged).toEqual(["snapshot-1", "snapshot-2"]);
+});
+
+test("does not acknowledge a failed Source Feed load", async () => {
+	const acknowledgments: string[] = [];
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/seen")) acknowledgments.push(url);
+			if (url.includes("/sources/"))
+				return okJson([
+					{ id: "news", name: "News", type: "rss", active: true },
+				]);
+			if (url.includes("/entries/?"))
+				return failJson(500, { message: "unavailable" });
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([]);
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<SourceFeedPage sourceId="news" />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await screen.findByRole("button", { name: "Try again" });
+	expect(acknowledgments).toEqual([]);
+});

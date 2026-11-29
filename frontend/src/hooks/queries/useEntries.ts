@@ -9,9 +9,10 @@ import type { Entry, EntryFilters, EntryPage } from "#/features/feed/types";
 import { api } from "#/lib/api";
 import { entryKeys } from "#/lib/query-keys";
 
-export function useEntries(filters: EntryFilters) {
+export function useEntries(filters: EntryFilters, refetchOnMount = false) {
 	return useInfiniteQuery({
 		queryKey: entryKeys.list(filters),
+		refetchOnMount: refetchOnMount ? "always" : undefined,
 		initialPageParam: null as string | null,
 		queryFn: async ({ pageParam }): Promise<EntryPage> => {
 			const params = new URLSearchParams({

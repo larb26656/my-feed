@@ -17,15 +17,21 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type Service struct {
 	repo    repository.Repository
 	sources sourceapi.EntryReader
+	tx      database.Transactor
 }
 
-func New(repo repository.Repository, sources sourceapi.EntryReader) *Service {
-	return &Service{repo: repo, sources: sources}
+func New(repo repository.Repository, sources sourceapi.EntryReader, tx ...database.Transactor) *Service {
+	s := &Service{repo: repo, sources: sources}
+	if len(tx) > 0 {
+		s.tx = tx[0]
+	}
+	return s
 }
 
 var _ entryapi.Deletion = (*Service)(nil)
@@ -229,7 +235,29 @@ func (s *Service) ReplaceEntryBody(ctx context.Context, in ReplaceEntryBodyInput
 const DefaultEntryPageSize = 20
 
 func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEntriesResult, error) {
-	return s.listEntries(ctx, in, "")
+	if in.Criteria.SourceID == nil || in.Cursor != nil {
+		return s.listEntries(ctx, in, "")
+	}
+	var result *ListEntriesResult
+	read := func(ctx context.Context) error {
+		boundary, err := s.repo.SnapshotBoundary(ctx, *in.Criteria.SourceID)
+		if err != nil {
+			return err
+		}
+		result, err = s.listEntries(ctx, in, "")
+		if err != nil {
+			return err
+		}
+		result.Watermark = (entryapi.Watermark{SourceID: *in.Criteria.SourceID, Boundary: boundary}).Encode()
+		return nil
+	}
+	var err error
+	if s.tx != nil {
+		err = s.tx.WithinTransaction(ctx, read)
+	} else {
+		err = read(ctx)
+	}
+	return result, err
 }
 
 func (s *Service) listEntries(ctx context.Context, in ListEntriesInput, feedMode string) (*ListEntriesResult, error) {

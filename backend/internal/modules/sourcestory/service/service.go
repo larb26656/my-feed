@@ -8,12 +8,17 @@ import (
 	"github.com/google/uuid"
 	entryapi "github.com/larb26656/my-feed/backend/internal/modules/entry/api"
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
+	"github.com/larb26656/my-feed/backend/internal/modules/sourcestory/domain"
+	"github.com/larb26656/my-feed/backend/internal/modules/sourcestory/repository"
+	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
 type Service struct {
 	entries entryapi.StoryReader
 	sources sourceapi.Reader
+	seen    repository.Repository
 }
+
 type Story struct {
 	ID             uuid.UUID `json:"id"`
 	Name           string    `json:"name"`
@@ -21,17 +26,29 @@ type Story struct {
 	recordedAt     time.Time
 }
 
-func New(entries entryapi.StoryReader, sources sourceapi.Reader) *Service {
-	return &Service{entries: entries, sources: sources}
+func New(entries entryapi.StoryReader, sources sourceapi.Reader, seen repository.Repository) *Service {
+	return &Service{entries: entries, sources: sources, seen: seen}
 }
 
 func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
-	entries, err := s.entries.StoryEntries(ctx)
+	entries, err := s.entries.StoryEntries(ctx, now.Add(-48*time.Hour))
 	if err != nil {
 		return nil, err
 	}
 	latest := map[uuid.UUID]time.Time{}
+	boundaries := map[uuid.UUID]int64{}
 	for _, e := range entries {
+		boundary, ok := boundaries[e.SourceID]
+		if !ok {
+			boundary, err = s.seen.Get(ctx, e.SourceID)
+			if err != nil {
+				return nil, err
+			}
+			boundaries[e.SourceID] = boundary
+		}
+		if e.Sequence <= boundary {
+			continue
+		}
 		freshness := e.RecordedAt
 		if e.PublishedAt != nil {
 			freshness = *e.PublishedAt
@@ -61,4 +78,28 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 		return stories[i].recordedAt.After(stories[j].recordedAt)
 	})
 	return stories, nil
+}
+
+func (s *Service) Acknowledge(ctx context.Context, sourceID uuid.UUID, token string) error {
+	w, err := entryapi.DecodeWatermark(token)
+	if err != nil || w.SourceID != sourceID {
+		return apperr.InvalidInput.New("invalid Source watermark")
+	}
+	latest, err := s.entries.SnapshotBoundary(ctx, sourceID)
+	if err != nil {
+		return err
+	}
+	if w.Boundary > latest {
+		return apperr.InvalidInput.New("invalid Source watermark")
+	}
+	if _, err := s.sources.Get(ctx, sourceID); err != nil {
+		return err
+	}
+	current, err := s.seen.Get(ctx, sourceID)
+	if err != nil {
+		return err
+	}
+	seen := domain.Seen{Boundary: current}
+	seen.Acknowledge(w.Boundary)
+	return s.seen.Acknowledge(ctx, sourceID, seen.Boundary)
 }

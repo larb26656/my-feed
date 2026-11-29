@@ -43,3 +43,35 @@ func TestStoriesExcludeExpiredAndDeactivatedSources(t *testing.T) {
 	require.Len(t, stories, 1)
 	require.Equal(t, recent, stories[0].ID)
 }
+
+func TestAcknowledgingSourceFeedSnapshotHidesStoryUntilNewArrival(t *testing.T) {
+	// Arrange
+	router := api.New(t)
+	source := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Recent", "type": "rss", "config": map[string]any{"url": "https://example.test/recent"}}, 201))
+	first := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source.ID, "title": "First"}, 201))
+	testkit.Request(t, router, "POST", "/api/v1/entries/"+first.ID+"/read", nil, 200)
+	testkit.Request(t, router, "POST", "/api/v1/entries/"+first.ID+"/save", nil, 200)
+	for i := 0; i < 11; i++ {
+		testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source.ID, "title": "More"}, 201)
+	}
+	before := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/source-stories", nil, 200))
+	require.Len(t, before, 1)
+	type pageResponse struct {
+		Meta struct {
+			Watermark string `json:"watermark"`
+		} `json:"meta"`
+	}
+	page := testkit.Decode[pageResponse](t, testkit.Request(t, router, "GET", "/api/v1/entries/?sourceId="+source.ID, nil, 200))
+	require.NotEmpty(t, page.Meta.Watermark)
+	// Act
+	testkit.Request(t, router, "POST", "/api/v1/source-stories/"+source.ID+"/seen", map[string]string{"watermark": page.Meta.Watermark}, 200)
+	// Assert
+	after := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/source-stories", nil, 200))
+	require.Empty(t, after)
+	entry := testkit.DecodeSuccess[struct{ ReadAt, SavedAt *string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+first.ID, nil, 200))
+	require.NotNil(t, entry.ReadAt)
+	require.NotNil(t, entry.SavedAt)
+	testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source.ID, "title": "Later"}, 201)
+	later := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/source-stories", nil, 200))
+	require.Len(t, later, 1)
+}
