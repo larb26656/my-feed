@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,7 +12,7 @@ import (
 func (s *Service) StoryEntries(ctx context.Context, since time.Time) ([]entryapi.StoryEntry, error) {
 	rows, err := s.repo.StoryEntries(ctx, since)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list story entries: %w", err)
 	}
 	out := make([]entryapi.StoryEntry, 0, len(rows))
 	for _, row := range rows {
@@ -21,5 +22,9 @@ func (s *Service) StoryEntries(ctx context.Context, since time.Time) ([]entryapi
 }
 
 func (s *Service) SnapshotBoundary(ctx context.Context, id uuid.UUID) (int64, error) {
-	return s.repo.SnapshotBoundary(ctx, id)
+	boundary, err := s.repo.SnapshotBoundary(ctx, id)
+	if err != nil {
+		return 0, fmt.Errorf("get snapshot boundary: %w", err)
+	}
+	return boundary, nil
 }

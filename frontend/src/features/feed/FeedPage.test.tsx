@@ -518,8 +518,10 @@ test("shows recent Source Stories with links to their Source Feeds", async () =>
 		</QueryClientProvider>,
 	);
 	expect(
-		await screen.findByRole("link", { name: "Quiet Source" }),
-	).toBeTruthy();
+		(await screen.findByRole("link", { name: "Quiet Source" })).getAttribute(
+			"href",
+		),
+	).toBe("/sources/source-1");
 });
 
 test("acknowledges a displayed Source Feed and its successful refresh, but not a failed refresh", async () => {
@@ -600,4 +602,31 @@ test("does not acknowledge a failed Source Feed load", async () => {
 	);
 	await screen.findByRole("button", { name: "Try again" });
 	expect(acknowledgments).toEqual([]);
+});
+
+test("hides Source Stories when no Source has unseen activity", async () => {
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/source-stories")) return okJson([]);
+			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
+			return okJson([], { pageSize: 10 });
+		}),
+	);
+	const client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	render(
+		<QueryClientProvider client={client}>
+			<FeedProvider>
+				<FeedPage />
+			</FeedProvider>
+		</QueryClientProvider>,
+	);
+	await waitFor(() =>
+		expect(client.getQueryData(["source-stories"])).toEqual([]),
+	);
+	expect(
+		screen.queryByRole("navigation", { name: "Source Stories" }),
+	).toBeNull();
 });

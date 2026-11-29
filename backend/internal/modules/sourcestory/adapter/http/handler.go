@@ -11,6 +11,18 @@ import (
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 )
 
+type storyResponse struct {
+	ID             uuid.UUID `json:"id"`
+	Name           string    `json:"name"`
+	ProfileImageID string    `json:"profileImageId,omitempty"`
+}
+type acknowledgeRequest struct {
+	Watermark string `json:"watermark" binding:"required"`
+}
+type acknowledgeResponse struct {
+	Seen bool `json:"seen"`
+}
+
 type Handler struct{ svc *service.Service }
 
 func NewHandler(svc *service.Service) *Handler { return &Handler{svc: svc} }
@@ -25,7 +37,11 @@ func (h *Handler) list(c *gin.Context) {
 		_ = c.Error(err)
 		return
 	}
-	c.JSON(http.StatusOK, httpx.Success(stories))
+	response := make([]storyResponse, 0, len(stories))
+	for _, story := range stories {
+		response = append(response, storyResponse{ID: story.ID, Name: story.Name, ProfileImageID: story.ProfileImageID})
+	}
+	c.JSON(http.StatusOK, httpx.Success(response))
 }
 
 func (h *Handler) acknowledge(c *gin.Context) {
@@ -34,9 +50,7 @@ func (h *Handler) acknowledge(c *gin.Context) {
 		_ = c.Error(apperr.InvalidInput.New("invalid Source ID"))
 		return
 	}
-	var req struct {
-		Watermark string `json:"watermark" binding:"required"`
-	}
+	var req acknowledgeRequest
 	if !httpx.BindJSON(c, &req) {
 		return
 	}
@@ -44,5 +58,5 @@ func (h *Handler) acknowledge(c *gin.Context) {
 		_ = c.Error(err)
 		return
 	}
-	c.JSON(http.StatusOK, httpx.Success(gin.H{"seen": true}))
+	c.JSON(http.StatusOK, httpx.Success(acknowledgeResponse{Seen: true}))
 }

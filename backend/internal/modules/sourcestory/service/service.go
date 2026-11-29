@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"time"
 
@@ -20,9 +21,9 @@ type Service struct {
 }
 
 type Story struct {
-	ID             uuid.UUID `json:"id"`
-	Name           string    `json:"name"`
-	ProfileImageID string    `json:"profileImageId,omitempty"`
+	ID             uuid.UUID
+	Name           string
+	ProfileImageID string
 	recordedAt     time.Time
 }
 
@@ -33,7 +34,7 @@ func New(entries entryapi.StoryReader, sources sourceapi.Reader, seen repository
 func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 	entries, err := s.entries.StoryEntries(ctx, now.Add(-48*time.Hour))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list story entries: %w", err)
 	}
 	latest := map[uuid.UUID]time.Time{}
 	boundaries := map[uuid.UUID]int64{}
@@ -42,7 +43,7 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 		if !ok {
 			boundary, err = s.seen.Get(ctx, e.SourceID)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("get Source seen boundary: %w", err)
 			}
 			boundaries[e.SourceID] = boundary
 		}
@@ -64,7 +65,7 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 	for id, recorded := range latest {
 		src, err := s.sources.Get(ctx, id)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("get story Source: %w", err)
 		}
 		if !src.Active || (!src.Type.IsFetchable() && !src.Type.IsPush()) {
 			continue
@@ -87,19 +88,22 @@ func (s *Service) Acknowledge(ctx context.Context, sourceID uuid.UUID, token str
 	}
 	latest, err := s.entries.SnapshotBoundary(ctx, sourceID)
 	if err != nil {
-		return err
+		return fmt.Errorf("get snapshot boundary: %w", err)
 	}
 	if w.Boundary > latest {
 		return apperr.InvalidInput.New("invalid Source watermark")
 	}
 	if _, err := s.sources.Get(ctx, sourceID); err != nil {
-		return err
+		return fmt.Errorf("get Source: %w", err)
 	}
 	current, err := s.seen.Get(ctx, sourceID)
 	if err != nil {
-		return err
+		return fmt.Errorf("get Source seen boundary: %w", err)
 	}
 	seen := domain.Seen{Boundary: current}
 	seen.Acknowledge(w.Boundary)
-	return s.seen.Acknowledge(ctx, sourceID, seen.Boundary)
+	if err := s.seen.Acknowledge(ctx, sourceID, seen.Boundary); err != nil {
+		return fmt.Errorf("acknowledge Source snapshot: %w", err)
+	}
+	return nil
 }
