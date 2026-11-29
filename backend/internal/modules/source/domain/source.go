@@ -26,7 +26,7 @@ const (
 
 // IsFetchable reports whether Sources of this type participate in Fetch Jobs and preview.
 func (t Type) IsFetchable() bool {
-	return t != TypeManual && t != TypePush && t != ""
+	return t != TypeManual && !t.IsPush() && t != ""
 }
 
 // IsPush reports whether this is the fixed Push Source Type.
@@ -84,7 +84,7 @@ func (s *Source) UpdateConfig(name string, config map[string]any, key string) er
 	if s.Type == TypeBluesky && key != s.Key {
 		return apperr.InvalidInput.New("bluesky profile cannot be changed")
 	}
-	if s.Type == TypePush {
+	if s.Type.IsPush() {
 		return s.Rename(name)
 	}
 	if err := s.Rename(name); err != nil {
@@ -211,7 +211,7 @@ func (s *Source) ValidateProfileImageChange() error {
 	if s.Type == TypeManual {
 		return ErrManualSourceImmutable.New("manual sources cannot have profile images")
 	}
-	if s.Type == TypePush {
+	if s.Type.IsPush() {
 		return ErrPushSourceImmutable.New("push sources cannot have profile images")
 	}
 	return nil

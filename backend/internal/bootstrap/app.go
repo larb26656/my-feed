@@ -28,6 +28,7 @@ import (
 	fetchsvc "github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
 	filestorage "github.com/larb26656/my-feed/backend/internal/modules/file/service"
 	sourcehttp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/http"
+	sourcemcp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/mcp"
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
 	sourcelifecycle "github.com/larb26656/my-feed/backend/internal/modules/sourcelifecycle/service"
@@ -155,8 +156,10 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	entryHandler.RegisterFeedRoutes(protected)
 	fetchhttp.NewHandler(fetchService).RegisterRoutes(protected.Group("/fetch-jobs"))
 
-	mcpHandler := entrymcp.NewHandler(entryService)
-	r.Any("/mcp", middleware.Authenticate(cfg.Auth.JWTSecret, cfg.APIKey), gin.WrapH(mcpHandler))
+	mcpServer := entrymcp.NewServer()
+	sourcemcp.RegisterTools(mcpServer, sourceService)
+	entrymcp.RegisterTools(mcpServer, entryService)
+	r.Any("/mcp", middleware.Authenticate(cfg.Auth.JWTSecret, cfg.APIKey), gin.WrapH(entrymcp.NewStreamableHandler(mcpServer)))
 
 	return &App{Pool: pool, Router: r}, nil
 }

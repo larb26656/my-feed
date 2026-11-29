@@ -18,9 +18,14 @@ const (
 	SourceTypeManual  SourceType = "manual"
 )
 
+// IsPush reports whether this is the fixed Push Source Type.
+func (t SourceType) IsPush() bool {
+	return t == SourceTypePush
+}
+
 // IsFetchable reports whether Sources of this type participate in Fetch Jobs.
 func (t SourceType) IsFetchable() bool {
-	return t != SourceTypeManual && t != SourceTypePush && t != ""
+	return t != SourceTypeManual && !t.IsPush() && t != ""
 }
 
 // SourceRef is the Source data exposed to other modules.

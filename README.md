@@ -155,9 +155,9 @@ Export `MY_FEED_API_KEY` in the environment that starts Codex; the server's `.en
 Available tools:
 
 - `save_link` — record a link in the manual **Saved links** Source. Requires `title`; accepts optional `link`, `description`, `thumbnail`, and `publishedAt` (RFC3339). It does not bookmark the Entry in **Saved**. An existing link has its metadata refreshed, with `created: false` in the result.
-- `list_push_sources` — discover active Push Sources by `name` and `id`. Deactivated Push Sources are omitted; reactivation restores them.
-- `submit_to_push_source` — submit an Entry to an active Push Source. Requires `sourceId` and `title`, plus at least `body` or `link`. Optional `description`. Duplicate non-empty URLs return `outcome: already_exists` with the owning Entry and do not change its data or Source.
-- `replace_entry_body` — replace the Markdown body of an existing Entry from any Source. Requires `entryId` and `body`. Preserves identity, Source, link, description, recorded time, and read/Saved state.
+- `list_push_sources` — Source tool: discover active Push Sources by `name` and `id`. Deactivated Push Sources are omitted; reactivation restores them.
+- `submit_to_push_source` — Entry tool: submit an Entry to an active Push Source. Requires `sourceId` and `title`, plus at least `body` or `link`. Optional `description`. Duplicate non-empty URLs return `outcome: already_exists` with the owning Entry and do not change its data or Source.
+- `replace_entry_body` — Entry tool: replace the Markdown body of an existing Entry from any Source. Requires `entryId` and `body`. Preserves identity, Source, link, description, recorded time, and read/Saved state.
 
 ## Development
 

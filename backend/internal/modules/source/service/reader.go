@@ -52,7 +52,7 @@ func (s *Service) ListActivePush(ctx context.Context) ([]sourceapi.SourceRef, er
 	}
 	out := make([]sourceapi.SourceRef, 0, len(list))
 	for _, src := range list {
-		if !src.Type.IsPush() {
+		if !src.Active || !src.Type.IsPush() {
 			continue
 		}
 		out = append(out, *toSourceRef(src))

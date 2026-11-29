@@ -93,51 +93,6 @@ func TestSaveLinkToolRecordsEntryWithoutMarkingSaved(t *testing.T) {
 	require.Equal(t, "Example Article Updated", again.Title)
 }
 
-func TestListPushSourcesReturnsActiveNamesAndIDs(t *testing.T) {
-	// Arrange
-	ctx := context.Background()
-	entries, sources := newEntryService(t)
-	daily, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "Daily news", Type: "push", Config: map[string]any{}})
-	require.NoError(t, err)
-	releases, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "Release notes", Type: "push", Config: map[string]any{}})
-	require.NoError(t, err)
-	paused, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "Paused workflow", Type: "push", Config: map[string]any{}})
-	require.NoError(t, err)
-	_, err = sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "News feed", Type: "rss", Config: map[string]any{"url": "https://example.test/rss"}})
-	require.NoError(t, err)
-	_, err = sources.DeactivateSource(ctx, paused.ID)
-	require.NoError(t, err)
-
-	session := connectMCP(t, entries)
-
-	// Act
-	listed, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_push_sources"})
-	require.NoError(t, err)
-	require.False(t, listed.IsError)
-
-	// Assert: active Push Sources only; excludes deactivated and non-push.
-	out := decodeToolOutput[listPushSourcesOut](t, listed)
-	require.ElementsMatch(t, []pushSourceOut{
-		{ID: daily.ID.String(), Name: "Daily news"},
-		{ID: releases.ID.String(), Name: "Release notes"},
-	}, out.Sources)
-
-	// Act: reactivation restores discovery.
-	_, err = sources.ReactivateSource(ctx, paused.ID)
-	require.NoError(t, err)
-	again, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_push_sources"})
-	require.NoError(t, err)
-	require.False(t, again.IsError)
-
-	// Assert
-	restored := decodeToolOutput[listPushSourcesOut](t, again)
-	require.ElementsMatch(t, []pushSourceOut{
-		{ID: daily.ID.String(), Name: "Daily news"},
-		{ID: releases.ID.String(), Name: "Release notes"},
-		{ID: paused.ID.String(), Name: "Paused workflow"},
-	}, restored.Sources)
-}
-
 func TestSubmitToPushSourceToolCreatesEntryWithSameFieldsAsHTTP(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
@@ -531,15 +486,6 @@ type saveLinkOut struct {
 	Title   string `json:"title"`
 	Link    string `json:"link"`
 	Created bool   `json:"created"`
-}
-
-type pushSourceOut struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-type listPushSourcesOut struct {
-	Sources []pushSourceOut `json:"sources"`
 }
 
 type submitPushOut struct {

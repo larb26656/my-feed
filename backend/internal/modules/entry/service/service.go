@@ -65,11 +65,6 @@ func (s *Service) IngestEntry(ctx context.Context, in IngestEntryInput) (*Ingest
 	})
 }
 
-// ListActivePushSources returns names and IDs of active Push Sources for MCP discovery.
-func (s *Service) ListActivePushSources(ctx context.Context) ([]sourceapi.SourceRef, error) {
-	return s.sources.ListActivePush(ctx)
-}
-
 // SubmitToPushSource records an Entry on an active Push Source.
 // Require at least Body or Link. Linkless submissions always create a new Entry.
 // An existing URL returns already_exists with the owning Entry and does not refresh metadata or Source.
@@ -135,7 +130,7 @@ func (s *Service) requireActivePushSource(ctx context.Context, id uuid.UUID) (*s
 	if err != nil {
 		return nil, err
 	}
-	if src.Type != sourceapi.SourceTypePush {
+	if !src.Type.IsPush() {
 		return nil, apperr.InvalidInput.New("destination must be a Push Source")
 	}
 	if !src.Active {
