@@ -7,9 +7,11 @@ import (
 	"go.uber.org/fx"
 
 	entryfx "github.com/larb26656/my-feed/backend/internal/modules/entry/fx"
+	filefx "github.com/larb26656/my-feed/backend/internal/modules/file/fx"
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	sourcefx "github.com/larb26656/my-feed/backend/internal/modules/source/fx"
 	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
+	sourcetypefx "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/fx"
 	"github.com/larb26656/my-feed/backend/internal/testkit/fxtest"
 )
 
@@ -30,9 +32,11 @@ func TestPoCGraphExposesEntryReaderNotConcreteSourceService(t *testing.T) {
 }
 
 func TestPoCGraphDoesNotRequireFetch(t *testing.T) {
-	// PoC options are only Source + Entry (+ HTTP). Fetch is absent by construction.
+	// PoC options are Source + Entry (+ file/type ports, HTTP). Fetch is absent by construction.
 	require.NoError(t, fx.ValidateApp(
 		fxtest.ValidationPlatform(),
+		filefx.Module,
+		sourcetypefx.Module,
 		sourcefx.Module,
 		entryfx.Module,
 		entryfx.HTTP,

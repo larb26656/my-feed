@@ -6,14 +6,16 @@ import (
 	"github.com/stretchr/testify/require"
 
 	entryfx "github.com/larb26656/my-feed/backend/internal/modules/entry/fx"
+	filefx "github.com/larb26656/my-feed/backend/internal/modules/file/fx"
 	sourcefx "github.com/larb26656/my-feed/backend/internal/modules/source/fx"
+	sourcetypefx "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/fx"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/larb26656/my-feed/backend/internal/testkit/fxtest"
 )
 
 func TestSavingALinkViaFxHarnessAssignsTheSystemManualSource(t *testing.T) {
-	// Arrange — Source + Entry modules only; no fetch activation.
-	app := fxtest.NewApp(t, sourcefx.Module, entryfx.Module, entryfx.HTTP)
+	// Arrange — Source + Entry (+ file/type ports); no fetch activation.
+	app := fxtest.NewApp(t, filefx.Module, sourcetypefx.Module, sourcefx.Module, entryfx.Module, entryfx.HTTP)
 
 	// Act
 	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, app.Engine(), "POST", "/api/v1/entries/save-link", map[string]string{

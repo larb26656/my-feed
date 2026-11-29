@@ -8,15 +8,12 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 )
 
-type PreviewSourceReader interface {
-	GetDeletionSource(ctx context.Context, id uuid.UUID) (sourceapi.SourceType, error)
-}
 type Preview struct {
-	source  PreviewSourceReader
+	source  sourceapi.DeletionSourceReader
 	entries entryapi.DeletionPreview
 }
 
-func NewPreview(source PreviewSourceReader, entries entryapi.DeletionPreview) *Preview {
+func NewPreview(source sourceapi.DeletionSourceReader, entries entryapi.DeletionPreview) *Preview {
 	return &Preview{source, entries}
 }
 
