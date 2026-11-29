@@ -39,9 +39,9 @@ func TestFetchJobLoadsStoredConfigAndRejectsPrivateRedirect(t *testing.T) {
 	})})
 	registry, err := typesvc.New(rss.Definition(client))
 	require.NoError(t, err)
-	h := newHarness()
+	h := newHarness(t)
 	sourceReader := sourcesvc.New(repo)
-	h.svc = service.New(h.repo, sourceReader, registry, &fakeIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceReader, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	_, err = pool.Exec(`UPDATE sources SET config = ? WHERE id = ?`, `{"url":"https://new.example/feed"}`, src.ID.String())
@@ -66,9 +66,9 @@ func TestFetchJobRecordsEntriesFromStoredRSSConfig(t *testing.T) {
 	})})
 	registry, err := typesvc.New(rss.Definition(client))
 	require.NoError(t, err)
-	h := newHarness()
-	ingest := &fakeIngest{createdByLink: map[string]bool{"https://example.test/entry": true}}
-	h.svc = service.New(h.repo, sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	ingest := &linkIngest{createdByLink: map[string]bool{"https://example.test/entry": true}}
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	_, err = pool.Exec(`UPDATE sources SET config = ? WHERE id = ?`, `{"url":"https://new.example/feed"}`, src.ID.String())
@@ -95,9 +95,9 @@ func TestFetchJobObtainsYouTubeEntriesThroughRegistry(t *testing.T) {
 	})})
 	registry, err := typesvc.New(youtube.Definition(client))
 	require.NoError(t, err)
-	h := newHarness()
-	ingest := &fakeIngest{createdByLink: map[string]bool{"https://www.youtube.com/watch?v=video1": true}}
-	h.svc = service.New(h.repo, sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	ingest := &linkIngest{createdByLink: map[string]bool{"https://www.youtube.com/watch?v=video1": true}}
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	result, err := h.svc.ExecuteFetchJob(ctx, job.ID)
@@ -128,8 +128,8 @@ func TestFetchAttemptsUseConfigLoadedAtTheirStart(t *testing.T) {
 	registry, err := typesvc.New(rss.Definition(client))
 	require.NoError(t, err)
 	sourceService.SetSourceTypes(registry)
-	h := newHarness()
-	h.svc = service.New(h.repo, sourceService, registry, &fakeIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	for range 2 {
 		job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 		require.NoError(t, err)
@@ -149,9 +149,9 @@ func TestFetchJobObtainsRegisteredTypeConfig(t *testing.T) {
 	sourceService.SetSourceTypes(registry)
 	src, err := sourceService.CreateSource(ctx, sourceapi.CreateSourceInput{Name: "Custom", Type: "custom", Config: customtype.Input("ok-alpha")})
 	require.NoError(t, err)
-	h := newHarness()
-	ingest := &fakeIngest{createdByLink: map[string]bool{"https://example.test/custom": true}}
-	h.svc = service.New(h.repo, sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	ingest := &linkIngest{createdByLink: map[string]bool{"https://example.test/custom": true}}
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	_, err = h.svc.ExecuteFetchJob(ctx, job.ID)

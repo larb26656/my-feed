@@ -8,98 +8,55 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
-	"github.com/larb26656/my-feed/backend/internal/modules/entry/repository"
+	entryrepomocks "github.com/larb26656/my-feed/backend/internal/modules/entry/repository/mocks"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/service"
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
+	sourceapimocks "github.com/larb26656/my-feed/backend/internal/modules/source/api/mocks"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
-// Embed the port so unexpected calls fail immediately. Only the upsert seam is
-// implemented: these tests specify failures that HTTP/SQLite cannot force reliably.
-type upsertRepo struct {
-	repository.Repository
-	lookup           func() (*domain.Entry, error)
-	create           func(*domain.Entry) (*domain.Entry, error)
-	createActivePush func(*domain.Entry) (*domain.Entry, error)
-	update           func(*domain.Entry) (*domain.Entry, error)
+func rssSource(id uuid.UUID) *sourceapi.SourceRef {
+	return &sourceapi.SourceRef{ID: id, Type: sourceapi.SourceTypeRSS, Active: true}
 }
 
-func (r upsertRepo) GetEntryByLink(context.Context, string) (*domain.Entry, error) {
-	return r.lookup()
-}
-
-func (r upsertRepo) CreateEntry(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
-	return r.create(e)
-}
-
-func (r upsertRepo) CreateEntryForActivePush(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
-	if r.createActivePush != nil {
-		return r.createActivePush(e)
-	}
-	return r.create(e)
-}
-
-func (r upsertRepo) UpdateEntry(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
-	return r.update(e)
-}
-
-type rssLookup struct {
-	sourceapi.EntryReader
-	id uuid.UUID
-}
-
-func (s rssLookup) Get(context.Context, uuid.UUID) (*sourceapi.SourceRef, error) {
-	return &sourceapi.SourceRef{ID: s.id, Type: sourceapi.SourceTypeRSS, Active: true}, nil
-}
-
-type pushLookup struct {
-	sourceapi.EntryReader
-	id     uuid.UUID
-	active bool
-	gets   int
-	flipAt int // after this many Get calls, Active becomes false when flipAt > 0
-}
-
-func (s *pushLookup) Get(context.Context, uuid.UUID) (*sourceapi.SourceRef, error) {
-	s.gets++
-	active := s.active
-	if s.flipAt > 0 && s.gets >= s.flipAt {
-		active = false
-	}
-	return &sourceapi.SourceRef{ID: s.id, Type: sourceapi.SourceTypePush, Active: active}, nil
+func pushSource(id uuid.UUID, active bool) *sourceapi.SourceRef {
+	return &sourceapi.SourceRef{ID: id, Type: sourceapi.SourceTypePush, Active: active}
 }
 
 func TestIngestionRecoversWhenAnotherWriterCreatesTheSameArticleFirst(t *testing.T) {
 	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+
 	sourceID := uuid.New()
 	winner, err := domain.NewEntry(sourceID, domain.EntryMetadata{Title: "First writer", Link: "https://example.test/a"})
 	require.NoError(t, err)
 	at := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	winner.MarkRead(at)
 	winner.MarkSaved(at)
-	lookups := 0
-	repo := upsertRepo{
-		lookup: func() (*domain.Entry, error) {
-			lookups++
-			if lookups == 1 {
-				return nil, apperr.ResourceNotFound.New("entry not found")
-			}
-			return winner, nil
-		},
-		create: func(*domain.Entry) (*domain.Entry, error) {
-			return nil, apperr.ResourceConflict.New("another writer won")
-		},
-		update: func(e *domain.Entry) (*domain.Entry, error) { require.Equal(t, winner.ID, e.ID); return e, nil },
-	}
 
-	// Act: ingest through the configured repository failure or conflict.
-	result, err := service.New(repo, rssLookup{id: sourceID}).IngestEntry(context.Background(), service.IngestEntryInput{SourceID: sourceID, Title: "Latest metadata", Link: winner.Link})
+	sources.EXPECT().Get(gomock.Any(), sourceID).Return(rssSource(sourceID), nil)
+	gomock.InOrder(
+		repo.EXPECT().GetEntryByLink(gomock.Any(), winner.Link).Return(nil, apperr.ResourceNotFound.New("entry not found")),
+		repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).Return(nil, apperr.ResourceConflict.New("another writer won")),
+		repo.EXPECT().GetEntryByLink(gomock.Any(), winner.Link).Return(winner, nil),
+		repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+			require.Equal(t, winner.ID, e.ID)
+			return e, nil
+		}),
+	)
+
+	// Act
+	result, err := service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+		SourceID: sourceID, Title: "Latest metadata", Link: winner.Link,
+	})
 
 	// Assert
 	require.NoError(t, err)
 	require.False(t, result.Created)
-	require.Equal(t, 2, lookups)
 	require.Equal(t, winner.ID, result.Entry.ID)
 	require.Equal(t, "Latest metadata", result.Entry.Title)
 	require.Equal(t, &at, result.Entry.ReadAt)
@@ -107,37 +64,68 @@ func TestIngestionRecoversWhenAnotherWriterCreatesTheSameArticleFirst(t *testing
 }
 
 func TestIngestionPropagatesStorageFailuresInsteadOfReportingSuccess(t *testing.T) {
-	// Arrange
 	storageFailure := errors.New("storage unavailable")
-	for _, stage := range []string{"lookup", "create", "refresh", "lookup after conflict", "refresh after conflict"} {
-		t.Run(stage, func(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(repo *entryrepomocks.MockRepository, sourceID uuid.UUID, existing *domain.Entry)
+	}{
+		{
+			name: "lookup",
+			setup: func(repo *entryrepomocks.MockRepository, _ uuid.UUID, existing *domain.Entry) {
+				repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(nil, storageFailure)
+			},
+		},
+		{
+			name: "create",
+			setup: func(repo *entryrepomocks.MockRepository, _ uuid.UUID, existing *domain.Entry) {
+				repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+				repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).Return(nil, storageFailure)
+			},
+		},
+		{
+			name: "refresh",
+			setup: func(repo *entryrepomocks.MockRepository, _ uuid.UUID, existing *domain.Entry) {
+				repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(existing, nil)
+				repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).Return(nil, storageFailure)
+			},
+		},
+		{
+			name: "lookup after conflict",
+			setup: func(repo *entryrepomocks.MockRepository, _ uuid.UUID, existing *domain.Entry) {
+				repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+				repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).Return(nil, apperr.ResourceConflict.New("another writer won"))
+				repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(nil, storageFailure)
+			},
+		},
+		{
+			name: "refresh after conflict",
+			setup: func(repo *entryrepomocks.MockRepository, _ uuid.UUID, existing *domain.Entry) {
+				repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+				repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).Return(nil, apperr.ResourceConflict.New("another writer won"))
+				repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(existing, nil)
+				repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).Return(nil, storageFailure)
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
 			// Arrange: force a failure at this storage stage.
+			ctrl := gomock.NewController(t)
+			repo := entryrepomocks.NewMockRepository(ctrl)
+			sources := sourceapimocks.NewMockEntryReader(ctrl)
+
 			sourceID := uuid.New()
 			existing, err := domain.NewEntry(sourceID, domain.EntryMetadata{Title: "Existing", Link: "https://example.test/a"})
 			require.NoError(t, err)
-			calls := 0
-			repo := upsertRepo{
-				lookup: func() (*domain.Entry, error) {
-					calls++
-					if stage == "lookup" || (stage == "lookup after conflict" && calls == 2) {
-						return nil, storageFailure
-					}
-					if stage == "refresh" || calls == 2 {
-						return existing, nil
-					}
-					return nil, apperr.ResourceNotFound.New("entry not found")
-				},
-				create: func(*domain.Entry) (*domain.Entry, error) {
-					if stage == "create" {
-						return nil, storageFailure
-					}
-					return nil, apperr.ResourceConflict.New("another writer won")
-				},
-				update: func(*domain.Entry) (*domain.Entry, error) { return nil, storageFailure },
-			}
 
-			// Act: ingest through the configured repository failure or conflict.
-			result, err := service.New(repo, rssLookup{id: sourceID}).IngestEntry(context.Background(), service.IngestEntryInput{SourceID: sourceID, Title: "Incoming", Link: existing.Link})
+			sources.EXPECT().Get(gomock.Any(), sourceID).Return(rssSource(sourceID), nil)
+			tc.setup(repo, sourceID, existing)
+
+			// Act
+			result, err := service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+				SourceID: sourceID, Title: "Incoming", Link: existing.Link,
+			})
 
 			// Assert
 			require.ErrorIs(t, err, storageFailure)
@@ -147,13 +135,26 @@ func TestIngestionPropagatesStorageFailuresInsteadOfReportingSuccess(t *testing.
 }
 
 func TestIngestLinklessEntriesAreCreatedIndependently(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
 	sourceID := uuid.New()
-	repo := upsertRepo{create: func(e *domain.Entry) (*domain.Entry, error) { return e, nil }}
-	svc := service.New(repo, rssLookup{id: sourceID})
+
+	sources.EXPECT().Get(gomock.Any(), sourceID).Return(rssSource(sourceID), nil).Times(2)
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		return e, nil
+	}).Times(2)
+
+	svc := service.New(repo, sources)
+
+	// Act
 	first, err := svc.IngestEntry(context.Background(), service.IngestEntryInput{SourceID: sourceID, Title: "First", Link: "  "})
 	require.NoError(t, err)
 	second, err := svc.IngestEntry(context.Background(), service.IngestEntryInput{SourceID: sourceID, Title: "Second"})
 	require.NoError(t, err)
+
+	// Assert
 	require.True(t, first.Created)
 	require.True(t, second.Created)
 	require.NotEqual(t, first.Entry.ID, second.Entry.ID)
@@ -161,11 +162,24 @@ func TestIngestLinklessEntriesAreCreatedIndependently(t *testing.T) {
 }
 
 func TestIngestionLeavesAnotherSourcesEntryUnchanged(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+
 	owner, incoming := uuid.New(), uuid.New()
 	existing, err := domain.NewEntry(owner, domain.EntryMetadata{Title: "Original", Link: "https://example.test/a"})
 	require.NoError(t, err)
-	repo := upsertRepo{lookup: func() (*domain.Entry, error) { return existing, nil }}
-	result, err := service.New(repo, rssLookup{id: incoming}).IngestEntry(context.Background(), service.IngestEntryInput{SourceID: incoming, Title: "Different", Link: existing.Link})
+
+	sources.EXPECT().Get(gomock.Any(), incoming).Return(rssSource(incoming), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), existing.Link).Return(existing, nil)
+
+	// Act
+	result, err := service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+		SourceID: incoming, Title: "Different", Link: existing.Link,
+	})
+
+	// Assert
 	require.NoError(t, err)
 	require.False(t, result.Created)
 	require.Equal(t, owner, result.Entry.SourceID)
@@ -173,49 +187,47 @@ func TestIngestionLeavesAnotherSourcesEntryUnchanged(t *testing.T) {
 }
 
 func TestIngestionRejectsMissingTitleEvenWhenAnotherSourceOwnsLink(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+
 	owner, incoming := uuid.New(), uuid.New()
 	existing, err := domain.NewEntry(owner, domain.EntryMetadata{Title: "Original", Link: "https://example.test/a"})
 	require.NoError(t, err)
-	repo := upsertRepo{lookup: func() (*domain.Entry, error) { return existing, nil }}
-	_, err = service.New(repo, rssLookup{id: incoming}).IngestEntry(context.Background(), service.IngestEntryInput{SourceID: incoming, Title: "  ", Link: existing.Link})
+	_ = existing
+
+	sources.EXPECT().Get(gomock.Any(), incoming).Return(rssSource(incoming), nil)
+	// Domain rejects empty title before any repository call.
+
+	// Act
+	_, err = service.New(repo, sources).IngestEntry(context.Background(), service.IngestEntryInput{
+		SourceID: incoming, Title: "  ", Link: existing.Link,
+	})
+
+	// Assert
 	require.Error(t, err)
-}
-
-type balancedRepo struct {
-	repository.Repository
-	err error
-}
-
-func (r balancedRepo) ListBalanced(context.Context, time.Time, *repository.BalancedFeedCursor, int) ([]repository.BalancedRow, error) {
-	return nil, r.err
 }
 
 func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
 	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+
 	sourceID := uuid.New()
 	winner, err := domain.NewEntry(sourceID, domain.EntryMetadata{Title: "First writer", Link: "https://example.test/a"})
 	require.NoError(t, err)
-	lookups := 0
-	updates := 0
-	repo := upsertRepo{
-		lookup: func() (*domain.Entry, error) {
-			lookups++
-			if lookups == 1 {
-				return nil, apperr.ResourceNotFound.New("entry not found")
-			}
-			return winner, nil
-		},
-		createActivePush: func(*domain.Entry) (*domain.Entry, error) {
-			return nil, apperr.ResourceConflict.New("another writer won")
-		},
-		update: func(e *domain.Entry) (*domain.Entry, error) {
-			updates++
-			return e, nil
-		},
-	}
+
+	sources.EXPECT().Get(gomock.Any(), sourceID).Return(pushSource(sourceID, true), nil)
+	gomock.InOrder(
+		repo.EXPECT().GetEntryByLink(gomock.Any(), winner.Link).Return(nil, apperr.ResourceNotFound.New("entry not found")),
+		repo.EXPECT().CreateEntryForActivePush(gomock.Any(), gomock.Any()).Return(nil, apperr.ResourceConflict.New("another writer won")),
+		repo.EXPECT().GetEntryByLink(gomock.Any(), winner.Link).Return(winner, nil),
+	)
 
 	// Act
-	result, err := service.New(repo, &pushLookup{id: sourceID, active: true}).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
+	result, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
 		SourceID: sourceID, Title: "Later title", Link: winner.Link, Description: "Later",
 	})
 
@@ -224,50 +236,42 @@ func TestPushSubmitRecoversConflictWithoutRefreshingMetadata(t *testing.T) {
 	require.Equal(t, service.SubmitOutcomeAlreadyExists, result.Outcome)
 	require.Equal(t, winner.ID, result.Entry.ID)
 	require.Equal(t, "First writer", result.Entry.Title)
-	require.Equal(t, 0, updates)
 }
 
 func TestPushSubmitRejectsWhenDestinationDeactivatesBeforeCreate(t *testing.T) {
 	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
 	sourceID := uuid.New()
-	creates := 0
-	repo := upsertRepo{
-		lookup: func() (*domain.Entry, error) {
-			return nil, apperr.ResourceNotFound.New("entry not found")
-		},
-		createActivePush: func(*domain.Entry) (*domain.Entry, error) {
-			creates++
-			return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
-		},
-	}
-	sources := &pushLookup{id: sourceID, active: false}
+
+	sources.EXPECT().Get(gomock.Any(), sourceID).Return(pushSource(sourceID, false), nil)
+	// Rejected on the initial active-push check; create never runs.
 
 	// Act
 	_, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
 		SourceID: sourceID, Title: "Too late", Link: "https://example.test/race",
 	})
 
-	// Assert: rejected on the initial active-push check; create never runs.
+	// Assert
 	var appErr *apperr.AppError
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, domain.ErrSourceDeactivated.Code, appErr.Code)
-	require.Equal(t, 0, creates)
 }
 
 func TestPushSubmitRejectsWhenAtomicCreateSeesInactiveDestination(t *testing.T) {
 	// Arrange: lookup still active, but the atomic create refuses the write.
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
 	sourceID := uuid.New()
-	creates := 0
-	repo := upsertRepo{
-		lookup: func() (*domain.Entry, error) {
-			return nil, apperr.ResourceNotFound.New("entry not found")
-		},
-		createActivePush: func(*domain.Entry) (*domain.Entry, error) {
-			creates++
-			return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
-		},
-	}
-	sources := &pushLookup{id: sourceID, active: true, flipAt: 2}
+
+	gomock.InOrder(
+		sources.EXPECT().Get(gomock.Any(), sourceID).Return(pushSource(sourceID, true), nil),
+		repo.EXPECT().GetEntryByLink(gomock.Any(), "https://example.test/race-atomic").Return(nil, apperr.ResourceNotFound.New("entry not found")),
+		repo.EXPECT().CreateEntryForActivePush(gomock.Any(), gomock.Any()).Return(nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")),
+		sources.EXPECT().Get(gomock.Any(), sourceID).Return(pushSource(sourceID, false), nil),
+	)
 
 	// Act
 	_, err := service.New(repo, sources).SubmitToPushSource(context.Background(), service.SubmitToPushSourceInput{
@@ -278,19 +282,28 @@ func TestPushSubmitRejectsWhenAtomicCreateSeesInactiveDestination(t *testing.T) 
 	var appErr *apperr.AppError
 	require.ErrorAs(t, err, &appErr)
 	require.Equal(t, domain.ErrSourceDeactivated.Code, appErr.Code)
-	require.Equal(t, 1, creates)
 }
 
 func TestListBalancedValidatesPageSizeAndWrapsRepositoryErrors(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
 	failure := errors.New("storage unavailable")
-	svc := service.New(balancedRepo{err: failure}, nil)
+	svc := service.New(repo, nil)
+
 	for _, size := range []int{-1, 0, 101} {
 		_, err := svc.ListFeed(context.Background(), service.ListFeedInput{Mode: "balanced", PageSize: size})
 		var appErr *apperr.AppError
 		require.ErrorAs(t, err, &appErr)
 		require.Equal(t, apperr.InvalidInput.Kind, appErr.Kind)
 	}
+
+	repo.EXPECT().ListBalanced(gomock.Any(), gomock.Any(), gomock.Nil(), 21).Return(nil, failure)
+
+	// Act
 	_, err := svc.ListFeed(context.Background(), service.ListFeedInput{Mode: "balanced", PageSize: 20})
+
+	// Assert
 	require.ErrorIs(t, err, failure)
 	require.ErrorContains(t, err, "list balanced feed")
 }

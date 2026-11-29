@@ -58,7 +58,7 @@ type blueskyHarness struct {
 	sources       *sourcesvc.Service
 	entries       *entrysvc.Service
 	fetch         *service.Service
-	clock         *fakeClock
+	clock         *fixedClock
 	requests      []string
 	feedResponses []string
 	feedStatus    int
@@ -100,7 +100,7 @@ func newBlueskyHarness(t *testing.T) *blueskyHarness {
 	sources.SetSourceTypes(registry)
 	entryRepo := entrysqlite.NewRepository(pool)
 	h.entries = entrysvc.New(entryRepo, sources)
-	h.clock = &fakeClock{now: time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)}
+	h.clock = &fixedClock{now: time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)}
 	h.fetch = service.New(
 		fetchsqlite.NewRepository(pool),
 		sources,

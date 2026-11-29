@@ -16,7 +16,7 @@ import (
 
 func createPushSource(t *testing.T, router http.Handler, name string) source {
 	t.Helper()
-	return decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	return testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": name, "type": "push", "config": map[string]any{},
 	}, 201))
 }
@@ -60,7 +60,7 @@ func TestCreateMultipleNamedPushSources(t *testing.T) {
 	require.Equal(t, map[string]any{}, releases.Config)
 	require.True(t, daily.Active)
 
-	listed := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?typeEqual=push", nil, 200))
+	listed := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?typeEqual=push", nil, 200))
 	require.Len(t, listed, 2)
 }
 
@@ -68,7 +68,7 @@ func TestRenamingPushSourcePreservesIdentity(t *testing.T) {
 	router := api.New(t)
 	created := createPushSource(t, router, "Daily")
 
-	renamed := decodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	renamed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Daily briefing",
 	}, 200))
 
@@ -83,18 +83,18 @@ func TestDeactivateAndReactivatePushSource(t *testing.T) {
 	created := createPushSource(t, router, "Workflow")
 	path := "/api/v1/sources/" + created.ID
 
-	paused := decodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/deactivate", nil, 200))
+	paused := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/deactivate", nil, 200))
 	require.False(t, paused.Active)
 	require.Equal(t, created.ID, paused.ID)
 
-	resumed := decodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/reactivate", nil, 200))
+	resumed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/reactivate", nil, 200))
 	require.True(t, resumed.Active)
 	require.Equal(t, created.ID, resumed.ID)
 }
 
 func TestPreviewRejectsPushSource(t *testing.T) {
 	router := api.New(t)
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/preview", map[string]any{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/preview", map[string]any{
 		"type": "push", "config": map[string]any{},
 	}, 400))
 	require.Equal(t, "VALIDATION", failure.Code)
@@ -125,7 +125,7 @@ func TestPushSourceAllowsProfileImageChange(t *testing.T) {
 func TestManualSourceRemainsImmutableAlongsidePush(t *testing.T) {
 	router := api.New(t)
 	createPushSource(t, router, "Workflow")
-	sources := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	sources := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	var manual source
 	for _, s := range sources {
 		if s.Type == "manual" {
@@ -135,6 +135,6 @@ func TestManualSourceRemainsImmutableAlongsidePush(t *testing.T) {
 	}
 	require.Equal(t, "manual", manual.Type)
 
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/"+manual.ID+"/deactivate", nil, 409))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/"+manual.ID+"/deactivate", nil, 409))
 	require.Equal(t, "MANUAL_SOURCE_IMMUTABLE", failure.Code)
 }

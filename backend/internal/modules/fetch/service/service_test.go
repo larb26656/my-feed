@@ -3,298 +3,25 @@ package service_test
 import (
 	"context"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 
-	entryapi "github.com/larb26656/my-feed/backend/internal/modules/entry/api"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/runtime"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/domain"
-	"github.com/larb26656/my-feed/backend/internal/modules/fetch/repository"
+	fetchrepomocks "github.com/larb26656/my-feed/backend/internal/modules/fetch/repository/mocks"
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
+	sourceapimocks "github.com/larb26656/my-feed/backend/internal/modules/source/api/mocks"
 	obtainapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
-type fakeRepo struct {
-	mu   sync.Mutex
-	jobs map[uuid.UUID]*domain.FetchJob
-}
-
-func newFakeRepo() *fakeRepo {
-	return &fakeRepo{jobs: make(map[uuid.UUID]*domain.FetchJob)}
-}
-
-func cloneJob(j *domain.FetchJob) *domain.FetchJob {
-	cp := *j
-	return &cp
-}
-
-func (f *fakeRepo) CreateFetchJob(_ context.Context, job *domain.FetchJob) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.jobs[job.ID]; ok {
-		return apperr.ResourceConflict.New("fetch job already exists")
-	}
-	f.jobs[job.ID] = cloneJob(job)
-	return nil
-}
-
-func (f *fakeRepo) GetFetchJobByID(_ context.Context, id uuid.UUID) (*domain.FetchJob, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	job, ok := f.jobs[id]
-	if !ok {
-		return nil, apperr.ResourceNotFound.New("fetch job not found")
-	}
-	return cloneJob(job), nil
-}
-
-func (f *fakeRepo) ListFetchJobs(_ context.Context, after *repository.FetchJobListCursor, criteria repository.FetchJobListCriteria, limit int) ([]*domain.FetchJob, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]*domain.FetchJob, 0)
-	for _, job := range f.jobs {
-		if criteria.SourceID != nil && job.SourceID != *criteria.SourceID || criteria.Status != nil && job.Status != *criteria.Status {
-			continue
-		}
-		if after != nil {
-			order := job.CreatedAt.Compare(after.CreatedAt)
-			if order > 0 || (order == 0 && job.ID.String() >= after.ID.String()) {
-				continue
-			}
-		}
-		out = append(out, cloneJob(job))
-	}
-	return out, nil
-}
-
-func (f *fakeRepo) GetUnfinishedFetchJobBySourceID(_ context.Context, sourceID uuid.UUID) (*domain.FetchJob, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for _, job := range f.jobs {
-		if job.SourceID == sourceID && (job.Status == domain.StatusPending || job.Status == domain.StatusRunning) {
-			return cloneJob(job), nil
-		}
-	}
-	return nil, apperr.ResourceNotFound.New("unfinished fetch job not found")
-}
-
-func (f *fakeRepo) ListClaimableFetchJobs(_ context.Context, now time.Time) ([]*domain.FetchJob, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]*domain.FetchJob, 0)
-	for _, job := range f.jobs {
-		if job.Status != domain.StatusPending {
-			continue
-		}
-		if !job.NextAttemptAt.IsZero() && now.Before(job.NextAttemptAt) {
-			continue
-		}
-		out = append(out, cloneJob(job))
-	}
-	return out, nil
-}
-
-func (f *fakeRepo) ClaimFetchJob(_ context.Context, id uuid.UUID, now time.Time) (*domain.FetchJob, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	stored, ok := f.jobs[id]
-	if !ok {
-		return nil, apperr.ResourceNotFound.New("fetch job not found")
-	}
-	job := cloneJob(stored)
-	if err := job.Claim(now); err != nil {
-		return nil, err
-	}
-	// Conditional claim: only persist when still pending in storage (simulates RowsAffected).
-	if stored.Status != domain.StatusPending {
-		return nil, apperr.ResourceConflict.New("fetch job was already claimed or not claimable")
-	}
-	if !stored.NextAttemptAt.IsZero() && now.Before(stored.NextAttemptAt) {
-		return nil, apperr.ResourceConflict.New("fetch job was already claimed or not claimable")
-	}
-	f.jobs[id] = cloneJob(job)
-	return cloneJob(job), nil
-}
-
-func (f *fakeRepo) UpdateFetchJob(_ context.Context, job *domain.FetchJob) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if _, ok := f.jobs[job.ID]; !ok {
-		return apperr.ResourceNotFound.New("fetch job not found")
-	}
-	f.jobs[job.ID] = cloneJob(job)
-	return nil
-}
-
-type fakeSource struct {
-	id     uuid.UUID
-	typ    sourceapi.SourceType
-	active bool
-	rssURL string
-}
-
-type fakeSources struct {
-	byID            map[uuid.UUID]fakeSource
-	activeFetchable []uuid.UUID
-}
-
-func newFakeSources() *fakeSources {
-	return &fakeSources{byID: make(map[uuid.UUID]fakeSource)}
-}
-
-func (f *fakeSources) seed(id uuid.UUID, typ sourceapi.SourceType, active bool, rssURL string) {
-	f.byID[id] = fakeSource{id: id, typ: typ, active: active, rssURL: rssURL}
-}
-
-func (f *fakeSources) seedActiveFetchable(id uuid.UUID, rssURL string) {
-	f.seed(id, sourceapi.SourceTypeRSS, true, rssURL)
-	f.activeFetchable = append(f.activeFetchable, id)
-}
-
-func (f *fakeSources) Get(_ context.Context, id uuid.UUID) (*sourceapi.SourceRef, error) {
-	src, ok := f.byID[id]
-	if !ok {
-		return nil, apperr.ResourceNotFound.New("source not found")
-	}
-	return &sourceapi.SourceRef{
-		ID:     src.id,
-		Type:   src.typ,
-		Active: src.active,
-		RSSURL: src.rssURL,
-	}, nil
-}
-
-func (f *fakeSources) ListActiveFetchable(_ context.Context) ([]sourceapi.SourceRef, error) {
-	out := make([]sourceapi.SourceRef, 0, len(f.activeFetchable))
-	for _, id := range f.activeFetchable {
-		src, ok := f.byID[id]
-		if !ok {
-			continue
-		}
-		out = append(out, sourceapi.SourceRef{
-			ID:     src.id,
-			Type:   src.typ,
-			Active: src.active,
-			RSSURL: src.rssURL,
-		})
-	}
-	return out, nil
-}
-
-type fakeObtain struct {
-	mu    sync.Mutex
-	items []obtainapi.PreparedEntry
-	err   error
-	calls int
-	hook  func()
-}
-
-func (f *fakeObtain) Obtain(_ context.Context, _ *obtainapi.Input) ([]obtainapi.PreparedEntry, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls++
-	if f.hook != nil {
-		f.hook()
-	}
-	if f.err != nil {
-		return nil, f.err
-	}
-	out := make([]obtainapi.PreparedEntry, len(f.items))
-	copy(out, f.items)
-	return out, nil
-}
-
-type ingestCall struct {
-	sourceID uuid.UUID
-	item     entryapi.IngestEntryInput
-}
-
-type fakeIngest struct {
-	mu      sync.Mutex
-	sources *fakeSources
-	// createdByLink reports whether ingest of that link should count as created.
-	createdByLink map[string]bool
-	err           error
-	calls         []ingestCall
-}
-
-func (f *fakeIngest) IngestEntry(ctx context.Context, in entryapi.IngestEntryInput) (*entryapi.IngestEntryResult, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls = append(f.calls, ingestCall{sourceID: in.SourceID, item: in})
-	if f.err != nil {
-		return nil, f.err
-	}
-	if f.sources != nil {
-		src, err := f.sources.Get(ctx, in.SourceID)
-		if err != nil {
-			return nil, err
-		}
-		if src.Type != sourceapi.SourceTypeRSS {
-			return nil, apperr.InvalidInput.New("ingest can only record entries into rss sources")
-		}
-		if !src.Active {
-			return nil, apperr.ResourceConflict.New("cannot ingest into a deactivated source")
-		}
-	}
-	created, ok := f.createdByLink[in.Link]
-	if !ok {
-		created = true
-	}
-	return &entryapi.IngestEntryResult{Created: created}, nil
-}
-
-type fakeClock struct {
-	now time.Time
-}
-
-func (c *fakeClock) Now() time.Time { return c.now }
-
-func (c *fakeClock) advance(d time.Duration) { c.now = c.now.Add(d) }
-
-type harness struct {
-	svc     *service.Service
-	repo    *fakeRepo
-	sources *fakeSources
-	obtain  *fakeObtain
-	ingest  *fakeIngest
-	clock   *fakeClock
-}
-
-func newHarness() *harness {
-	repo := newFakeRepo()
-	sources := newFakeSources()
-	obtain := &fakeObtain{}
-	ingest := &fakeIngest{sources: sources, createdByLink: make(map[string]bool)}
-	clock := &fakeClock{now: time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)}
-	return &harness{
-		svc: service.New(
-			repo, sources, obtain, ingest, clock,
-			service.DefaultRetryBackoff,
-			service.DefaultScheduleInterval,
-		),
-		repo:    repo,
-		sources: sources,
-		obtain:  obtain,
-		ingest:  ingest,
-		clock:   clock,
-	}
-}
-
-func seedActiveRSS(sources *fakeSources) uuid.UUID {
-	id := uuid.New()
-	sources.seedActiveFetchable(id, "https://example.com/feed.xml")
-	return id
-}
-
 func TestScheduleRoundCreatesPendingJobPerEligibleSource(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	a := seedActiveRSS(h.sources)
 	b := seedActiveRSS(h.sources)
 
@@ -311,16 +38,16 @@ func TestScheduleRoundCreatesPendingJobPerEligibleSource(t *testing.T) {
 	require.Contains(t, bySource, a)
 	require.Contains(t, bySource, b)
 
-	storedA, err := h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), a)
+	storedA, err := h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), a)
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusPending, storedA.Status)
-	storedB, err := h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), b)
+	storedB, err := h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), b)
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusPending, storedB.Status)
 }
 
 func TestScheduleRoundSkipsSourcesWithUnfinishedJob(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	busy := seedActiveRSS(h.sources)
 	free := seedActiveRSS(h.sources)
 
@@ -333,13 +60,13 @@ func TestScheduleRoundSkipsSourcesWithUnfinishedJob(t *testing.T) {
 	require.Equal(t, free, jobs[0].SourceID)
 	require.Equal(t, domain.StatusPending, jobs[0].Status)
 
-	still, err := h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), busy)
+	still, err := h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), busy)
 	require.NoError(t, err)
 	require.Equal(t, existing.ID, still.ID)
 }
 
 func TestScheduleRoundExcludesDeactivatedAndManualSources(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	active := seedActiveRSS(h.sources)
 
 	deactivated := uuid.New()
@@ -352,26 +79,26 @@ func TestScheduleRoundExcludesDeactivatedAndManualSources(t *testing.T) {
 	require.Len(t, jobs, 1)
 	require.Equal(t, active, jobs[0].SourceID)
 
-	_, err = h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), deactivated)
+	_, err = h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), deactivated)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
 	require.Equal(t, apperr.ResourceNotFound.Code, ae.Code)
 
-	_, err = h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), manual)
+	_, err = h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), manual)
 	require.Error(t, err)
 	require.ErrorAs(t, err, &ae)
 	require.Equal(t, apperr.ResourceNotFound.Code, ae.Code)
 }
 
 func TestScheduleIntervalDefaultsToFifteenMinutes(t *testing.T) {
-	h := newHarness()
-	require.Equal(t, 15*time.Minute, h.svc.ScheduleInterval())
-	require.Equal(t, service.DefaultScheduleInterval, h.svc.ScheduleInterval())
+	svc := newValidationHarness(t, nil)
+	require.Equal(t, 15*time.Minute, svc.ScheduleInterval())
+	require.Equal(t, service.DefaultScheduleInterval, svc.ScheduleInterval())
 }
 
 func TestCreateManualFetchJobStartsPending(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
 	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -380,13 +107,13 @@ func TestCreateManualFetchJobStartsPending(t *testing.T) {
 	require.Equal(t, sourceID, job.SourceID)
 	require.Equal(t, domain.DefaultMaxAttempts, job.MaxAttempts)
 
-	stored, err := h.repo.GetFetchJobByID(context.Background(), job.ID)
+	stored, err := h.jobs.GetFetchJobByID(context.Background(), job.ID)
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusPending, stored.Status)
 }
 
 func TestCreateManualFetchJobRejectsWhenPendingJobExists(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
 	first, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -401,13 +128,13 @@ func TestCreateManualFetchJobRejectsWhenPendingJobExists(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsWhenRunningJobExists(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
 
-	_, err = h.repo.ClaimFetchJob(context.Background(), created.ID, h.clock.Now())
+	_, err = h.jobs.ClaimFetchJob(context.Background(), created.ID, h.clock.Now())
 	require.NoError(t, err)
 
 	_, err = h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -417,39 +144,15 @@ func TestCreateManualFetchJobRejectsWhenRunningJobExists(t *testing.T) {
 	require.Equal(t, apperr.ResourceConflict.Code, ae.Code)
 }
 
-func TestClaimFetchJobRejectsSecondConcurrentClaim(t *testing.T) {
-	h := newHarness()
-	sourceID := seedActiveRSS(h.sources)
-
-	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
-	require.NoError(t, err)
-
-	first, err := h.repo.ClaimFetchJob(context.Background(), created.ID, h.clock.Now())
-	require.NoError(t, err)
-	require.Equal(t, domain.StatusRunning, first.Status)
-	require.Equal(t, 1, first.Attempt)
-
-	_, err = h.repo.ClaimFetchJob(context.Background(), created.ID, h.clock.Now())
-	require.Error(t, err)
-	var ae *apperr.AppError
-	require.ErrorAs(t, err, &ae)
-	require.Equal(t, apperr.ResourceConflict.Code, ae.Code)
-
-	stored, err := h.repo.GetFetchJobByID(context.Background(), created.ID)
-	require.NoError(t, err)
-	require.Equal(t, domain.StatusRunning, stored.Status)
-	require.Equal(t, 1, stored.Attempt)
-}
-
 func TestExecuteFetchJobRejectsWhenAlreadyClaimed(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = nil
 
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
 
-	_, err = h.repo.ClaimFetchJob(context.Background(), created.ID, h.clock.Now())
+	_, err = h.jobs.ClaimFetchJob(context.Background(), created.ID, h.clock.Now())
 	require.NoError(t, err)
 
 	_, err = h.svc.ExecuteFetchJob(context.Background(), created.ID)
@@ -460,7 +163,7 @@ func TestExecuteFetchJobRejectsWhenAlreadyClaimed(t *testing.T) {
 }
 
 func TestCreateManualFetchJobAllowedAfterTerminalJob(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = nil
 
@@ -476,11 +179,16 @@ func TestCreateManualFetchJobAllowedAfterTerminalJob(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsManualSource(t *testing.T) {
-	h := newHarness()
 	manualID := uuid.New()
-	h.sources.seed(manualID, sourceapi.SourceTypeManual, true, "")
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), manualID).Return(&sourceapi.SourceRef{
+			ID:     manualID,
+			Type:   sourceapi.SourceTypeManual,
+			Active: true,
+		}, nil)
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), manualID)
+	_, err := svc.CreateManualFetchJob(context.Background(), manualID)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -488,11 +196,16 @@ func TestCreateManualFetchJobRejectsManualSource(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsPushSource(t *testing.T) {
-	h := newHarness()
 	pushID := uuid.New()
-	h.sources.seed(pushID, sourceapi.SourceTypePush, true, "")
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), pushID).Return(&sourceapi.SourceRef{
+			ID:     pushID,
+			Type:   sourceapi.SourceTypePush,
+			Active: true,
+		}, nil)
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), pushID)
+	_, err := svc.CreateManualFetchJob(context.Background(), pushID)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -500,25 +213,27 @@ func TestCreateManualFetchJobRejectsPushSource(t *testing.T) {
 }
 
 func TestScheduleRoundExcludesPushSources(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	active := seedActiveRSS(h.sources)
 	pushID := uuid.New()
 	h.sources.seed(pushID, sourceapi.SourceTypePush, true, "")
-	// Push must not be seeded into activeFetchable; ListActiveFetchable is the seam.
 
 	jobs, err := h.svc.ScheduleRound(context.Background())
 	require.NoError(t, err)
 	require.Len(t, jobs, 1)
 	require.Equal(t, active, jobs[0].SourceID)
 
-	_, err = h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), pushID)
+	_, err = h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), pushID)
 	require.Error(t, err)
 }
 
 func TestCreateManualFetchJobRejectsMissingSource(t *testing.T) {
-	h := newHarness()
+	missing := uuid.New()
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), missing).Return(nil, apperr.ResourceNotFound.New("source not found"))
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), uuid.New())
+	_, err := svc.CreateManualFetchJob(context.Background(), missing)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -526,11 +241,17 @@ func TestCreateManualFetchJobRejectsMissingSource(t *testing.T) {
 }
 
 func TestCreateManualFetchJobRejectsDeactivatedSource(t *testing.T) {
-	h := newHarness()
 	sourceID := uuid.New()
-	h.sources.seed(sourceID, sourceapi.SourceTypeRSS, false, "https://example.com/feed.xml")
+	svc := newValidationHarness(t, func(reader *sourceapimocks.MockReader, _ *fetchrepomocks.MockRepository) {
+		reader.EXPECT().Get(gomock.Any(), sourceID).Return(&sourceapi.SourceRef{
+			ID:     sourceID,
+			Type:   sourceapi.SourceTypeRSS,
+			Active: false,
+			RSSURL: "https://example.com/feed.xml",
+		}, nil)
+	})
 
-	_, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
+	_, err := svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.Error(t, err)
 	var ae *apperr.AppError
 	require.ErrorAs(t, err, &ae)
@@ -538,7 +259,7 @@ func TestCreateManualFetchJobRejectsDeactivatedSource(t *testing.T) {
 }
 
 func TestHandleSourceDeactivatedFailsPendingJob(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -547,13 +268,13 @@ func TestHandleSourceDeactivatedFailsPendingJob(t *testing.T) {
 
 	require.NoError(t, h.svc.HandleSourceDeactivated(context.Background(), sourceID))
 
-	stored, err := h.repo.GetFetchJobByID(context.Background(), created.ID)
+	stored, err := h.jobs.GetFetchJobByID(context.Background(), created.ID)
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusFailed, stored.Status)
 }
 
 func TestHandleSourceDeactivatedLeavesRunningJobUncancelledButIngestMayFail(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "One", Link: "https://example.com/1"},
@@ -561,17 +282,16 @@ func TestHandleSourceDeactivatedLeavesRunningJobUncancelledButIngestMayFail(t *t
 
 	var statusDuringObtain domain.Status
 	h.obtain.hook = func() {
-		unfinished, err := h.repo.GetUnfinishedFetchJobBySourceID(context.Background(), sourceID)
+		unfinished, err := h.jobs.GetUnfinishedFetchJobBySourceID(context.Background(), sourceID)
 		require.NoError(t, err)
 		require.Equal(t, domain.StatusRunning, unfinished.Status)
 
 		require.NoError(t, h.svc.HandleSourceDeactivated(context.Background(), sourceID))
 
-		still, err := h.repo.GetFetchJobByID(context.Background(), unfinished.ID)
+		still, err := h.jobs.GetFetchJobByID(context.Background(), unfinished.ID)
 		require.NoError(t, err)
 		statusDuringObtain = still.Status
 
-		// Source is deactivated mid-flight; job is not killed, but real ingest rejects inactive RSS.
 		h.sources.seed(sourceID, sourceapi.SourceTypeRSS, false, "https://example.com/feed.xml")
 	}
 
@@ -584,7 +304,6 @@ func TestHandleSourceDeactivatedLeavesRunningJobUncancelledButIngestMayFail(t *t
 	require.ErrorAs(t, err, &ae)
 	require.Equal(t, apperr.ResourceConflict.Code, ae.Code)
 	require.Equal(t, domain.StatusRunning, statusDuringObtain)
-	// Attempt 1 of 3 → retry scheduled on the same job (not cancelled, not succeeded via bypass).
 	require.Equal(t, domain.StatusPending, job.Status)
 	require.False(t, job.NextAttemptAt.IsZero())
 	require.Equal(t, 1, job.Attempt)
@@ -592,7 +311,7 @@ func TestHandleSourceDeactivatedLeavesRunningJobUncancelledButIngestMayFail(t *t
 }
 
 func TestDeactivatedSourceReceivesNoNewFetchJobs(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
@@ -607,13 +326,13 @@ func TestDeactivatedSourceReceivesNoNewFetchJobs(t *testing.T) {
 	require.ErrorAs(t, err, &ae)
 	require.Equal(t, apperr.ResourceConflict.Code, ae.Code)
 
-	stored, err := h.repo.GetFetchJobByID(context.Background(), created.ID)
+	stored, err := h.jobs.GetFetchJobByID(context.Background(), created.ID)
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusFailed, stored.Status)
 }
 
 func TestExecuteFetchJobSucceedsWithCreatedCount(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "One", Link: "https://example.com/1"},
@@ -630,13 +349,13 @@ func TestExecuteFetchJobSucceedsWithCreatedCount(t *testing.T) {
 	require.Equal(t, domain.StatusSucceeded, job.Status)
 	require.Equal(t, 2, job.EntriesCreated)
 	require.Equal(t, 1, job.Attempt)
-	require.Equal(t, 1, h.obtain.calls)
+	requireObtainCalls(t, h.obtain, 1)
 	require.Len(t, h.ingest.calls, 2)
 	require.Equal(t, sourceID, h.ingest.calls[0].sourceID)
 }
 
 func TestExecuteFetchJobSucceedsWithZeroCreated(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = nil
 
@@ -650,7 +369,7 @@ func TestExecuteFetchJobSucceedsWithZeroCreated(t *testing.T) {
 }
 
 func TestExecuteFetchJobRefreshDoesNotIncrementCreated(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "New", Link: "https://example.com/new"},
@@ -669,7 +388,7 @@ func TestExecuteFetchJobRefreshDoesNotIncrementCreated(t *testing.T) {
 }
 
 func TestExecuteFetchJobObtainFailureSchedulesRetryOnSameJob(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.err = errors.New("origin unreachable")
 
@@ -686,17 +405,16 @@ func TestExecuteFetchJobObtainFailureSchedulesRetryOnSameJob(t *testing.T) {
 	require.Equal(t, h.clock.Now().Add(service.DefaultRetryBackoff), job.NextAttemptAt)
 	require.Empty(t, h.ingest.calls)
 
-	// Backoff not elapsed: cannot claim again yet.
 	_, err = h.svc.ExecuteFetchJob(context.Background(), created.ID)
 	require.Error(t, err)
-	stored, err := h.repo.GetFetchJobByID(context.Background(), created.ID)
+	stored, err := h.jobs.GetFetchJobByID(context.Background(), created.ID)
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusPending, stored.Status)
 	require.Equal(t, 1, stored.Attempt)
 }
 
 func TestExecuteFetchJobRetriesAfterBackoffAndSucceeds(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.err = errors.New("origin unreachable")
 	h.obtain.items = []obtainapi.PreparedEntry{
@@ -708,7 +426,7 @@ func TestExecuteFetchJobRetriesAfterBackoffAndSucceeds(t *testing.T) {
 
 	_, err = h.svc.ExecuteFetchJob(context.Background(), created.ID)
 	require.Error(t, err)
-	require.Equal(t, 1, h.obtain.calls)
+	requireObtainCalls(t, h.obtain, 1)
 
 	h.obtain.err = nil
 	h.clock.advance(service.DefaultRetryBackoff)
@@ -719,12 +437,12 @@ func TestExecuteFetchJobRetriesAfterBackoffAndSucceeds(t *testing.T) {
 	require.Equal(t, domain.StatusSucceeded, job.Status)
 	require.Equal(t, 2, job.Attempt)
 	require.Equal(t, 1, job.EntriesCreated)
-	require.Equal(t, 2, h.obtain.calls)
+	requireObtainCalls(t, h.obtain, 2)
 	require.Len(t, h.ingest.calls, 1)
 }
 
 func TestExecuteFetchJobRecordFailureSchedulesRetry(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "One", Link: "https://example.com/1"},
@@ -738,11 +456,11 @@ func TestExecuteFetchJobRecordFailureSchedulesRetry(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, domain.StatusPending, job.Status)
 	require.Equal(t, 1, job.Attempt)
-	require.Equal(t, 1, h.obtain.calls)
+	requireObtainCalls(t, h.obtain, 1)
 }
 
 func TestExecuteFetchJobReachesMaxAttemptsThenFailed(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.err = errors.New("origin unreachable")
 
@@ -762,9 +480,8 @@ func TestExecuteFetchJobReachesMaxAttemptsThenFailed(t *testing.T) {
 	}
 	require.Equal(t, domain.StatusFailed, job.Status)
 	require.Equal(t, 3, job.Attempt)
-	require.Equal(t, 3, h.obtain.calls)
+	requireObtainCalls(t, h.obtain, 3)
 
-	// Terminal failed: a new Fetch Job can be created for the same Source.
 	next, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
 	require.NotEqual(t, created.ID, next.ID)
@@ -774,7 +491,7 @@ func TestExecuteFetchJobReachesMaxAttemptsThenFailed(t *testing.T) {
 }
 
 func TestExecuteFetchJobEachAttemptRerunsFullPath(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
 		{Title: "One", Link: "https://example.com/1"},
@@ -786,7 +503,7 @@ func TestExecuteFetchJobEachAttemptRerunsFullPath(t *testing.T) {
 
 	_, err = h.svc.ExecuteFetchJob(context.Background(), created.ID)
 	require.Error(t, err)
-	require.Equal(t, 1, h.obtain.calls)
+	requireObtainCalls(t, h.obtain, 1)
 	require.Len(t, h.ingest.calls, 1)
 
 	h.ingest.err = nil
@@ -795,12 +512,12 @@ func TestExecuteFetchJobEachAttemptRerunsFullPath(t *testing.T) {
 	job, err := h.svc.ExecuteFetchJob(context.Background(), created.ID)
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusSucceeded, job.Status)
-	require.Equal(t, 2, h.obtain.calls)
+	requireObtainCalls(t, h.obtain, 2)
 	require.Len(t, h.ingest.calls, 2)
 }
 
 func TestExecuteFetchJobPassesPreparedFieldsToIngest(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	thumb := "https://example.com/t.png"
 	published := time.Date(2024, 6, 1, 12, 0, 0, 0, time.UTC)
@@ -829,7 +546,7 @@ func TestExecuteFetchJobPassesPreparedFieldsToIngest(t *testing.T) {
 }
 
 func TestGetFetchJobReturnsStoredJob(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	created, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
@@ -841,7 +558,7 @@ func TestGetFetchJobReturnsStoredJob(t *testing.T) {
 }
 
 func TestExecuteReadyFetchJobsRunsPendingJobsAcrossSources(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	a := seedActiveRSS(h.sources)
 	b := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{
@@ -869,13 +586,11 @@ func TestExecuteReadyFetchJobsRunsPendingJobsAcrossSources(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, domain.StatusSucceeded, gotB.Status)
 
-	h.obtain.mu.Lock()
-	require.Equal(t, 2, h.obtain.calls)
-	h.obtain.mu.Unlock()
+	requireObtainCalls(t, h.obtain, 2)
 }
 
 func TestExecuteReadyFetchJobsStillEnforcesOneUnfinishedPerSource(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	first, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
@@ -890,14 +605,12 @@ func TestExecuteReadyFetchJobsStillEnforcesOneUnfinishedPerSource(t *testing.T) 
 	require.Equal(t, domain.StatusPending, stored.Status)
 }
 
-func (f *fakeRepo) DeleteForSource(context.Context, uuid.UUID) error { return nil }
-
 func TestRecoverInterruptedFetchJobSchedulesRetry(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
-	_, err = h.repo.ClaimFetchJob(context.Background(), job.ID, h.clock.Now())
+	_, err = h.jobs.ClaimFetchJob(context.Background(), job.ID, h.clock.Now())
 	require.NoError(t, err)
 	require.NoError(t, h.svc.RecoverInterruptedFetchJobs(context.Background()))
 	recovered, err := h.svc.GetFetchJob(context.Background(), job.ID)
@@ -916,12 +629,12 @@ func TestRecoverInterruptedFetchJobsFailsExhaustedOrDeactivated(t *testing.T) {
 		{"exhausted", true, 3}, {"deactivated", false, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			h := newHarness()
+			h := newHarness(t)
 			sourceID := seedActiveRSS(h.sources)
 			job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 			require.NoError(t, err)
 			job.Status, job.Attempt = domain.StatusRunning, tc.attempt
-			require.NoError(t, h.repo.UpdateFetchJob(context.Background(), job))
+			require.NoError(t, h.jobs.UpdateFetchJob(context.Background(), job))
 			h.sources.seed(sourceID, sourceapi.SourceTypeRSS, tc.active, "https://example.com/feed")
 			require.NoError(t, h.svc.RecoverInterruptedFetchJobs(context.Background()))
 			got, err := h.svc.GetFetchJob(context.Background(), job.ID)
@@ -948,14 +661,22 @@ func (b *blockingObtain) Obtain(ctx context.Context, _ *obtainapi.Input) ([]obta
 }
 
 func TestExecutorTimeoutReleasesSlotForAnotherJob(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	first, second := seedActiveRSS(h.sources), seedActiveRSS(h.sources)
 	one, err := h.svc.CreateManualFetchJob(context.Background(), first)
 	require.NoError(t, err)
 	two, err := h.svc.CreateManualFetchJob(context.Background(), second)
 	require.NoError(t, err)
 	block := &blockingObtain{started: make(chan struct{}, 2), release: make(chan struct{})}
-	svc := service.New(h.repo, h.sources, block, h.ingest, h.clock, time.Hour, time.Hour)
+	svc := service.New(
+		wireJobRepo(h.ctrl, h.jobs, nil),
+		wireSourceReader(h.ctrl, h.sources),
+		block,
+		wireIngester(h.ctrl, h.ingest),
+		h.clock,
+		time.Hour,
+		time.Hour,
+	)
 	loops := runtime.NewLoops(svc, 5*time.Millisecond, 50*time.Millisecond, 1)
 	require.NoError(t, loops.Start(context.Background()))
 	defer loops.Stop(context.Background())
@@ -978,12 +699,20 @@ func TestExecutorTimeoutReleasesSlotForAnotherJob(t *testing.T) {
 }
 
 func TestExecutorShutdownWaitsForRunningAttempt(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
 	block := &blockingObtain{started: make(chan struct{}, 1), release: make(chan struct{})}
-	svc := service.New(h.repo, h.sources, block, h.ingest, h.clock, time.Hour, time.Hour)
+	svc := service.New(
+		wireJobRepo(h.ctrl, h.jobs, nil),
+		wireSourceReader(h.ctrl, h.sources),
+		block,
+		wireIngester(h.ctrl, h.ingest),
+		h.clock,
+		time.Hour,
+		time.Hour,
+	)
 	loops := runtime.NewLoops(svc, 5*time.Millisecond, time.Minute, 1)
 	require.NoError(t, loops.Start(context.Background()))
 	select {
@@ -1010,12 +739,20 @@ func TestExecutorShutdownWaitsForRunningAttempt(t *testing.T) {
 }
 
 func TestShutdownInterruptionRemainsRunningForRecovery(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	job, err := h.svc.CreateManualFetchJob(context.Background(), sourceID)
 	require.NoError(t, err)
 	block := &blockingObtain{started: make(chan struct{}, 1), release: make(chan struct{})}
-	svc := service.New(h.repo, h.sources, block, h.ingest, h.clock, time.Hour, time.Hour)
+	svc := service.New(
+		wireJobRepo(h.ctrl, h.jobs, nil),
+		wireSourceReader(h.ctrl, h.sources),
+		block,
+		wireIngester(h.ctrl, h.ingest),
+		h.clock,
+		time.Hour,
+		time.Hour,
+	)
 	loops := runtime.NewLoops(svc, 5*time.Millisecond, time.Minute, 1)
 	require.NoError(t, loops.Start(context.Background()))
 	select {
@@ -1037,27 +774,30 @@ func TestShutdownInterruptionRemainsRunningForRecovery(t *testing.T) {
 	require.Equal(t, domain.StatusFailed, got.Status)
 }
 
-type cancelOnSuccessRepo struct {
-	*fakeRepo
-	cancel context.CancelFunc
-}
-
-func (r *cancelOnSuccessRepo) UpdateFetchJob(ctx context.Context, job *domain.FetchJob) error {
-	if job.Status == domain.StatusSucceeded {
-		r.cancel()
-		return context.Canceled
-	}
-	return r.fakeRepo.UpdateFetchJob(ctx, job)
-}
-
 func TestTimeoutDuringSuccessUpdateSchedulesRetry(t *testing.T) {
-	h := newHarness()
+	h := newHarness(t)
 	sourceID := seedActiveRSS(h.sources)
 	h.obtain.items = []obtainapi.PreparedEntry{{Title: "Entry", Link: "https://example.com/entry"}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	repo := &cancelOnSuccessRepo{fakeRepo: h.repo, cancel: cancel}
-	svc := service.New(repo, h.sources, h.obtain, h.ingest, h.clock, time.Minute, time.Hour)
+
+	repo := wireJobRepo(h.ctrl, h.jobs, func(_ context.Context, job *domain.FetchJob) error {
+		if job.Status == domain.StatusSucceeded {
+			cancel()
+			return context.Canceled
+		}
+		return h.jobs.UpdateFetchJob(context.Background(), job)
+	})
+
+	svc := service.New(
+		repo,
+		wireSourceReader(h.ctrl, h.sources),
+		wireObtain(h.ctrl, h.obtain),
+		wireIngester(h.ctrl, h.ingest),
+		h.clock,
+		time.Minute,
+		time.Hour,
+	)
 	job, err := svc.CreateManualFetchJob(ctx, sourceID)
 	require.NoError(t, err)
 	_, err = svc.ExecuteFetchJob(ctx, job.ID)

@@ -13,30 +13,29 @@ import (
 	"github.com/google/uuid"
 	entrydomain "github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/repository"
-	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcedomain "github.com/larb26656/my-feed/backend/internal/modules/source/domain"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
+	sourcefix "github.com/larb26656/my-feed/backend/internal/testkit/source"
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
 )
 
-func entryRepository(t *testing.T) (*Repository, *sourcedomain.Source) {
+func entryRepository(t *testing.T) (*Repository, *sourcedomain.Source, *sourcefix.Fixture) {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
-	source, err := sourcedomain.NewRSSSource("News", "https://example.test/rss")
-	require.NoError(t, err)
-	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
-	return NewRepository(pool), source
+	// Compose the canonical Source fixture; keep local NewRepository to avoid an
+	// import cycle with testkit/entry (same-package adapter tests).
+	sources := sourcefix.New(t, pool)
+	return NewRepository(pool), sources.RSS("News", "https://example.test/rss"), sources
 }
 
 func TestCreateEntryForActivePushRejectsInactiveDestination(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	source, err := sourcedomain.NewFetchableSource("Workflow", sourcedomain.TypePush, map[string]any{}, uuid.NewString())
-	require.NoError(t, err)
-	require.NoError(t, source.Deactivate())
-	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
+	sources := sourcefix.New(t, pool)
+	source := sources.DeactivatedPush("Workflow")
 	repo := NewRepository(pool)
 	entry, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Too late", Link: "https://example.test/late"})
 	require.NoError(t, err)
@@ -53,9 +52,8 @@ func TestCreateEntryForActivePushRejectsInactiveDestination(t *testing.T) {
 func TestCreateEntryForActivePushWritesWhenDestinationIsActive(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	source, err := sourcedomain.NewFetchableSource("Workflow", sourcedomain.TypePush, map[string]any{}, uuid.NewString())
-	require.NoError(t, err)
-	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
+	sources := sourcefix.New(t, pool)
+	source := sources.Push("Workflow")
 	repo := NewRepository(pool)
 	entry, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Note", Body: "# Hi"})
 	require.NoError(t, err)
@@ -71,12 +69,8 @@ func TestCreateEntryForActivePushWritesWhenDestinationIsActive(t *testing.T) {
 
 func TestBalancedRankingAndPagination(t *testing.T) {
 	ctx := context.Background()
-	repo, source := entryRepository(t)
-	other, err := sourcedomain.NewRSSSource("Other", "https://example.test/other")
-	require.NoError(t, err)
-	// The adapter and source repository share the same database.
-	_, err = repo.q.ExecContext(ctx, `INSERT INTO sources (id, name, type, config, key, rss_url, active, created_at, updated_at) VALUES (?, ?, 'rss', '{}', ?, ?, 1, ?, ?)`, other.ID.String(), other.Name, other.ID.String(), "https://example.test/other", int64(1), int64(1))
-	require.NoError(t, err)
+	repo, source, sources := entryRepository(t)
+	other := sources.RSS("Other", "https://example.test/other")
 	initial := time.Date(2025, 1, 3, 12, 0, 0, 0, time.UTC)
 	add := func(src uuid.UUID, title string, published *time.Time, created time.Time) *entrydomain.Entry {
 		t.Helper()
@@ -163,7 +157,7 @@ func TestSQLiteRejectsAnEntryWhoseSourceDoesNotExist(t *testing.T) {
 
 func TestSQLiteRejectsDuplicateEntrySourceAndLink(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	first, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "First", Link: "https://example.test/a"})
 	require.NoError(t, err)
 	_, err = repo.CreateEntry(context.Background(), first)
@@ -182,7 +176,7 @@ func TestSQLiteRejectsDuplicateEntrySourceAndLink(t *testing.T) {
 
 func TestSQLitePreservesPublicationTimestampPrecision(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	published := time.Date(2025, 4, 3, 2, 1, 0, 123456789, time.UTC)
 	article, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "News", Link: "https://example.test/a", PublishedAt: &published})
 	require.NoError(t, err)
@@ -198,7 +192,7 @@ func TestSQLitePreservesPublicationTimestampPrecision(t *testing.T) {
 
 func TestSQLitePersistsRefreshedMetadataAndReaderState(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	article, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Original", Link: "https://example.test/a"})
 	require.NoError(t, err)
 	_, err = repo.CreateEntry(context.Background(), article)
@@ -228,7 +222,7 @@ func TestSQLitePersistsRefreshedMetadataAndReaderState(t *testing.T) {
 
 func TestSQLiteListsEntriesNewestFirst(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	older := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	newer := older.Add(time.Hour)
 	var ids []uuid.UUID
@@ -252,7 +246,7 @@ func TestSQLiteListsEntriesNewestFirst(t *testing.T) {
 
 func TestSQLiteListsSavedEntriesBySavedTimeInsteadOfPublicationTime(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	publishedEarly := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	publishedLate := time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
 	savedEarly := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -273,7 +267,7 @@ func TestSQLiteListsSavedEntriesBySavedTimeInsteadOfPublicationTime(t *testing.T
 
 func TestSQLiteSavedCursorContinuesFromTheSavedTime(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	published := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	laterPublished := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	savedFirst := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -294,7 +288,7 @@ func TestSQLiteSavedCursorContinuesFromTheSavedTime(t *testing.T) {
 
 func TestSQLiteSavedEntriesWithTheSameSavedTimeAreSortedByAscendingID(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	published := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	saved := published
 	var ids []uuid.UUID
@@ -318,7 +312,7 @@ func TestSQLiteSavedEntriesWithTheSameSavedTimeAreSortedByAscendingID(t *testing
 
 func TestSQLiteListsRecordedEntriesByRecordedTimeInsteadOfPublicationTime(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	publishedEarly := time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)
 	publishedLate := time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC)
 	recordedEarly := time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC)
@@ -339,7 +333,7 @@ func TestSQLiteListsRecordedEntriesByRecordedTimeInsteadOfPublicationTime(t *tes
 
 func TestSQLiteRecordedCursorContinuesFromTheRecordedTime(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	publishedEarly := time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)
 	publishedLate := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	recordedFirst := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -359,7 +353,7 @@ func TestSQLiteRecordedCursorContinuesFromTheRecordedTime(t *testing.T) {
 
 func TestSQLiteDefaultOrderStillUsesPublicationTimeWhenSavedTimesDiffer(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	publishedEarly := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	publishedLate := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	savedEarly := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -377,7 +371,7 @@ func TestSQLiteDefaultOrderStillUsesPublicationTimeWhenSavedTimesDiffer(t *testi
 
 func TestSQLiteCursorReturnsOnlyEntriesAfterItsPosition(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	olderAt := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 	newerAt := olderAt.Add(time.Hour)
 	older, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Older", Link: "https://example.test/old", PublishedAt: &olderAt})
@@ -406,9 +400,8 @@ func TestSQLiteEntrySurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	testkit.Migrate(t, db)
-	source, err := sourcedomain.NewRSSSource("News", "https://example.test/rss")
-	require.NoError(t, err)
-	require.NoError(t, sourcesqlite.NewRepository(db).CreateSource(context.Background(), source))
+	sources := sourcefix.New(t, &database.Pool{DB: db})
+	source := sources.RSS("News", "https://example.test/rss")
 	article, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Persisted", Link: "https://example.test/a"})
 	require.NoError(t, err)
 	savedAt := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -432,7 +425,7 @@ func TestSQLiteEntrySurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 
 func TestSQLiteFindsAnEntryByItsSourceAndLink(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	article, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "News", Link: "https://example.test/a"})
 	require.NoError(t, err)
 	_, err = repo.CreateEntry(context.Background(), article)
@@ -470,7 +463,7 @@ func insertEntryAt(t *testing.T, repo *Repository, sourceID, id uuid.UUID, title
 
 func TestSQLiteReturnsNotFoundForAMissingEntry(t *testing.T) {
 	// Arrange
-	repo, _ := entryRepository(t)
+	repo, _, _ := entryRepository(t)
 
 	// Act
 	_, err := repo.GetEntryByID(context.Background(), uuid.New())
@@ -484,7 +477,7 @@ func TestSQLiteReturnsNotFoundForAMissingEntry(t *testing.T) {
 
 func TestSQLiteSortPriorityAndNullsLastAcrossPages(t *testing.T) {
 	// Arrange
-	repo, source := entryRepository(t)
+	repo, source, _ := entryRepository(t)
 	base := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 	var entries []*entrydomain.Entry
 	for i := 0; i < 4; i++ {
@@ -546,12 +539,11 @@ func TestConcurrentSourcesCannotInsertTheSameLink(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	db.SetMaxOpenConns(2)
 	testkit.Migrate(t, db)
+	sourceFixture := sourcefix.New(t, &database.Pool{DB: db})
 	sources := make([]*sourcedomain.Source, 2)
 	entries := make([]*entrydomain.Entry, 2)
 	for i := range sources {
-		sources[i], err = sourcedomain.NewRSSSource(fmt.Sprintf("Source %d", i), fmt.Sprintf("https://example.test/rss%d", i))
-		require.NoError(t, err)
-		require.NoError(t, sourcesqlite.NewRepository(db).CreateSource(context.Background(), sources[i]))
+		sources[i] = sourceFixture.RSS(fmt.Sprintf("Source %d", i), fmt.Sprintf("https://example.test/rss%d", i))
 		entries[i], err = entrydomain.NewEntry(sources[i].ID, entrydomain.EntryMetadata{Title: "Article", Link: "https://example.test/shared"})
 		require.NoError(t, err)
 	}

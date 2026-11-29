@@ -28,6 +28,8 @@ type CreateSourceInput struct {
 }
 
 // Lifecycle exposes the Source operations that participate in cross-module transactions.
+//
+//go:generate go run go.uber.org/mock/mockgen@v0.6.0 -destination=mocks/mock_lifecycle.go -package=mocks . Lifecycle
 type Lifecycle interface {
 	CreateSource(ctx context.Context, in CreateSourceInput) (*Source, error)
 	DeactivateSource(ctx context.Context, id uuid.UUID) (*Source, error)
