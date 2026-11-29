@@ -7,13 +7,14 @@ Write tests as business scenarios: name the behavior and expected outcome, keep 
 | What you are changing | Default test kind | How |
 | --- | --- | --- |
 | Gin handler, route, DTO binding, error envelope, API-visible outcome | **HTTP integration** | `httptest` through production `RegisterRoutes`, real module service, real SQLite |
+| MCP tool registration, input schema, structured tool output, tool error text | **MCP integration** | Streamable HTTP + MCP client SDK through the module’s MCP handler (or shared server), real module service, real SQLite |
 | Domain invariant or transition | **Domain unit** | Domain package only; no database, no mocks |
 | Service branching, orchestration, error translation | **Service unit** | Real service + domain; **gomock** every injected collaborator (repository ports, module APIs, clocks, …) |
 | SQL constraints, ordering, ranking, filter, pagination, reopen persistence | **Persistence** | Repository against SQLite with production migrations |
-| Middleware, auth wiring, fetch hooks, worker composition | **Bootstrap** | Full `bootstrap.NewWithConfig` (or equivalent); backend critical journeys |
+| Middleware, auth wiring, fetch hooks, worker composition, combined MCP tool registration | **Bootstrap** | Full `bootstrap.NewWithConfig` (or equivalent); backend critical journeys |
 | Cross-module atomicity / rollback | **Selective cross-module** | Real orchestrator (e.g. `sourcelifecycle`) + real DB; add HTTP only when the outcome is API-visible |
 
-HTTP+SQLite (module fixtures) is the **primary regression safety net** for API-visible behavior. Domain, Persistence, and Service unit prove what that layer uniquely owns. Bootstrap covers assembly that module HTTP fixtures intentionally omit.
+HTTP+SQLite (module fixtures) is the **primary regression safety net** for API-visible behavior. MCP integration is the safety net for agent-facing tool contracts on the same services. Domain, Persistence, and Service unit prove what that layer uniquely owns. Bootstrap covers assembly that module HTTP/MCP fixtures intentionally omit.
 
 ### HTTP integration
 
@@ -22,6 +23,16 @@ Handlers take the concrete `*service.Service`. Do not introduce a module-wide se
 For Entry and Source module routes, use `internal/testkit/api.New(t)`; it mounts production handlers **without** auth middleware or fetch workers. Passing module HTTP tests does **not** prove auth or worker paths — use Bootstrap for those.
 
 Cover contract, validation, status, error envelope, serialization, and representative outcomes. Do **not** replay every Persistence ranking/filter matrix at the HTTP layer: keep one or two API-visible cases and leave the matrix to Persistence.
+
+### MCP integration
+
+MCP tools are thin adapters over the same concrete module services as HTTP. Do not introduce a mockable service interface for MCP handlers.
+
+Use Streamable HTTP with the MCP client SDK (`Connect` / `ListTools` / `CallTool`). Prefer `internal/testkit/mcp` for session connect, structured-output decode, and tool-error text. Do **not** use in-memory MCP transports as the default: production serves `/mcp` over Streamable HTTP.
+
+Module MCP tests mount the module’s tools (Entry-only or Source-only) **without** auth middleware. Passing them does **not** prove JWT/API-key gates or the production combined tool set — use Bootstrap for those (auth on `/mcp`, and a smoke `ListTools` that the assembled server exposes all registered tool names).
+
+Cover tool names, input schemas, structured outputs, `IsError` plus a useful message (not an HTTP-style error envelope), and representative outcomes. Do **not** replay the HTTP or Persistence business matrix at the MCP layer: business rules already proven via HTTP/Persistence need only a thin representative case when the tool path adds adapter-specific mapping.
 
 ### Service unit
 
@@ -50,8 +61,9 @@ Treat Bootstrap tests as the backend stand-in for critical end-to-end journeys t
 | Domain invariant / state transition | Domain unit |
 | SQL, ranking, filter, sort, pagination, constraint | Persistence |
 | HTTP status, envelope, validation, serialization, client-visible outcome | HTTP integration |
+| MCP tool schema, structured output, tool error text, adapter-visible outcome | MCP integration |
 | Service orchestration / conflict / failure branches | Service unit (gomock) |
-| Auth wiring, workers, full composition | Bootstrap |
+| Auth wiring, workers, full composition, combined MCP tool registration | Bootstrap |
 | Cross-module atomicity | Orchestrator + real DB (+ HTTP if API-visible) |
 
 A second layer may add a case only when it proves a **different** angle (e.g. Persistence proves SQL order; HTTP proves cursor envelope). Do not copy the same scenario matrix across layers.
@@ -60,9 +72,9 @@ A second layer may add a case only when it proves a **different** angle (e.g. Pe
 
 Integration tests (Persistence and HTTP) should read like business scenarios. Push DB/graph construction into fixtures.
 
-- **Canonical fixtures** live under `internal/testkit/<module>/` (e.g. `testkit/source`, `testkit/entry`) and create data the owning module’s way (domain + sqlite adapter / service APIs as appropriate).
+- **Canonical fixtures** live under `internal/testkit/<module>/` (e.g. `testkit/source`, `testkit/entry`) and create data the owning module’s way (domain + sqlite adapter / service APIs as appropriate). Use them from MCP integration tests when seeding Sources/Entries for Arrange.
 - **Consumer aliases** live with the consuming tests (or a thin consumer helper) and call the canonical fixture — e.g. Fetch may expose `ReadyToFetchRSS(...)` that delegates to `testkit/source`, never a second Source seeder.
-- Shared infrastructure stays in `internal/testkit` (`NewDatabase`, `Request`, `Decode`, `api.New`).
+- Shared infrastructure stays in `internal/testkit` (`NewDatabase`, `Request`, `Decode`, `api.New`, `mcp.Connect`).
 - Same-package adapter tests (`package sqlite`) must not import that module’s own `testkit/<module>` fixture if the fixture imports the same adapter — that is an import cycle. Compose the **other** module’s canonical fixture instead (e.g. entry sqlite tests use `testkit/source`) or use an external `package sqlite_test`.
 - Fresh fixtures per test; no shared mutable fixture state across cases.
 - Test names must describe expected behavior (`TestIngestionRecoversWhen...` / clear subtest names). Java-style `ShouldX_WhenY` is optional.
@@ -86,6 +98,10 @@ Use `internal/testkit.NewDatabase(t)` for an isolated temporary SQLite file with
 ## HTTP assertions
 
 Use `testkit.Request` and `testkit.Decode[T]` for transport boilerplate; keep business actions and assertions visible in each test. Check response fields and persisted state, not only status codes. For errors, check the business code and useful message; internal errors must not leak infrastructure details. Include the router's error middleware when checking the error envelope.
+
+## MCP assertions
+
+Use `testkit/mcp` for transport boilerplate (`Connect` / `ConnectURL`, `DecodeOutput`, `ErrorText`). Keep tool calls and business assertions visible in each test. For success, decode structured tool output and check persisted state when the outcome is stored. For errors, assert `IsError` and a useful message substring; do not invent an HTTP-style `{success, error:{code}}` envelope for MCP. Internal errors must not leak infrastructure details.
 
 ## Determinism
 

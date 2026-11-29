@@ -1,4 +1,4 @@
-// Package source provides canonical Source fixtures for Persistence and HTTP tests.
+// Package source provides canonical Source fixtures for Persistence, HTTP, and MCP tests.
 package source
 
 import (

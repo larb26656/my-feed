@@ -2,8 +2,6 @@ package mcp_test
 
 import (
 	"context"
-	"encoding/json"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,25 +13,27 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/push"
 	rss "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
+	mcptest "github.com/larb26656/my-feed/backend/internal/testkit/mcp"
+	sourcefix "github.com/larb26656/my-feed/backend/internal/testkit/source"
 )
 
 func TestListPushSourcesReturnsActiveNamesAndIDs(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	sources := newSourceService(t)
-	daily, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "Daily news", Type: "push", Config: map[string]any{}})
-	require.NoError(t, err)
-	releases, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "Release notes", Type: "push", Config: map[string]any{}})
-	require.NoError(t, err)
-	paused, err := sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "Paused workflow", Type: "push", Config: map[string]any{}})
-	require.NoError(t, err)
-	_, err = sources.CreateSource(ctx, sourcesvc.CreateSourceInput{Name: "News feed", Type: "rss", Config: map[string]any{"url": "https://example.test/rss"}})
-	require.NoError(t, err)
-	_, err = sources.DeactivateSource(ctx, paused.ID)
+	sources, pool := newSourceService(t)
+	fx := sourcefix.New(t, pool)
+	daily := fx.Push("Daily news")
+	releases := fx.Push("Release notes")
+	paused := fx.Push("Paused workflow")
+	_ = fx.RSS("News feed", "https://example.test/rss")
+	_, err := sources.DeactivateSource(ctx, paused.ID)
 	require.NoError(t, err)
 
-	session := connectSourceMCP(t, sources)
+	server := mcp.NewServer(&mcp.Implementation{Name: "my-feed", Version: "v1.0.0"}, nil)
+	sourcemcp.RegisterTools(server, sources)
+	session := mcptest.Connect(t, sourcemcp.NewStreamableHandler(server))
 
 	// Act
 	listed, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_push_sources"})
@@ -41,7 +41,7 @@ func TestListPushSourcesReturnsActiveNamesAndIDs(t *testing.T) {
 	require.False(t, listed.IsError)
 
 	// Assert: active Push Sources only; excludes deactivated and non-push.
-	out := decodeToolOutput[listPushSourcesOut](t, listed)
+	out := mcptest.DecodeOutput[listPushSourcesOut](t, listed)
 	require.ElementsMatch(t, []pushSourceOut{
 		{ID: daily.ID.String(), Name: "Daily news"},
 		{ID: releases.ID.String(), Name: "Release notes"},
@@ -55,7 +55,7 @@ func TestListPushSourcesReturnsActiveNamesAndIDs(t *testing.T) {
 	require.False(t, again.IsError)
 
 	// Assert
-	restored := decodeToolOutput[listPushSourcesOut](t, again)
+	restored := mcptest.DecodeOutput[listPushSourcesOut](t, again)
 	require.ElementsMatch(t, []pushSourceOut{
 		{ID: daily.ID.String(), Name: "Daily news"},
 		{ID: releases.ID.String(), Name: "Release notes"},
@@ -63,22 +63,7 @@ func TestListPushSourcesReturnsActiveNamesAndIDs(t *testing.T) {
 	}, restored.Sources)
 }
 
-func connectSourceMCP(t *testing.T, sources *sourcesvc.Service) *mcp.ClientSession {
-	t.Helper()
-	ctx := context.Background()
-	server := mcp.NewServer(&mcp.Implementation{Name: "my-feed", Version: "v1.0.0"}, nil)
-	sourcemcp.RegisterTools(server, sources)
-	httpServer := httptest.NewServer(sourcemcp.NewStreamableHandler(server))
-	t.Cleanup(httpServer.Close)
-
-	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "v1.0.0"}, nil)
-	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: httpServer.URL}, nil)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = session.Close() })
-	return session
-}
-
-func newSourceService(t *testing.T) *sourcesvc.Service {
+func newSourceService(t *testing.T) (*sourcesvc.Service, *database.Pool) {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
 	sources := sourcesvc.New(sourcesqlite.NewRepository(pool))
@@ -87,7 +72,7 @@ func newSourceService(t *testing.T) *sourcesvc.Service {
 	sources.SetSourceTypes(registry)
 	_, err = sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
-	return sources
+	return sources, pool
 }
 
 type pushSourceOut struct {
@@ -97,14 +82,4 @@ type pushSourceOut struct {
 
 type listPushSourcesOut struct {
 	Sources []pushSourceOut `json:"sources"`
-}
-
-func decodeToolOutput[T any](t *testing.T, result *mcp.CallToolResult) T {
-	t.Helper()
-	require.NotNil(t, result.StructuredContent)
-	raw, err := json.Marshal(result.StructuredContent)
-	require.NoError(t, err)
-	var out T
-	require.NoError(t, json.Unmarshal(raw, &out))
-	return out
 }

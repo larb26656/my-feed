@@ -1,4 +1,4 @@
-// Package entry provides canonical Entry fixtures for Persistence and HTTP tests.
+// Package entry provides canonical Entry fixtures for Persistence, HTTP, and MCP tests.
 package entry
 
 import (
