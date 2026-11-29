@@ -30,3 +30,7 @@ Use the `Test layers` and `Scenario ownership` tables there first to decide wher
 ### Git hooks
 
 This repository uses `lefthook.yml` for local git hooks. When adding or changing hook automation, update Lefthook jobs instead of introducing `.pre-commit-config.yaml`.
+
+### Learning memory
+
+Before non-trivial implementation or review, follow [recall](.agents/skills/recall/SKILL.md). After meaningful human corrections, consider using [learn](.agents/skills/learn/SKILL.md) to record reusable lessons. Continue following all existing project instructions.
