@@ -30,6 +30,8 @@ type Executor interface {
 }
 
 // Transactor runs application work atomically without exposing driver types.
+//
+//go:generate go run go.uber.org/mock/mockgen@v0.6.0 -destination=mocks/mock_transactor.go -package=mocks . Transactor
 type Transactor interface {
 	WithinTransaction(ctx context.Context, fn func(ctx context.Context) error) error
 }

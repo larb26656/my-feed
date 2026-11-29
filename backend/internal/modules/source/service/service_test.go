@@ -8,10 +8,12 @@ import (
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	"github.com/larb26656/my-feed/backend/internal/modules/source/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/source/repository"
+	sourcerepomocks "github.com/larb26656/my-feed/backend/internal/modules/source/repository/mocks"
 	"github.com/larb26656/my-feed/backend/internal/modules/source/service"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 func TestEnsuringSavedLinksRepeatedlyKeepsOneSystemSource(t *testing.T) {
@@ -34,38 +36,24 @@ func TestEnsuringSavedLinksRepeatedlyKeepsOneSystemSource(t *testing.T) {
 	require.Equal(t, "Saved links", sources[0].Name)
 }
 
-type manualRepo struct {
-	repository.Repository
-	lookup func() (*domain.Source, error)
-	create func(*domain.Source) error
-}
-
-func (r manualRepo) GetManualSource(context.Context) (*domain.Source, error) { return r.lookup() }
-func (r manualRepo) CreateSource(_ context.Context, s *domain.Source) error  { return r.create(s) }
-
 func TestEnsuringSavedLinksUsesTheSourceCreatedByAnotherWriter(t *testing.T) {
 	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := sourcerepomocks.NewMockRepository(ctrl)
 	winner, err := domain.NewManualSource(domain.SavedLinksName)
 	require.NoError(t, err)
-	lookups := 0
-	svc := service.New(manualRepo{
-		lookup: func() (*domain.Source, error) {
-			lookups++
-			if lookups == 1 {
-				return nil, apperr.ResourceNotFound.New("source not found")
-			}
-			return winner, nil
-		},
-		create: func(*domain.Source) error { return apperr.ResourceConflict.New("another writer won") },
-	})
+	gomock.InOrder(
+		repo.EXPECT().GetManualSource(gomock.Any()).Return(nil, apperr.ResourceNotFound.New("source not found")),
+		repo.EXPECT().CreateSource(gomock.Any(), gomock.Any()).Return(apperr.ResourceConflict.New("another writer won")),
+		repo.EXPECT().GetManualSource(gomock.Any()).Return(winner, nil),
+	)
 
 	// Act: ensure the system source.
-	got, err := svc.EnsureSavedLinks(context.Background())
+	got, err := service.New(repo).EnsureSavedLinks(context.Background())
 
 	// Assert
 	require.NoError(t, err)
 	require.Equal(t, winner, got)
-	require.Equal(t, 2, lookups)
 }
 
 func TestEnsuringSavedLinksPropagatesStorageFailures(t *testing.T) {
@@ -73,26 +61,26 @@ func TestEnsuringSavedLinksPropagatesStorageFailures(t *testing.T) {
 	failure := errors.New("storage unavailable")
 	for _, stage := range []string{"lookup", "create", "lookup after conflict"} {
 		t.Run(stage, func(t *testing.T) {
-			// Arrange: force a failure at this storage stage.
-			lookups := 0
-			svc := service.New(manualRepo{
-				lookup: func() (*domain.Source, error) {
-					lookups++
-					if stage == "lookup" || lookups == 2 {
-						return nil, failure
-					}
-					return nil, apperr.ResourceNotFound.New("source not found")
-				},
-				create: func(*domain.Source) error {
-					if stage == "create" {
-						return failure
-					}
-					return apperr.ResourceConflict.New("another writer won")
-				},
-			})
+			ctrl := gomock.NewController(t)
+			repo := sourcerepomocks.NewMockRepository(ctrl)
+			switch stage {
+			case "lookup":
+				repo.EXPECT().GetManualSource(gomock.Any()).Return(nil, failure)
+			case "create":
+				gomock.InOrder(
+					repo.EXPECT().GetManualSource(gomock.Any()).Return(nil, apperr.ResourceNotFound.New("source not found")),
+					repo.EXPECT().CreateSource(gomock.Any(), gomock.Any()).Return(failure),
+				)
+			case "lookup after conflict":
+				gomock.InOrder(
+					repo.EXPECT().GetManualSource(gomock.Any()).Return(nil, apperr.ResourceNotFound.New("source not found")),
+					repo.EXPECT().CreateSource(gomock.Any(), gomock.Any()).Return(apperr.ResourceConflict.New("another writer won")),
+					repo.EXPECT().GetManualSource(gomock.Any()).Return(nil, failure),
+				)
+			}
 
 			// Act: ensure the system source.
-			got, err := svc.EnsureSavedLinks(context.Background())
+			got, err := service.New(repo).EnsureSavedLinks(context.Background())
 
 			// Assert
 			require.ErrorIs(t, err, failure)
