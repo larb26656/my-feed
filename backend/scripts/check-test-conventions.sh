@@ -16,17 +16,17 @@ while IFS= read -r file; do
   fi
 
   if [[ "$base" == *_it_test.go ]]; then
-    if ! rg -q '^//go:build integration$' "$file"; then
+    if ! grep -qE '^//go:build integration$' "$file"; then
       echo "FAIL: missing //go:build integration -> $file"
       failures=1
     fi
-    if ! rg -q '^// \+build integration$' "$file"; then
+    if ! grep -qE '^// \+build integration$' "$file"; then
       echo "FAIL: missing // +build integration -> $file"
       failures=1
     fi
   fi
 
-  if rg -q '^//go:build integration$' "$file"; then
+  if grep -qE '^//go:build integration$' "$file"; then
     if [[ "$base" != *_it_test.go ]]; then
       echo "FAIL: integration-tagged test must end with _it_test.go -> $file"
       failures=1
