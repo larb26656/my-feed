@@ -8,6 +8,8 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
 )
 
+//go:generate go run go.uber.org/mock/mockgen@v0.6.0 -destination=mocks/mock_repository.go -package=mocks . Repository
+
 type Repository interface {
 	CreateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
 	// CreateEntryForActivePush inserts only when sources.id is an active push destination.

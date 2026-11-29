@@ -60,6 +60,8 @@ type Reader interface {
 	ListActiveFetchable(ctx context.Context) ([]SourceRef, error)
 }
 
+//go:generate go run go.uber.org/mock/mockgen@v0.6.0 -destination=mocks/mock_entry_reader.go -package=mocks . EntryReader
+
 // EntryReader provides Source lookups for Entry writes.
 type EntryReader interface {
 	Get(ctx context.Context, id uuid.UUID) (*SourceRef, error)
