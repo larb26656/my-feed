@@ -605,9 +605,7 @@ test("acknowledges a displayed Source Feed and its successful refresh, but not a
 		predicate: (query) =>
 			query.queryKey[0] === "entries" && typeof query.queryKey[1] === "object",
 	});
-	await waitFor(() =>
-		expect(acknowledged).toEqual([1, 2]),
-	);
+	await waitFor(() => expect(acknowledged).toEqual([1, 2]));
 	fail = true;
 	await client.refetchQueries({
 		predicate: (query) =>

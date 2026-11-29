@@ -61,7 +61,7 @@ func TestAcknowledgingSourceFeedSnapshotHidesStoryUntilNewArrival(t *testing.T) 
 	require.Len(t, before, 1)
 	type pageResponse struct {
 		Meta struct {
-			Watermark  int64 `json:"watermark"`
+			Watermark  int64  `json:"watermark"`
 			NextCursor string `json:"nextCursor"`
 		} `json:"meta"`
 	}
