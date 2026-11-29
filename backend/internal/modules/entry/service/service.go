@@ -130,11 +130,8 @@ func (s *Service) requireActivePushSource(ctx context.Context, id uuid.UUID) (*s
 	if err != nil {
 		return nil, err
 	}
-	if !src.Type.IsPush() {
-		return nil, apperr.InvalidInput.New("destination must be a Push Source")
-	}
-	if !src.Active {
-		return nil, domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
+	if err := src.AcceptsPushSubmission(); err != nil {
+		return nil, err
 	}
 	return src, nil
 }

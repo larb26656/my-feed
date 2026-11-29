@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/source/domain"
+	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
 // SourceType is the type of a Source exposed by Reader.
@@ -39,6 +40,17 @@ type SourceRef struct {
 	Active           bool
 	RSSURL           string
 	YouTubeChannelID string
+}
+
+// AcceptsPushSubmission reports whether this Source may receive a push submission now.
+func (s SourceRef) AcceptsPushSubmission() error {
+	if !s.Type.IsPush() {
+		return apperr.InvalidInput.New("destination must be a Push Source")
+	}
+	if !s.Active {
+		return domain.ErrSourceDeactivated.New("cannot submit to a deactivated Push Source")
+	}
+	return nil
 }
 
 // Reader provides Source data for Fetch.
