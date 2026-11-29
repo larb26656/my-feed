@@ -44,9 +44,9 @@ func TestFetchJobObtainsMediumEntriesFromStoredConfig(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"kind": "profile", "identifier": "Alice"}, src.Config)
 
-	h := newHarness()
-	ingest := &fakeIngest{createdByLink: map[string]bool{"https://medium.com/@alice/story": true}}
-	h.svc = service.New(h.repo, sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	ingest := &linkIngest{createdByLink: map[string]bool{"https://medium.com/@alice/story": true}}
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 
 	// Act
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
@@ -94,9 +94,9 @@ func TestFetchJobObtainsMediumPublicationEntriesFromStoredConfig(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]any{"kind": "publication", "identifier": "Alice"}, src.Config)
 
-	h := newHarness()
-	ingest := &fakeIngest{createdByLink: map[string]bool{"https://medium.com/alice/story": true}}
-	h.svc = service.New(h.repo, sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	ingest := &linkIngest{createdByLink: map[string]bool{"https://medium.com/alice/story": true}}
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 
 	// Act
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
@@ -145,8 +145,8 @@ func TestFetchJobRejectsMediumCustomDomainRedirect(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	h := newHarness()
-	h.svc = service.New(h.repo, sourceService, registry, &fakeIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 
@@ -202,8 +202,8 @@ func TestMediumAndRSSSameFeedURLHaveSeparateEntryIdentity(t *testing.T) {
 	require.NotEqual(t, mediumSrc.ID, rssSrc.ID)
 
 	ingest := &perSourceIngest{seen: map[string]bool{}}
-	h := newHarness()
-	h.svc = service.New(h.repo, sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h := newHarness(t)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs), sourceService, registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 
 	// Act
 	for _, id := range []uuid.UUID{mediumSrc.ID, rssSrc.ID} {
