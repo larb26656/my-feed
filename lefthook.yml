@@ -40,3 +40,7 @@ pre-push:
     - name: backend-test-integration
       glob: "backend/**/*.{go,mod,sum}"
       run: make backend:test-integration
+    - name: frontend-browser-integration
+      glob: "frontend/**/*.{js,jsx,ts,tsx,json,jsonc,css,yaml,yml}"
+      root: frontend/
+      run: pnpm test:browser

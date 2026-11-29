@@ -29,7 +29,7 @@ function renderPage(
 }
 
 test("records a link, refreshes Entries, and announces success", async () => {
-	const fetchMock = vi.fn(async () =>
+	const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
 		okJson({ id: "entry-1", title: "A useful article" }, undefined, 201),
 	);
 	vi.stubGlobal("fetch", fetchMock);
@@ -59,7 +59,7 @@ test("records a link, refreshes Entries, and announces success", async () => {
 			body: expect.any(String),
 		}),
 	);
-	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+	expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
 		publishedAt: expect.any(String),
 		body: "",
 		title: "A useful article",
@@ -97,7 +97,7 @@ test("shows field validation and submission failures", async () => {
 });
 
 test("records an Entry without a link", async () => {
-	const fetchMock = vi.fn(async () =>
+	const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
 		okJson({ id: "entry-1", title: "Standalone", link: null }, undefined, 201),
 	);
 	vi.stubGlobal("fetch", fetchMock);
@@ -113,7 +113,7 @@ test("records an Entry without a link", async () => {
 			body: expect.any(String),
 		}),
 	);
-	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+	expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
 		title: "Standalone",
 		link: "",
 		description: "",
@@ -149,7 +149,7 @@ test("submits content to an active push source", async () => {
 			{ id: "push-2", name: "Inactive", type: "push", active: false },
 		],
 	);
-	const fetchMock = vi.fn(async () =>
+	const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
 		okJson({ outcome: "created", entry: { id: "entry-1" } }, undefined, 201),
 	);
 	vi.stubGlobal("fetch", fetchMock);
@@ -169,7 +169,7 @@ test("submits content to an active push source", async () => {
 			body: expect.any(String),
 		}),
 	);
-	expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+	expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
 		publishedAt: expect.any(String),
 		sourceId: "push-1",
 		title: "Daily update",

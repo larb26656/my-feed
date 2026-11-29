@@ -13,11 +13,13 @@
     "format": "biome format",
     "lint": "biome lint",
     "check": "biome check",
-    "test": "vitest run",
+    "test": "vitest run src",
     "openapi:generate": "openapi-typescript ../backend/internal/platform/apidocs/swagger.json -o src/lib/api/schema.d.ts",
     "openapi:check": "openapi-typescript ../backend/internal/platform/apidocs/swagger.json -o /tmp/my-feed-openapi-schema.d.ts && diff -u src/lib/api/schema.d.ts /tmp/my-feed-openapi-schema.d.ts",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "test:browser": "playwright test",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -50,6 +52,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.5",
+    "@playwright/test": "^1.65.1",
     "@storybook/addon-a11y": "^10.6.8",
     "@storybook/addon-themes": "^10.6.8",
     "@storybook/react-vite": "^10.6.8",

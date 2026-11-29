@@ -51,7 +51,11 @@ test("opens the Source Feed when a Reader selects a Source Story", async () => {
 	const source = createRoute({
 		getParentRoute: () => root,
 		path: "/sources/$sourceId",
-		component: () => <SourceFeedPage sourceId={source.useParams().sourceId} />,
+		component: () => (
+			<SourceFeedPage
+				sourceId={(source.useParams() as { sourceId: string }).sourceId}
+			/>
+		),
 	});
 	const router = createRouter({
 		routeTree: root.addChildren([feed, source]),

@@ -44,6 +44,15 @@ jobs:
       - name: Frontend tests
         run: pnpm test
         working-directory: frontend
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Frontend browser integration
+        run: pnpm test:browser
+        working-directory: frontend
+      - name: Frontend typecheck
+        run: pnpm typecheck
+        working-directory: frontend
       - name: Frontend lint and format check
         run: pnpm check .
         working-directory: frontend

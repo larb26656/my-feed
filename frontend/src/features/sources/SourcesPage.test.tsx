@@ -602,14 +602,14 @@ test("requires a fresh preview after reopening the deletion dialog", async () =>
 		},
 	];
 	let attempts = 0;
-	let resolvePreview!: (response: Response) => void;
+	let resolvePreview!: (response: ReturnType<typeof okJson>) => void;
 	vi.stubGlobal(
 		"fetch",
 		withSourceTypes(
 			vi.fn(async (url: string) => {
 				if (url.includes("deletion-preview")) {
 					if (++attempts === 1) return okJson({ entryCount: 1 });
-					return new Promise<Response>((resolve) => {
+					return new Promise<ReturnType<typeof okJson>>((resolve) => {
 						resolvePreview = resolve;
 					});
 				}
