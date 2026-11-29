@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,7 +27,7 @@ func createPushSource(t *testing.T, router http.Handler, name string) string {
 
 func TestSubmittingURLToActivePushSourceCreatesEntry(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Daily briefing")
 	payload := map[string]any{
 		"sourceId":    sourceID,
@@ -56,7 +56,7 @@ func TestSubmittingURLToActivePushSourceCreatesEntry(t *testing.T) {
 }
 
 func TestSubmitRejectsMissingInactiveAndNonPushDestinations(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	pushID := createPushSource(t, router, "Workflow")
 	rssID := rssSource(t, router)
 	manualID := testkit.DecodeSuccess[[]struct{ ID, Type string }](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
@@ -117,7 +117,7 @@ func TestSubmitRejectsMissingInactiveAndNonPushDestinations(t *testing.T) {
 }
 
 func TestDuplicateURLSubmissionReturnsAlreadyExistsWithoutChangingEntry(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	ownerPush := createPushSource(t, router, "Owner")
 	otherPush := createPushSource(t, router, "Other")
 	rssID := rssSource(t, router)
@@ -164,7 +164,7 @@ func TestDuplicateURLSubmissionReturnsAlreadyExistsWithoutChangingEntry(t *testi
 }
 
 func TestConcurrentDuplicateURLSubmissionsShareOwningEntry(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Race")
 	const link = "https://example.test/concurrent"
 	const workers = 16
@@ -215,7 +215,7 @@ func TestConcurrentDuplicateURLSubmissionsShareOwningEntry(t *testing.T) {
 }
 
 func TestSubmitDuringDeactivateRaceRejectsInactiveDestination(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Lifecycle")
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+sourceID+"/deactivate", nil, 200)
 
@@ -229,7 +229,7 @@ func TestSubmitDuringDeactivateRaceRejectsInactiveDestination(t *testing.T) {
 }
 
 func TestLinklessMarkdownSubmissionsEachCreateSeparateEntries(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Daily")
 	payload := map[string]any{
 		"sourceId": sourceID, "title": "Report", "description": "Same shape", "body": "## Same markdown",
@@ -248,7 +248,7 @@ func TestLinklessMarkdownSubmissionsEachCreateSeparateEntries(t *testing.T) {
 }
 
 func TestPushSubmitRequiresBodyOrURL(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Needs content")
 
 	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
@@ -264,7 +264,7 @@ func TestPushSubmitRequiresBodyOrURL(t *testing.T) {
 }
 
 func TestURLDuplicateKeepsAlreadyExistsWhenBodyIsAlsoSubmitted(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Owner")
 	original := testkit.DecodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId": sourceID, "title": "Original", "description": "Keep", "link": "https://example.test/dup-body", "body": "# Keep body",
@@ -283,7 +283,7 @@ func TestURLDuplicateKeepsAlreadyExistsWhenBodyIsAlsoSubmitted(t *testing.T) {
 }
 
 func TestURLOnlyPushSubmissionLeavesBodyAbsent(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Links")
 	created := testkit.DecodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId": sourceID, "title": "URL only", "link": "https://example.test/url-only",
@@ -296,7 +296,7 @@ func TestURLOnlyPushSubmissionLeavesBodyAbsent(t *testing.T) {
 }
 
 func TestHistoricalEntriesRemainReadableWithoutBody(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	rssID := rssSource(t, router)
 	created := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]any{
 		"sourceId": rssID, "title": "Fetched", "link": "https://example.test/historical", "description": "From feed",
@@ -309,7 +309,7 @@ func TestHistoricalEntriesRemainReadableWithoutBody(t *testing.T) {
 }
 
 func TestSubmittingMarkdownBodyToPushSourceIsReadableWithoutURL(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Reports")
 	markdown := "# Briefing\n\nSee [docs](https://example.test/docs)."
 
@@ -347,7 +347,7 @@ func TestSubmittingMarkdownBodyToPushSourceIsReadableWithoutURL(t *testing.T) {
 }
 
 func TestPushSubmitLeavesSaveLinkAndIngestRefreshBehaviorIntact(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	pushID := createPushSource(t, router, "Push")
 	rssID := rssSource(t, router)
 
@@ -375,7 +375,7 @@ func TestPushSubmitLeavesSaveLinkAndIngestRefreshBehaviorIntact(t *testing.T) {
 }
 
 func TestManualAndPushEntriesStoreBodyImageAndPublishedTime(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	sourceID := createPushSource(t, router, "Briefings")
 	payload := map[string]any{"title": "Notes", "body": "# Details", "thumbnail": "https://example.test/image.png", "publishedAt": "2025-01-02T03:04:05Z"}
 	manual := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", payload, 201))

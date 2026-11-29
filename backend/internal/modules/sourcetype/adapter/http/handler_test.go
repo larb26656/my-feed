@@ -4,14 +4,15 @@ import (
 	"testing"
 
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+	"github.com/larb26656/my-feed/backend/internal/testkit/fxtest"
+
 	"github.com/larb26656/my-feed/backend/internal/testkit/customtype"
 	"github.com/stretchr/testify/require"
 )
 
 func TestReaderDiscoversBuiltInSourceTypes(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t, fxtest.HarnessDefinitions())
 
 	// Act
 	page := testkit.DecodeSuccess[struct {
@@ -42,7 +43,7 @@ func TestReaderDiscoversBuiltInSourceTypes(t *testing.T) {
 func TestExtraSourceTypeDefinitionAppearsInCatalog(t *testing.T) {
 	// Arrange
 	definition := customtype.Definition(t)
-	router := api.NewWithDefinitions(t, t.TempDir(), definition)
+	router := newRouterWithDefinitions(t, definition)
 
 	// Act
 	page := testkit.DecodeSuccess[struct {

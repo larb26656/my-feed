@@ -6,13 +6,13 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/modules/source/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/medium"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+
 	"github.com/stretchr/testify/require"
 )
 
 func TestMediumCreateNormalizesAndConflictsWhenDeactivated(t *testing.T) {
 	// Arrange
-	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
+	router := newRouterWithDefinitions(t, medium.Definition(nil))
 
 	// Act
 	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
@@ -46,7 +46,7 @@ func TestMediumCreateNormalizesAndConflictsWhenDeactivated(t *testing.T) {
 
 func TestMediumPublicationCreateConflictsIncludingDeactivated(t *testing.T) {
 	// Arrange
-	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
+	router := newRouterWithDefinitions(t, medium.Definition(nil))
 
 	// Act
 	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
@@ -86,7 +86,7 @@ func TestMediumPublicationCreateConflictsIncludingDeactivated(t *testing.T) {
 
 func TestMediumProfileAndPublicationSameIdentifierCoexist(t *testing.T) {
 	// Arrange
-	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
+	router := newRouterWithDefinitions(t, medium.Definition(nil))
 
 	// Act
 	profile := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
@@ -104,7 +104,7 @@ func TestMediumProfileAndPublicationSameIdentifierCoexist(t *testing.T) {
 
 func TestMediumCoexistsWithRSSSameFeedURL(t *testing.T) {
 	// Arrange
-	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
+	router := newRouterWithDefinitions(t, medium.Definition(nil))
 
 	// Act
 	mediumSrc := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
@@ -121,7 +121,7 @@ func TestMediumCoexistsWithRSSSameFeedURL(t *testing.T) {
 
 func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	// Arrange
-	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
+	router := newRouterWithDefinitions(t, medium.Definition(nil))
 	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": "alice"},
 	}, 201))
@@ -169,7 +169,7 @@ func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 
 func TestMediumPublicationRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	// Arrange
-	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
+	router := newRouterWithDefinitions(t, medium.Definition(nil))
 	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice Pub", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": "alice"},
 	}, 201))
@@ -207,7 +207,7 @@ func TestMediumPublicationRenameAllowedAndTargetChangeRejected(t *testing.T) {
 
 func TestMediumRejectedTargetChangePreservesExistingEntries(t *testing.T) {
 	// Arrange
-	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
+	router := newRouterWithDefinitions(t, medium.Definition(nil))
 	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": "alice"},
 	}, 201))

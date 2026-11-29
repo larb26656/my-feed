@@ -7,6 +7,7 @@ package fxtest
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 
@@ -37,6 +38,9 @@ func (a *App) Engine() *gin.Engine { return a.engine }
 
 // Pool returns the test database pool when a scenario needs direct Arrange access.
 func (a *App) Pool() *database.Pool { return a.pool }
+
+// DB returns the underlying *sql.DB for Arrange helpers that set timestamps.
+func (a *App) DB() *sql.DB { return a.pool.DB }
 
 // NewApp starts an Fx app with temp SQLite, production migrations, Gin, and
 // cleanup. Extra options typically list feature modules and HTTP activations.

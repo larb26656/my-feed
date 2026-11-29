@@ -10,7 +10,7 @@ import (
 
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,7 +22,7 @@ func createPushSource(t *testing.T, router http.Handler, name string) source {
 }
 
 func TestPushSourceTypesListsPush(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	listed := testkit.Decode[httpx.SuccessResponse[struct {
 		Types []struct {
 			Code   string         `json:"code"`
@@ -49,7 +49,7 @@ func TestPushSourceTypesListsPush(t *testing.T) {
 }
 
 func TestCreateMultipleNamedPushSources(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	daily := createPushSource(t, router, "Daily news")
 	releases := createPushSource(t, router, "Release notes")
 
@@ -65,7 +65,7 @@ func TestCreateMultipleNamedPushSources(t *testing.T) {
 }
 
 func TestRenamingPushSourcePreservesIdentity(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	created := createPushSource(t, router, "Daily")
 
 	renamed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
@@ -79,7 +79,7 @@ func TestRenamingPushSourcePreservesIdentity(t *testing.T) {
 }
 
 func TestDeactivateAndReactivatePushSource(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	created := createPushSource(t, router, "Workflow")
 	path := "/api/v1/sources/" + created.ID
 
@@ -93,7 +93,7 @@ func TestDeactivateAndReactivatePushSource(t *testing.T) {
 }
 
 func TestPreviewRejectsPushSource(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/preview", map[string]any{
 		"type": "push", "config": map[string]any{},
 	}, 400))
@@ -103,7 +103,7 @@ func TestPreviewRejectsPushSource(t *testing.T) {
 
 func TestPushSourceAllowsProfileImageChange(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	src := createPushSource(t, router, "Workflow")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var buf bytes.Buffer
@@ -123,7 +123,7 @@ func TestPushSourceAllowsProfileImageChange(t *testing.T) {
 }
 
 func TestManualSourceRemainsImmutableAlongsidePush(t *testing.T) {
-	router := api.New(t)
+	router := newRouter(t)
 	createPushSource(t, router, "Workflow")
 	sources := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	var manual source

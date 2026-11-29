@@ -13,7 +13,8 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
-	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+	"github.com/larb26656/my-feed/backend/internal/testkit/fxtest"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -60,8 +61,8 @@ func finishPendingJobForSource(t *testing.T, pool *database.Pool, sourceID strin
 
 func TestCreatingManualFetchJobReturnsPendingJob(t *testing.T) {
 	// Arrange
-	pool := testkit.NewDatabase(t)
-	router := api.NewWithPool(t, t.TempDir(), pool)
+	app := newApp(t, fxtest.HarnessDefinitions())
+	router, pool := app.Engine(), app.Pool()
 	subscription := createYouTubeSource(t, router, "Channel", "UC1234567890123456789012")
 	finishPendingJobForSource(t, pool, subscription.ID)
 
@@ -79,7 +80,7 @@ func TestCreatingManualFetchJobReturnsPendingJob(t *testing.T) {
 
 func TestCreatingManualFetchJobRejectsMissingSource(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	missing := uuid.NewString()
 
 	// Act
@@ -91,7 +92,7 @@ func TestCreatingManualFetchJobRejectsMissingSource(t *testing.T) {
 
 func TestCreatingManualFetchJobRejectsDeactivatedSource(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	subscription := createRSSSource(t, router, "News", "https://example.test/rss")
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+subscription.ID+"/deactivate", nil, 200)
 
@@ -104,7 +105,7 @@ func TestCreatingManualFetchJobRejectsDeactivatedSource(t *testing.T) {
 
 func TestCreatingManualFetchJobRejectsNonFetchableSource(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	push := createPushSource(t, router, "Alerts")
 
 	// Act
@@ -116,7 +117,7 @@ func TestCreatingManualFetchJobRejectsNonFetchableSource(t *testing.T) {
 
 func TestCreatingManualFetchJobConflictsWhenUnfinishedJobExists(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	subscription := createYouTubeSource(t, router, "Channel", "UC1234567890123456789012")
 
 	// Act
@@ -128,7 +129,7 @@ func TestCreatingManualFetchJobConflictsWhenUnfinishedJobExists(t *testing.T) {
 
 func TestCreatingManualFetchJobRejectsMissingSourceID(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 
 	// Act
 	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]any{}, 400))
@@ -139,7 +140,7 @@ func TestCreatingManualFetchJobRejectsMissingSourceID(t *testing.T) {
 
 func TestGetFetchJobReturnsStoredJob(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	subscription := createYouTubeSource(t, router, "Channel", "UC1234567890123456789012")
 	jobs := testkit.DecodeSuccess[[]fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?sourceId="+subscription.ID, nil, 200))
 	require.Len(t, jobs, 1)
@@ -162,7 +163,7 @@ func TestGetFetchJobRejectsInvalidAndMissingIDs(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			// Arrange
-			router := api.New(t)
+			router := newRouter(t)
 
 			// Act
 			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+scenario.id, nil, scenario.status))
@@ -175,7 +176,7 @@ func TestGetFetchJobRejectsInvalidAndMissingIDs(t *testing.T) {
 
 func TestListFetchJobsReturnsCursorPage(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 	first := createYouTubeSource(t, router, "Alpha", "UC1234567890123456789012")
 	second := createYouTubeSource(t, router, "Beta", "UCabcdefghijklmnopqrstuv")
 
@@ -204,7 +205,7 @@ func TestListFetchJobsReturnsCursorPage(t *testing.T) {
 
 func TestListFetchJobsRejectsInvalidPageSize(t *testing.T) {
 	// Arrange
-	router := api.New(t)
+	router := newRouter(t)
 
 	// Act
 	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?pageSize=many", nil, 400))
