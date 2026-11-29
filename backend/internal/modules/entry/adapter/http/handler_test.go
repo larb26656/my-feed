@@ -1,7 +1,6 @@
 package http_test
 
 import (
-	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +14,7 @@ import (
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/larb26656/my-feed/backend/internal/testkit/api"
+	entryfix "github.com/larb26656/my-feed/backend/internal/testkit/entry"
 	"github.com/stretchr/testify/require"
 )
 
@@ -711,24 +711,11 @@ func arrangeIndependentEntryClocks(t *testing.T) clockedEntries {
 	recordedLater := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Recorded later", "link": "https://example.test/later"}, 201))
 	recordedEarlier := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Recorded earlier", "link": "https://example.test/earlier"}, 201))
 
-	setEntryClock(t, db, earlyPublish.ID, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)))
-	setEntryClock(t, db, latePublish.ID, time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)))
-	setEntryClock(t, db, recordedLater.ID, time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 8, 1, 0, 0, 0, 0, time.UTC), nil)
-	setEntryClock(t, db, recordedEarlier.ID, time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)))
+	entryfix.SetListingClock(t, db, uuid.MustParse(earlyPublish.ID), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)))
+	entryfix.SetListingClock(t, db, uuid.MustParse(latePublish.ID), time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)))
+	entryfix.SetListingClock(t, db, uuid.MustParse(recordedLater.ID), time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 8, 1, 0, 0, 0, 0, time.UTC), nil)
+	entryfix.SetListingClock(t, db, uuid.MustParse(recordedEarlier.ID), time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)))
 	return clockedEntries{router: router, manualID: manualID, earlyPublish: earlyPublish, latePublish: latePublish, recordedLater: recordedLater, recordedEarlier: recordedEarlier}
-}
-
-func setEntryClock(t *testing.T, db *sql.DB, id string, published, created time.Time, saved *time.Time) {
-	t.Helper()
-	var savedAt any
-	if saved != nil {
-		savedAt = saved.UTC().UnixNano()
-	}
-	result, err := db.Exec(`UPDATE entries SET published_at = ?, created_at = ?, saved_at = ? WHERE id = ?`, published.UTC().UnixNano(), created.UTC().UnixNano(), savedAt, id)
-	require.NoError(t, err)
-	affected, err := result.RowsAffected()
-	require.NoError(t, err)
-	require.Equal(t, int64(1), affected)
 }
 
 func timePtr(value time.Time) *time.Time { return &value }

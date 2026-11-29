@@ -1,4 +1,4 @@
-package sqlite
+package sqlite_test
 
 import (
 	"context"
@@ -8,10 +8,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	"github.com/larb26656/my-feed/backend/internal/modules/source/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/source/repository"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
+	sourcefix "github.com/larb26656/my-feed/backend/internal/testkit/source"
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
 )
@@ -19,10 +22,9 @@ import (
 func TestSQLiteRetrievesTheManualSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool)
-	manual, err := domain.NewManualSource(domain.SavedLinksName)
-	require.NoError(t, err)
-	require.NoError(t, repo.CreateSource(context.Background(), manual))
+	fix := sourcefix.New(t, pool)
+	manual := fix.ManualSavedLinks()
+	repo := sqlite.NewRepository(pool)
 
 	// Act
 	got, err := repo.GetManualSource(context.Background())
@@ -36,12 +38,11 @@ func TestSQLiteRetrievesTheManualSource(t *testing.T) {
 func TestSQLiteAllowsOnlyOneManualSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool)
-	first, err := domain.NewManualSource(domain.SavedLinksName)
-	require.NoError(t, err)
-	require.NoError(t, repo.CreateSource(context.Background(), first))
+	fix := sourcefix.New(t, pool)
+	fix.ManualSavedLinks()
 	duplicate, err := domain.NewManualSource(domain.SavedLinksName)
 	require.NoError(t, err)
+	repo := sqlite.NewRepository(pool)
 
 	// Act
 	err = repo.CreateSource(context.Background(), duplicate)
@@ -55,12 +56,11 @@ func TestSQLiteAllowsOnlyOneManualSource(t *testing.T) {
 func TestSQLiteRejectsDuplicateFeedURLs(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool)
-	first, err := domain.NewRSSSource("News", "https://example.test/rss")
-	require.NoError(t, err)
-	require.NoError(t, repo.CreateSource(context.Background(), first))
+	fix := sourcefix.New(t, pool)
+	first := fix.RSS("News", "https://example.test/rss")
 	duplicate, err := domain.NewRSSSource("Another name", first.RSSURL)
 	require.NoError(t, err)
+	repo := sqlite.NewRepository(pool)
 
 	// Act
 	err = repo.CreateSource(context.Background(), duplicate)
@@ -82,14 +82,10 @@ func TestSQLiteSourceListsRespectTheIncludeDeactivatedFilter(t *testing.T) {
 		t.Run(scenario.name, func(t *testing.T) {
 			// Arrange
 			pool := testkit.NewDatabase(t)
-			repo := NewRepository(pool)
-			manual, err := domain.NewManualSource(domain.SavedLinksName)
-			require.NoError(t, err)
-			require.NoError(t, repo.CreateSource(context.Background(), manual))
-			paused, err := domain.NewRSSSource("News", "https://example.test/rss")
-			require.NoError(t, err)
-			require.NoError(t, paused.Deactivate())
-			require.NoError(t, repo.CreateSource(context.Background(), paused))
+			fix := sourcefix.New(t, pool)
+			manual := fix.ManualSavedLinks()
+			fix.DeactivatedRSS("News", "https://example.test/rss")
+			repo := sqlite.NewRepository(pool)
 
 			// Act
 			sources, err := repo.ListSources(context.Background(), repository.ListSourcesFilter{IncludeDeactivated: scenario.includePaused})
@@ -111,18 +107,14 @@ func TestSQLiteSourceStateSurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	testkit.Migrate(t, db)
-	repo := NewRepository(db)
-	source, err := domain.NewRSSSource("News", "https://example.test/rss")
-	require.NoError(t, err)
-	require.NoError(t, repo.CreateSource(context.Background(), source))
-	require.NoError(t, source.Deactivate())
-	require.NoError(t, repo.UpdateSource(context.Background(), source))
+	fix := sourcefix.New(t, &database.Pool{DB: db})
+	source := fix.PausedRSS("News", "https://example.test/rss")
 	require.NoError(t, db.Close())
 
 	// Act
 	db, err = sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)")
 	require.NoError(t, err)
-	got, err := NewRepository(db).GetSourceByID(context.Background(), source.ID)
+	got, err := sqlite.NewRepository(db).GetSourceByID(context.Background(), source.ID)
 
 	// Assert
 	require.NoError(t, err)
@@ -134,7 +126,7 @@ func TestSQLiteSourceStateSurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 func TestSQLiteReturnsNotFoundForAMissingSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool)
+	repo := sqlite.NewRepository(pool)
 
 	// Act
 	_, err := repo.GetSourceByID(context.Background(), uuid.New())
@@ -147,11 +139,10 @@ func TestSQLiteReturnsNotFoundForAMissingSource(t *testing.T) {
 
 func TestSQLiteReadsStoredRSSConfig(t *testing.T) {
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool)
-	src, err := domain.NewRSSSource("Feed", "https://old.example/feed")
-	require.NoError(t, err)
-	require.NoError(t, repo.CreateSource(context.Background(), src))
-	_, err = pool.Exec(`UPDATE sources SET config = ? WHERE id = ?`, `{"url":"https://new.example/feed"}`, src.ID.String())
+	fix := sourcefix.New(t, pool)
+	src := fix.RSS("Feed", "https://old.example/feed")
+	repo := sqlite.NewRepository(pool)
+	_, err := pool.Exec(`UPDATE sources SET config = ? WHERE id = ?`, `{"url":"https://new.example/feed"}`, src.ID.String())
 	require.NoError(t, err)
 	got, err := repo.GetSourceByID(context.Background(), src.ID)
 	require.NoError(t, err)
@@ -160,7 +151,7 @@ func TestSQLiteReadsStoredRSSConfig(t *testing.T) {
 
 func TestSQLiteStoresRegisteredTypeConfigAndEnforcesPerTypeKey(t *testing.T) {
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool)
+	repo := sqlite.NewRepository(pool)
 	ctx := context.Background()
 	now := time.Now().UTC()
 	first := &domain.Source{ID: uuid.New(), Name: "Custom", Type: "custom", Config: map[string]any{"slug": "same", "limit": float64(5)}, Key: "same", Active: true, CreatedAt: now, UpdatedAt: now}

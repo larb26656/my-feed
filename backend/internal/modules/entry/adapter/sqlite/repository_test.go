@@ -13,9 +13,9 @@ import (
 	"github.com/google/uuid"
 	entrydomain "github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/repository"
-	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
 	sourcedomain "github.com/larb26656/my-feed/backend/internal/modules/source/domain"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
+	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	sourcefix "github.com/larb26656/my-feed/backend/internal/testkit/source"
 	"github.com/stretchr/testify/require"
@@ -34,10 +34,8 @@ func entryRepository(t *testing.T) (*Repository, *sourcedomain.Source, *sourcefi
 func TestCreateEntryForActivePushRejectsInactiveDestination(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	source, err := sourcedomain.NewFetchableSource("Workflow", sourcedomain.TypePush, map[string]any{}, uuid.NewString())
-	require.NoError(t, err)
-	require.NoError(t, source.Deactivate())
-	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
+	sources := sourcefix.New(t, pool)
+	source := sources.DeactivatedPush("Workflow")
 	repo := NewRepository(pool)
 	entry, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Too late", Link: "https://example.test/late"})
 	require.NoError(t, err)
@@ -54,9 +52,8 @@ func TestCreateEntryForActivePushRejectsInactiveDestination(t *testing.T) {
 func TestCreateEntryForActivePushWritesWhenDestinationIsActive(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	source, err := sourcedomain.NewFetchableSource("Workflow", sourcedomain.TypePush, map[string]any{}, uuid.NewString())
-	require.NoError(t, err)
-	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
+	sources := sourcefix.New(t, pool)
+	source := sources.Push("Workflow")
 	repo := NewRepository(pool)
 	entry, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Note", Body: "# Hi"})
 	require.NoError(t, err)
@@ -403,9 +400,8 @@ func TestSQLiteEntrySurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	testkit.Migrate(t, db)
-	source, err := sourcedomain.NewRSSSource("News", "https://example.test/rss")
-	require.NoError(t, err)
-	require.NoError(t, sourcesqlite.NewRepository(db).CreateSource(context.Background(), source))
+	sources := sourcefix.New(t, &database.Pool{DB: db})
+	source := sources.RSS("News", "https://example.test/rss")
 	article, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Persisted", Link: "https://example.test/a"})
 	require.NoError(t, err)
 	savedAt := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -543,12 +539,11 @@ func TestConcurrentSourcesCannotInsertTheSameLink(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	db.SetMaxOpenConns(2)
 	testkit.Migrate(t, db)
+	sourceFixture := sourcefix.New(t, &database.Pool{DB: db})
 	sources := make([]*sourcedomain.Source, 2)
 	entries := make([]*entrydomain.Entry, 2)
 	for i := range sources {
-		sources[i], err = sourcedomain.NewRSSSource(fmt.Sprintf("Source %d", i), fmt.Sprintf("https://example.test/rss%d", i))
-		require.NoError(t, err)
-		require.NoError(t, sourcesqlite.NewRepository(db).CreateSource(context.Background(), sources[i]))
+		sources[i] = sourceFixture.RSS(fmt.Sprintf("Source %d", i), fmt.Sprintf("https://example.test/rss%d", i))
 		entries[i], err = entrydomain.NewEntry(sources[i].ID, entrydomain.EntryMetadata{Title: "Article", Link: "https://example.test/shared"})
 		require.NoError(t, err)
 	}
