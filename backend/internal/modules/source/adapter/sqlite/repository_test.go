@@ -19,7 +19,7 @@ import (
 func TestSQLiteRetrievesTheManualSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool.DB)
+	repo := NewRepository(pool)
 	manual, err := domain.NewManualSource(domain.SavedLinksName)
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(context.Background(), manual))
@@ -36,7 +36,7 @@ func TestSQLiteRetrievesTheManualSource(t *testing.T) {
 func TestSQLiteAllowsOnlyOneManualSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool.DB)
+	repo := NewRepository(pool)
 	first, err := domain.NewManualSource(domain.SavedLinksName)
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(context.Background(), first))
@@ -55,7 +55,7 @@ func TestSQLiteAllowsOnlyOneManualSource(t *testing.T) {
 func TestSQLiteRejectsDuplicateFeedURLs(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool.DB)
+	repo := NewRepository(pool)
 	first, err := domain.NewRSSSource("News", "https://example.test/rss")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(context.Background(), first))
@@ -82,7 +82,7 @@ func TestSQLiteSourceListsRespectTheIncludeDeactivatedFilter(t *testing.T) {
 		t.Run(scenario.name, func(t *testing.T) {
 			// Arrange
 			pool := testkit.NewDatabase(t)
-			repo := NewRepository(pool.DB)
+			repo := NewRepository(pool)
 			manual, err := domain.NewManualSource(domain.SavedLinksName)
 			require.NoError(t, err)
 			require.NoError(t, repo.CreateSource(context.Background(), manual))
@@ -134,7 +134,7 @@ func TestSQLiteSourceStateSurvivesClosingAndReopeningTheDatabase(t *testing.T) {
 func TestSQLiteReturnsNotFoundForAMissingSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool.DB)
+	repo := NewRepository(pool)
 
 	// Act
 	_, err := repo.GetSourceByID(context.Background(), uuid.New())
@@ -147,7 +147,7 @@ func TestSQLiteReturnsNotFoundForAMissingSource(t *testing.T) {
 
 func TestSQLiteReadsStoredRSSConfig(t *testing.T) {
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool.DB)
+	repo := NewRepository(pool)
 	src, err := domain.NewRSSSource("Feed", "https://old.example/feed")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(context.Background(), src))
@@ -160,7 +160,7 @@ func TestSQLiteReadsStoredRSSConfig(t *testing.T) {
 
 func TestSQLiteStoresRegisteredTypeConfigAndEnforcesPerTypeKey(t *testing.T) {
 	pool := testkit.NewDatabase(t)
-	repo := NewRepository(pool.DB)
+	repo := NewRepository(pool)
 	ctx := context.Background()
 	now := time.Now().UTC()
 	first := &domain.Source{ID: uuid.New(), Name: "Custom", Type: "custom", Config: map[string]any{"slug": "same", "limit": float64(5)}, Key: "same", Active: true, CreatedAt: now, UpdatedAt: now}

@@ -17,7 +17,6 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	obtainapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type fakeRepo struct {
@@ -131,8 +130,6 @@ func (f *fakeRepo) UpdateFetchJob(_ context.Context, job *domain.FetchJob) error
 	f.jobs[job.ID] = cloneJob(job)
 	return nil
 }
-
-func (f *fakeRepo) WithTx(database.Transaction) repository.Repository { return f }
 
 type fakeSource struct {
 	id     uuid.UUID

@@ -16,7 +16,6 @@ import (
 	obtainapi "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 // DefaultRetryBackoff is the fixed delay between attempts on the same Fetch Job.
@@ -134,13 +133,10 @@ func decodeFetchJobCursor(token string, criteria repository.FetchJobListCriteria
 	return &repository.FetchJobListCursor{CreatedAt: payload.CreatedAt.UTC(), ID: payload.ID}, nil
 }
 
-var _ fetchapi.TransactionalSourceLifecycle = (*Service)(nil)
-
-func (s *Service) WithTx(tx database.Transaction) fetchapi.SourceLifecycle {
-	cp := *s
-	cp.repo = s.repo.WithTx(tx)
-	return &cp
-}
+var (
+	_ fetchapi.SourceLifecycle = (*Service)(nil)
+	_ fetchapi.Deletion        = (*Service)(nil)
+)
 
 // ExecuteReadyFetchJobs claims and runs all claimable pending jobs in parallel
 // (one goroutine per job). One unfinished job per Source remains enforced by create/claim rules.
@@ -332,12 +328,6 @@ func (s *Service) failOrRetry(ctx context.Context, job *domain.FetchJob, cause e
 		return job, err
 	}
 	return job, cause
-}
-
-func (s *Service) WithDeletionTx(tx database.Transaction) fetchapi.Deletion {
-	cp := *s
-	cp.repo = s.repo.WithTx(tx)
-	return &cp
 }
 
 func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {

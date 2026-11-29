@@ -21,11 +21,11 @@ flowchart TD
     SQLITE --> REPO
     SQLITE --> DOMAIN
     REPO --> DOMAIN
-    REPO --> TX["platform/database transaction types"]
+    REPO --> TX["platform/database Executor"]
     DOMAIN --> ERR["platform/apperr"]
 ```
 
-Keep HTTP and SQLite dependencies in adapters. Services depend on repository contracts with explicit operations. Repository ports may use the shared transaction type for `WithTx`. For calls from one module to another, inject the providing module’s API contract. Keep repository access inside the owning module for those calls. Bootstrap wires the implementations. See [ADR 0004](../adr/0004-module-api-contracts.md).
+Keep HTTP and SQLite dependencies in adapters. Services depend on repository contracts with explicit operations. Repository adapters use the platform `Executor`, which picks up an ambient transaction from context when one is active. For calls from one module to another, inject the providing module’s API contract. Keep repository access inside the owning module for those calls. Bootstrap wires the implementations. See [ADR 0004](../adr/0004-module-api-contracts.md) and [ADR 0011](../adr/0011-transaction-propagation.md).
 
 Run `make check-arch` to verify module boundaries. The configuration in [backend/.gomodulith.yaml](../../backend/.gomodulith.yaml) discovers every feature module under `internal/modules/` and limits imports between those modules to the provider's `api` packages. Bootstrap, platform, and test helpers live outside the feature module directory. Cross-module use cases such as `sourcelifecycle` live under `internal/modules/` and depend only on other modules' `api` packages; bootstrap wires their concrete services.
 
@@ -44,7 +44,7 @@ Run `make check-arch` to verify module boundaries. The configuration in [backend
 
 ## Consistency boundaries
 
-An aggregate enforces its own invariants through domain methods. A use case can coordinate changes across aggregates or modules. When those writes must commit together, the use case uses the platform's `WithinTransaction` helper and binds participating repositories to the same transaction with `WithTx`. SQLite constraints and conditional updates enforce persistence invariants under concurrent writes.
+An aggregate enforces its own invariants through domain methods. A use case can coordinate changes across aggregates or modules. When those writes must commit together, the use case calls `WithinTransaction`; nested calls join the outer transaction, and repository work on that context shares it automatically. SQLite constraints and conditional updates enforce persistence invariants under concurrent writes.
 
 ## Deployment scope
 

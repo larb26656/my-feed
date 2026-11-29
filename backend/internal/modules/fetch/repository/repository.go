@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/domain"
 )
@@ -24,5 +23,4 @@ type Repository interface {
 	ClaimFetchJob(ctx context.Context, id uuid.UUID, now time.Time) (*domain.FetchJob, error)
 	UpdateFetchJob(ctx context.Context, job *domain.FetchJob) error
 	DeleteForSource(ctx context.Context, id uuid.UUID) error
-	WithTx(tx database.Transaction) Repository
 }

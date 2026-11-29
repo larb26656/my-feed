@@ -28,7 +28,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 func TestFetchJobLoadsStoredConfigAndRejectsPrivateRedirect(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	repo := sourcesqlite.NewRepository(pool.DB)
+	repo := sourcesqlite.NewRepository(pool)
 	src, err := sourcedomain.NewRSSSource("Feed", "https://old.example/feed")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(ctx, src))
@@ -55,7 +55,7 @@ func TestFetchJobLoadsStoredConfigAndRejectsPrivateRedirect(t *testing.T) {
 func TestFetchJobRecordsEntriesFromStoredRSSConfig(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	repo := sourcesqlite.NewRepository(pool.DB)
+	repo := sourcesqlite.NewRepository(pool)
 	src, err := sourcedomain.NewRSSSource("Feed", "https://old.example/feed")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(ctx, src))
@@ -84,7 +84,7 @@ func TestFetchJobRecordsEntriesFromStoredRSSConfig(t *testing.T) {
 func TestFetchJobObtainsYouTubeEntriesThroughRegistry(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	repo := sourcesqlite.NewRepository(pool.DB)
+	repo := sourcesqlite.NewRepository(pool)
 	src, err := sourcedomain.NewYouTubeSource("Channel", "UC1234567890123456789012")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(ctx, src))
@@ -111,7 +111,7 @@ func TestFetchJobObtainsYouTubeEntriesThroughRegistry(t *testing.T) {
 func TestFetchAttemptsUseConfigLoadedAtTheirStart(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	repo := sourcesqlite.NewRepository(pool.DB)
+	repo := sourcesqlite.NewRepository(pool)
 	src, err := sourcedomain.NewRSSSource("Feed", "https://old.example/feed")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(ctx, src))
@@ -142,7 +142,7 @@ func TestFetchAttemptsUseConfigLoadedAtTheirStart(t *testing.T) {
 func TestFetchJobObtainsRegisteredTypeConfig(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool.DB))
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
 	definition := customtype.Definition(t)
 	registry, err := typesvc.New(definition)
 	require.NoError(t, err)

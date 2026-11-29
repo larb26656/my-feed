@@ -13,13 +13,13 @@ import (
 // Service coordinates Source changes that must commit with Fetch Job changes.
 type Service struct {
 	db     database.Transactor
-	source sourceapi.TransactionalLifecycle
-	fetch  fetchapi.TransactionalSourceLifecycle
+	source sourceapi.Lifecycle
+	fetch  fetchapi.SourceLifecycle
 }
 
 var _ sourceapi.Lifecycle = (*Service)(nil)
 
-func New(db database.Transactor, source sourceapi.TransactionalLifecycle, fetch fetchapi.TransactionalSourceLifecycle) *Service {
+func New(db database.Transactor, source sourceapi.Lifecycle, fetch fetchapi.SourceLifecycle) *Service {
 	return &Service{db: db, source: source, fetch: fetch}
 }
 
@@ -28,12 +28,12 @@ func (s *Service) CreateSource(ctx context.Context, in sourceapi.CreateSourceInp
 		return s.source.CreateSource(ctx, in)
 	}
 	var out *sourceapi.Source
-	err := s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
-		src, err := s.source.WithTx(tx).CreateSource(ctx, in)
+	err := s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		src, err := s.source.CreateSource(ctx, in)
 		if err != nil {
 			return err
 		}
-		if err := s.fetch.WithTx(tx).QueueInitialJob(ctx, src.ID); err != nil {
+		if err := s.fetch.QueueInitialJob(ctx, src.ID); err != nil {
 			return err
 		}
 		out = src
@@ -44,13 +44,13 @@ func (s *Service) CreateSource(ctx context.Context, in sourceapi.CreateSourceInp
 
 func (s *Service) DeactivateSource(ctx context.Context, id uuid.UUID) (*sourceapi.Source, error) {
 	var out *sourceapi.Source
-	err := s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
-		src, err := s.source.WithTx(tx).DeactivateSource(ctx, id)
+	err := s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		src, err := s.source.DeactivateSource(ctx, id)
 		if err != nil {
 			return err
 		}
 		out = src
-		return s.fetch.WithTx(tx).HandleSourceDeactivated(ctx, id)
+		return s.fetch.HandleSourceDeactivated(ctx, id)
 	})
 	if err != nil {
 		return nil, err

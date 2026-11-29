@@ -12,35 +12,26 @@ import (
 
 type Deletion struct {
 	db      database.Transactor
-	source  sourceapi.TransactionalDeletion
-	entries entryapi.TransactionalDeletion
-	fetch   fetchapi.TransactionalDeletion
+	source  sourceapi.Deletion
+	entries entryapi.Deletion
+	fetch   fetchapi.Deletion
 }
 
-func NewDeletion(db database.Transactor, source sourceapi.TransactionalDeletion, entries entryapi.TransactionalDeletion, fetch fetchapi.TransactionalDeletion) *Deletion {
+func NewDeletion(db database.Transactor, source sourceapi.Deletion, entries entryapi.Deletion, fetch fetchapi.Deletion) *Deletion {
 	return &Deletion{db, source, entries, fetch}
 }
 
 func (s *Deletion) DeleteSource(ctx context.Context, id uuid.UUID) error {
-	var image string
-	err := s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
-		src := s.source.WithDeletionTx(tx)
-		var err error
-		image, err = src.PrepareDeletion(ctx, id)
-		if err != nil {
+	return s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		if err := s.source.PrepareDeletion(ctx, id); err != nil {
 			return err
 		}
-		if err = s.fetch.WithDeletionTx(tx).DeleteForSource(ctx, id); err != nil {
+		if err := s.fetch.DeleteForSource(ctx, id); err != nil {
 			return err
 		}
-		if err = s.entries.WithDeletionTx(tx).DeleteForSource(ctx, id); err != nil {
+		if err := s.entries.DeleteForSource(ctx, id); err != nil {
 			return err
 		}
-		return src.DeleteForSource(ctx, id)
+		return s.source.DeleteForSource(ctx, id)
 	})
-	if err != nil {
-		return err
-	}
-	s.source.CleanupDeletedImage(ctx, image)
-	return nil
 }

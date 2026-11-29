@@ -70,12 +70,11 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (*TokenPair, error) 
 	}
 	refresh := domain.NewRefreshToken(session.ID, hash, now.Add(s.cfg.RefreshTTL), now)
 
-	err = s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
-		repo := s.repo.WithTx(tx)
-		if err := repo.CreateSession(ctx, session); err != nil {
+	err = s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		if err := s.repo.CreateSession(ctx, session); err != nil {
 			return err
 		}
-		return repo.CreateRefreshToken(ctx, refresh)
+		return s.repo.CreateRefreshToken(ctx, refresh)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("persist login session: %w", err)
@@ -104,9 +103,8 @@ func (s *Service) Refresh(ctx context.Context, in RefreshInput) (*TokenPair, err
 		pair          *TokenPair
 		reuseDetected bool
 	)
-	err := s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
-		repo := s.repo.WithTx(tx)
-		token, err := repo.GetRefreshTokenByHash(ctx, hash)
+	err := s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		token, err := s.repo.GetRefreshTokenByHash(ctx, hash)
 		if err != nil {
 			if isNotFound(err) {
 				return domain.ErrInvalidRefresh.New("invalid refresh token")
@@ -114,7 +112,7 @@ func (s *Service) Refresh(ctx context.Context, in RefreshInput) (*TokenPair, err
 			return err
 		}
 
-		session, err := repo.GetSession(ctx, token.SessionID)
+		session, err := s.repo.GetSession(ctx, token.SessionID)
 		if err != nil {
 			if isNotFound(err) {
 				return domain.ErrInvalidRefresh.New("invalid refresh token")
@@ -130,7 +128,7 @@ func (s *Service) Refresh(ctx context.Context, in RefreshInput) (*TokenPair, err
 			// Commit the revoke, then surface reuse to the caller outside the tx
 			// so WithinTransaction does not roll the revoke back.
 			session.Revoke(now)
-			if err := repo.RevokeSession(ctx, session); err != nil {
+			if err := s.repo.RevokeSession(ctx, session); err != nil {
 				return err
 			}
 			reuseDetected = true
@@ -146,11 +144,11 @@ func (s *Service) Refresh(ctx context.Context, in RefreshInput) (*TokenPair, err
 			return fmt.Errorf("generate refresh token: %w", err)
 		}
 		next := domain.NewRefreshToken(session.ID, nextHash, now.Add(s.cfg.RefreshTTL), now)
-		if err := repo.CreateRefreshToken(ctx, next); err != nil {
+		if err := s.repo.CreateRefreshToken(ctx, next); err != nil {
 			return err
 		}
 		token.MarkReplaced(next.ID)
-		if err := repo.MarkRefreshTokenReplaced(ctx, token); err != nil {
+		if err := s.repo.MarkRefreshTokenReplaced(ctx, token); err != nil {
 			return err
 		}
 
@@ -182,16 +180,15 @@ func (s *Service) Logout(ctx context.Context, in RefreshInput) error {
 	now := s.clock.Now()
 	hash := hashRefresh(in.RefreshToken)
 
-	return s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
-		repo := s.repo.WithTx(tx)
-		token, err := repo.GetRefreshTokenByHash(ctx, hash)
+	return s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		token, err := s.repo.GetRefreshTokenByHash(ctx, hash)
 		if err != nil {
 			if isNotFound(err) {
 				return domain.ErrInvalidRefresh.New("invalid refresh token")
 			}
 			return err
 		}
-		session, err := repo.GetSession(ctx, token.SessionID)
+		session, err := s.repo.GetSession(ctx, token.SessionID)
 		if err != nil {
 			if isNotFound(err) {
 				return domain.ErrInvalidRefresh.New("invalid refresh token")
@@ -202,7 +199,7 @@ func (s *Service) Logout(ctx context.Context, in RefreshInput) error {
 			return nil
 		}
 		session.Revoke(now)
-		return repo.RevokeSession(ctx, session)
+		return s.repo.RevokeSession(ctx, session)
 	})
 }
 

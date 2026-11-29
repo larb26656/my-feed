@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 // Source is the public snapshot returned by lifecycle operations.
@@ -35,18 +33,8 @@ type Lifecycle interface {
 	DeactivateSource(ctx context.Context, id uuid.UUID) (*Source, error)
 }
 
-// TransactionalLifecycle can bind Source operations to a caller-owned transaction.
-type TransactionalLifecycle interface {
-	Lifecycle
-	WithTx(tx database.Transaction) Lifecycle
-}
-
-// Deletion provides Source-owned operations within the caller's transaction.
+// Deletion provides Source-owned operations for Source Deletion.
 type Deletion interface {
-	PrepareDeletion(context.Context, uuid.UUID) (string, error)
+	PrepareDeletion(context.Context, uuid.UUID) error
 	DeleteForSource(context.Context, uuid.UUID) error
-}
-type TransactionalDeletion interface {
-	WithDeletionTx(database.Transaction) Deletion
-	CleanupDeletedImage(context.Context, string)
 }

@@ -38,16 +38,11 @@ When a use case coordinates operations owned by multiple modules, place its orch
 
 Source owns preview and calls Obtain through its API after validating the proposed configuration. Fetch calls the same API when executing a Fetch Job. Obtain dispatches to provider adapters and returns normalized entries. Workflows own persistence and transaction boundaries.
 
-When repository operations across modules must succeed together, bind their ports to the same transaction.
+When writes across modules must succeed together, open one `WithinTransaction` in the orchestrator and call each provider API on that context. Nested `WithinTransaction` calls join the outer transaction. See [ADR 0011](../adr/0011-transaction-propagation.md).
 
 ```go
-err := s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
-    products := s.products.WithTx(tx)
-    coupons := s.coupons.WithTx(tx)
-    orders := s.orders.WithTx(tx)
-
-    // Load aggregates and validate the operation through domain methods.
-    // Apply the writes through the transaction-bound repositories.
+err := s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+    // Call provider APIs / repository ports on ctx.
     // Return any error so the transaction helper rolls back all writes.
     return nil
 })
@@ -55,9 +50,11 @@ err := s.db.WithinTransaction(ctx, func(ctx context.Context, tx database.Transac
 
 ### Atomic cross-module writes
 
-- Inject repository ports from the participating modules and keep SQL in their adapters.
-- Use `WithTx(tx)` for each repository operation that belongs to the transaction. The transaction helper owns commit and rollback.
+- Inject provider-owned `api` contracts (not foreign repository ports) and keep SQL in each owner’s adapters.
+- Rely on the platform `Executor` so persistence on `ctx` shares the ambient transaction. The transaction helper owns commit and rollback.
+- Register external side effects with `database.AfterCommit` when they must run only after the outermost commit.
 - Validate business rules through domain methods before writing, and return failures that should abort the operation.
+- Cross-module orchestrators and intra-module multi-write owners (for example auth) may call `WithinTransaction`; do not open a separate business transaction for one slice of a cross-module use case.
 
 ## Idempotency
 

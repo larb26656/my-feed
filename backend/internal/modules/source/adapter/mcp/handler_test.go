@@ -81,7 +81,7 @@ func connectSourceMCP(t *testing.T, sources *sourcesvc.Service) *mcp.ClientSessi
 func newSourceService(t *testing.T) *sourcesvc.Service {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
-	sources := sourcesvc.New(sourcesqlite.NewRepository(pool.DB))
+	sources := sourcesvc.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
 	require.NoError(t, err)
 	sources.SetSourceTypes(registry)

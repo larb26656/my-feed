@@ -10,30 +10,16 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/auth/domain"
-	"github.com/larb26656/my-feed/backend/internal/modules/auth/repository"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
-type querier interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
 // Repository stores auth Sessions in SQLite.
 type Repository struct {
-	q querier
+	q database.Executor
 }
 
-func NewRepository(db *sql.DB) *Repository { return &Repository{q: db} }
-
-func (r *Repository) WithTx(tx database.Transaction) repository.Repository {
-	sqlTx, ok := tx.(*sql.Tx)
-	if !ok {
-		panic("sqlite auth repository received a non-SQLite transaction")
-	}
-	return &Repository{q: sqlTx}
-}
+func NewRepository(db database.Executor) *Repository { return &Repository{q: db} }
 
 func (r *Repository) CreateSession(ctx context.Context, session *domain.Session) error {
 	_, err := r.q.ExecContext(ctx,

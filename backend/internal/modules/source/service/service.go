@@ -43,11 +43,10 @@ func (s *Service) SetObtainer(obtain typeapi.Obtainer) {
 	s.obtain = obtain
 }
 
-var _ sourceapi.TransactionalLifecycle = (*Service)(nil)
-
-func (s *Service) WithTx(tx database.Transaction) sourceapi.Lifecycle {
-	return &Service{repo: s.repo.WithTx(tx), types: s.types, obtain: s.obtain, files: s.files, imageMu: s.imageMu}
-}
+var (
+	_ sourceapi.Lifecycle = (*Service)(nil)
+	_ sourceapi.Deletion  = (*Service)(nil)
+)
 
 func (s *Service) CreateSource(ctx context.Context, in CreateSourceInput) (*sourceapi.Source, error) {
 	typ := domain.Type(strings.TrimSpace(in.Type))
@@ -318,34 +317,26 @@ func (s *Service) GetDeletionSource(ctx context.Context, id uuid.UUID) (sourceap
 	return sourceapi.SourceType(src.Type), nil
 }
 
-func (s *Service) WithDeletionTx(tx database.Transaction) sourceapi.Deletion {
-	return &Service{repo: s.repo.WithTx(tx), files: s.files, imageMu: s.imageMu}
-}
-
-func (s *Service) PrepareDeletion(ctx context.Context, id uuid.UUID) (string, error) {
+func (s *Service) PrepareDeletion(ctx context.Context, id uuid.UUID) error {
 	src, err := s.repo.GetSourceByID(ctx, id)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if err := src.CanDelete(); err != nil {
-		return "", err
+		return err
 	}
-	return src.ProfileImageID, nil
+	imageID := src.ProfileImageID
+	if imageID == "" {
+		return nil
+	}
+	return database.AfterCommit(ctx, func(ctx context.Context) error {
+		if s.files == nil {
+			return fmt.Errorf("file storage unavailable")
+		}
+		return s.files.Delete(ctx, imageID)
+	})
 }
 
 func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {
 	return s.repo.DeleteForSource(ctx, id)
-}
-
-func (s *Service) CleanupDeletedImage(ctx context.Context, id string) {
-	if id == "" {
-		return
-	}
-	if s.files == nil {
-		slog.Error("cleanup deleted source profile image", "error", "file storage unavailable")
-		return
-	}
-	if err := s.files.Delete(ctx, id); err != nil {
-		slog.Error("cleanup deleted source profile image", "error", err)
-	}
 }

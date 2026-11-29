@@ -13,8 +13,8 @@ My feed backend needs clear module boundaries without splitting into microservic
 - Go modular monolith with hexagonal ports & adapters
 - No ORM, no message broker at init
 - Domain does not import adapters; modules must not import another module's `adapter/sqlite`
-- Repository ports expose explicit operations + `WithTx`
-- Cross-module use cases (when added) orchestrate via injected ports inside `WithinTransaction`
+- Repository ports expose explicit operations; adapters use the platform `Executor` (ambient transaction from context, or the pool)
+- Cross-module use cases orchestrate via provider API contracts inside `WithinTransaction` (see [ADR 0011](./0011-transaction-propagation.md))
 - Business errors use `platform/apperr`
 - Money is `int64` minor units when introduced
 

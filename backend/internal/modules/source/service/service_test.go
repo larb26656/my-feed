@@ -17,7 +17,7 @@ import (
 func TestEnsuringSavedLinksRepeatedlyKeepsOneSystemSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	svc := service.New(sourcesqlite.NewRepository(pool.DB))
+	svc := service.New(sourcesqlite.NewRepository(pool))
 	first, err := svc.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
 

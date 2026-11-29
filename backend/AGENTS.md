@@ -35,7 +35,7 @@ Reach the matching doc when changing that layer:
 
 - Domain invariants, factories, transitions: `docs/patterns/domain.md`
 - Module service or cross-module use case: `docs/patterns/application.md`
-- Repository port, `WithTx`, SQLite adapter: `docs/patterns/persistence.md`
+- Repository port, platform `Executor`, SQLite adapter: `docs/patterns/persistence.md`
 - Gin handlers, DTOs, `apperr` → HTTP: `docs/patterns/http.md`
 - Shared `platform` kernel: `docs/patterns/platform.md`
 - Tests, AAA, HTTP integration vs unit seams: `docs/patterns/testing.md`

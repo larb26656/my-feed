@@ -17,23 +17,9 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
-type querier interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
+type Repository struct{ q database.Executor }
 
-type Repository struct{ q querier }
-
-func NewRepository(db *sql.DB) *Repository { return &Repository{q: db} }
-
-func (r *Repository) WithTx(tx database.Transaction) repository.Repository {
-	sqlTx, ok := tx.(*sql.Tx)
-	if !ok {
-		panic("sqlite entry repository received a non-SQLite transaction")
-	}
-	return &Repository{q: sqlTx}
-}
+func NewRepository(db database.Executor) *Repository { return &Repository{q: db} }
 
 const entryColumns = `id, source_id, title, link, description, body, thumbnail, published_at, created_at, updated_at, read_at, saved_at`
 

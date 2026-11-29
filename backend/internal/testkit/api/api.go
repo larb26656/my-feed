@@ -70,14 +70,14 @@ func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.
 
 func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra ...typeapi.Definition) (*gin.Engine, *sql.DB) {
 	t.Helper()
-	sourceRepo := sourcesqlite.NewRepository(pool.DB)
+	sourceRepo := sourcesqlite.NewRepository(pool)
 	sources := sourcesvc.New(sourceRepo)
 	sources.SetFileStorage(filestorage.New(uploads))
 	_, err := sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
-	entries := entrysvc.New(entrysqlite.NewRepository(pool.DB), sources)
+	entries := entrysvc.New(entrysqlite.NewRepository(pool), sources)
 	router := httpx.NewRouter()
-	fetch := fetchsvc.New(fetchsqlite.NewRepository(pool.DB), sources, nil, nil, nil, time.Minute, time.Minute)
+	fetch := fetchsvc.New(fetchsqlite.NewRepository(pool), sources, nil, nil, nil, time.Minute, time.Minute)
 	sourceHandler := sourcehttp.NewHandler(
 		sources,
 		sourcelifecycle.New(pool, sources, fetch),

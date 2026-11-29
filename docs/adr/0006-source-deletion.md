@@ -12,4 +12,4 @@ Before the Sources UI asks the Reader to confirm, the backend counts up to 100 E
 
 The deletion transaction removes the Source, its Entries, and its Fetch Jobs, including pending jobs and finished history. If a Fetch Job is running, deletion returns a conflict and the Reader can retry after the job finishes. This allows the executor to finish without losing the Source or the Fetch Job it needs to complete.
 
-After the transaction commits, the application removes the Source Profile Image file if one exists. It logs cleanup failures and reports the Source deletion as successful, following the existing profile image removal behavior.
+After the transaction commits, the Source module removes the Source Profile Image file if one exists, via `database.AfterCommit` registered during prepare. Hook failures are logged and the Source deletion is still reported as successful, following the existing profile image removal behavior. See [ADR 0011](./0011-transaction-propagation.md).

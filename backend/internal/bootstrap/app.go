@@ -72,7 +72,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 		return nil, err
 	}
 
-	sourceRepo := sourcesqlite.NewRepository(pool.DB)
+	sourceRepo := sourcesqlite.NewRepository(pool)
 	sourceService := sourcesvc.New(sourceRepo)
 	sourceService.SetFileStorage(filestorage.New(cfg.UploadsDir))
 
@@ -88,13 +88,13 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 		return nil, errors.Join(fmt.Errorf("ensure saved links source: %w", err), pool.Close())
 	}
 
-	entryRepo := entrysqlite.NewRepository(pool.DB)
+	entryRepo := entrysqlite.NewRepository(pool)
 	entryService := entrysvc.New(entryRepo, sourceService)
 
 	obtainRegistry := typeRegistry
 	sourceService.SetObtainer(obtainRegistry)
 
-	fetchRepo := fetchsqlite.NewRepository(pool.DB)
+	fetchRepo := fetchsqlite.NewRepository(pool)
 	fetchService := fetchsvc.New(
 		fetchRepo,
 		sourceService,
@@ -122,7 +122,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 		}
 	})
 
-	authService := authsvc.New(authsqlite.NewRepository(pool.DB), pool, authsvc.Config{
+	authService := authsvc.New(authsqlite.NewRepository(pool), pool, authsvc.Config{
 		Username:   cfg.Auth.Username,
 		Password:   cfg.Auth.Password,
 		JWTSecret:  cfg.Auth.JWTSecret,

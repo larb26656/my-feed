@@ -38,12 +38,6 @@ func init() {
 	})
 }
 
-type querier interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
 func (r *Repository) ListSourcesPage(ctx context.Context, q repository.SourceListCriteria, sort repository.SourceListSort, page repository.SourcePage) ([]*domain.Source, int64, error) {
 	where := []string{"1=1"}
 	args := []any{}
@@ -123,17 +117,9 @@ func (r *Repository) ListSourcesPage(ctx context.Context, q repository.SourceLis
 	return out, total, rows.Err()
 }
 
-type Repository struct{ q querier }
+type Repository struct{ q database.Executor }
 
-func NewRepository(db *sql.DB) *Repository { return &Repository{q: db} }
-
-func (r *Repository) WithTx(tx database.Transaction) repository.Repository {
-	sqlTx, ok := tx.(*sql.Tx)
-	if !ok {
-		panic("sqlite source repository received a non-SQLite transaction")
-	}
-	return &Repository{q: sqlTx}
-}
+func NewRepository(db database.Executor) *Repository { return &Repository{q: db} }
 
 func (r *Repository) CreateSource(ctx context.Context, s *domain.Source) error {
 	var rssURL any

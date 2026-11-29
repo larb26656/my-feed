@@ -11,9 +11,10 @@ type Repository interface {
     Update(ctx context.Context, p *domain.Product) error
     ReserveStock(ctx context.Context, id uuid.UUID, qty int) error
     RestoreStock(ctx context.Context, id uuid.UUID, qty int) error
-    WithTx(tx database.Transaction) Repository
 }
 ```
+
+Do not put transaction-binding methods such as `WithTx` on the port. Ambient transactions propagate through `context.Context` via the platform `Executor` ([ADR 0011](../adr/0011-transaction-propagation.md)).
 
 ## List contracts and file organization
 
@@ -27,9 +28,8 @@ Criteria describe filters only. Define sort options as a separate type and pass 
 
 Place the implementation in `internal/modules/{module}/adapter/sqlite/`.
 
-1. Use a `Querier` interface for the execution and query methods shared by the database handle and a transaction.
-2. Construct the adapter with `NewRepository(pool)` for ordinary requests.
-3. Have `WithTx(tx)` return a new repository instance bound to the supplied transaction. Return the port type so callers can use the same contract inside and outside the transaction.
+1. Construct the adapter once with `NewRepository(executor)` where `executor` is the platform `database.Executor` (normally the app `Pool`).
+2. Route every SQL call through that executor so work inside `WithinTransaction` uses the ambient `*sql.Tx` and work outside uses the pool connection.
 
 Keep SQL in the adapter, use `database/sql`, and route service persistence calls through the port. Use the platform transaction helper when coordinating multiple operations in one transaction. Keep SQL and error translation with the owning module.
 

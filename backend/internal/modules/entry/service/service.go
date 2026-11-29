@@ -17,7 +17,6 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/larb26656/my-feed/backend/internal/platform/cursor"
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type Service struct {
@@ -28,6 +27,8 @@ type Service struct {
 func New(repo repository.Repository, sources sourceapi.EntryReader) *Service {
 	return &Service{repo: repo, sources: sources}
 }
+
+var _ entryapi.Deletion = (*Service)(nil)
 
 // SaveLink records an Entry on the system manual "Saved links" Source.
 // The client does not pass a Source id; the server resolves the singleton.
@@ -421,10 +422,6 @@ func (s *Service) listBalanced(ctx context.Context, in ListFeedInput) (*ListEntr
 
 func (s *Service) CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error) {
 	return s.repo.CountForSourceDeletion(ctx, sourceID)
-}
-
-func (s *Service) WithDeletionTx(tx database.Transaction) entryapi.Deletion {
-	return &Service{repo: s.repo.WithTx(tx), sources: s.sources}
 }
 
 func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {

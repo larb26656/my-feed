@@ -15,24 +15,9 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
-// Querier is implemented by both *sql.DB and *sql.Tx.
-type Querier interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
+type Repository struct{ q database.Executor }
 
-type Repository struct{ q Querier }
-
-func NewRepository(db *sql.DB) *Repository { return &Repository{q: db} }
-
-func (r *Repository) WithTx(tx database.Transaction) repository.Repository {
-	sqlTx, ok := tx.(*sql.Tx)
-	if !ok {
-		panic("sqlite fetch repository received a non-SQLite transaction")
-	}
-	return &Repository{q: sqlTx}
-}
+func NewRepository(db database.Executor) *Repository { return &Repository{q: db} }
 
 func (r *Repository) CreateFetchJob(ctx context.Context, job *domain.FetchJob) error {
 	_, err := r.q.ExecContext(ctx, `INSERT INTO fetch_jobs

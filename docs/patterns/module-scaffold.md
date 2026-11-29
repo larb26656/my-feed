@@ -40,7 +40,7 @@ Use domain terms for entity types and filenames. Name the port `repository.Repos
 
 Wire modules in `internal/bootstrap/app.go`.
 
-1. Build the SQLite repository with the application's database handle.
+1. Build the SQLite repository with the application's `database.Executor` (the `Pool`).
 2. Pass the repository port to the module service.
 3. For module-to-module calls, wire the implementation of the provider-owned API interface into the calling module. Construct cross-module use cases with the ports and transaction helper they need. See the [application service pattern](./application.md#module-to-module-calls).
 4. Construct the handler with the service and call `RegisterRoutes` on the router group for that API.

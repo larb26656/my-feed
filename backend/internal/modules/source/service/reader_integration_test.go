@@ -19,7 +19,7 @@ func TestListActiveFetchableIncludesSourcesBeyondFirstPage(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sources := service.New(sourcesqlite.NewRepository(pool.DB))
+	sources := service.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil))
 	require.NoError(t, err)
 	sources.SetSourceTypes(registry)
@@ -37,7 +37,7 @@ func TestListActiveFetchableIncludesSourcesBeyondFirstPage(t *testing.T) {
 func TestListActiveFetchableExcludesPushSources(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sources := service.New(sourcesqlite.NewRepository(pool.DB))
+	sources := service.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
 	require.NoError(t, err)
 	sources.SetSourceTypes(registry)
@@ -56,7 +56,7 @@ func TestListActiveFetchableExcludesPushSources(t *testing.T) {
 func TestRenameLegacySourceWithEmptyStoredURL(t *testing.T) {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	repo := sourcesqlite.NewRepository(pool.DB)
+	repo := sourcesqlite.NewRepository(pool)
 	legacy, err := domain.NewRSSSource("Old", "https://example.test/feed")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(ctx, legacy))

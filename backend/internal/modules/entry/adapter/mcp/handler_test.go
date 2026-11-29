@@ -472,13 +472,13 @@ func connectMCP(t *testing.T, entries *entrysvc.Service) *mcp.ClientSession {
 func newEntryService(t *testing.T) (*entrysvc.Service, *sourcesvc.Service) {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
-	sources := sourcesvc.New(sourcesqlite.NewRepository(pool.DB))
+	sources := sourcesvc.New(sourcesqlite.NewRepository(pool))
 	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
 	require.NoError(t, err)
 	sources.SetSourceTypes(registry)
 	_, err = sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
-	return entrysvc.New(entrysqlite.NewRepository(pool.DB), sources), sources
+	return entrysvc.New(entrysqlite.NewRepository(pool), sources), sources
 }
 
 type saveLinkOut struct {

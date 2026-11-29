@@ -70,7 +70,7 @@ func TestLoginRefreshLogoutHTTP(t *testing.T) {
 func newAuthRouter(t *testing.T) http.Handler {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
-	svc := service.New(authsqlite.NewRepository(pool.DB), pool, service.Config{
+	svc := service.New(authsqlite.NewRepository(pool), pool, service.Config{
 		Username:   "admin",
 		Password:   "secret",
 		JWTSecret:  "jwt-test-secret",

@@ -26,8 +26,8 @@ func entryRepository(t *testing.T) (*Repository, *sourcedomain.Source) {
 	pool := testkit.NewDatabase(t)
 	source, err := sourcedomain.NewRSSSource("News", "https://example.test/rss")
 	require.NoError(t, err)
-	require.NoError(t, sourcesqlite.NewRepository(pool.DB).CreateSource(context.Background(), source))
-	return NewRepository(pool.DB), source
+	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
+	return NewRepository(pool), source
 }
 
 func TestCreateEntryForActivePushRejectsInactiveDestination(t *testing.T) {
@@ -36,8 +36,8 @@ func TestCreateEntryForActivePushRejectsInactiveDestination(t *testing.T) {
 	source, err := sourcedomain.NewFetchableSource("Workflow", sourcedomain.TypePush, map[string]any{}, uuid.NewString())
 	require.NoError(t, err)
 	require.NoError(t, source.Deactivate())
-	require.NoError(t, sourcesqlite.NewRepository(pool.DB).CreateSource(context.Background(), source))
-	repo := NewRepository(pool.DB)
+	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
+	repo := NewRepository(pool)
 	entry, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Too late", Link: "https://example.test/late"})
 	require.NoError(t, err)
 
@@ -55,8 +55,8 @@ func TestCreateEntryForActivePushWritesWhenDestinationIsActive(t *testing.T) {
 	pool := testkit.NewDatabase(t)
 	source, err := sourcedomain.NewFetchableSource("Workflow", sourcedomain.TypePush, map[string]any{}, uuid.NewString())
 	require.NoError(t, err)
-	require.NoError(t, sourcesqlite.NewRepository(pool.DB).CreateSource(context.Background(), source))
-	repo := NewRepository(pool.DB)
+	require.NoError(t, sourcesqlite.NewRepository(pool).CreateSource(context.Background(), source))
+	repo := NewRepository(pool)
 	entry, err := entrydomain.NewEntry(source.ID, entrydomain.EntryMetadata{Title: "Note", Body: "# Hi"})
 	require.NoError(t, err)
 

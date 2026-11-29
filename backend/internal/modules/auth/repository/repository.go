@@ -5,7 +5,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/modules/auth/domain"
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 // Repository persists Sessions and their refresh tokens.
@@ -17,6 +16,4 @@ type Repository interface {
 	CreateRefreshToken(ctx context.Context, token *domain.RefreshToken) error
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (*domain.RefreshToken, error)
 	MarkRefreshTokenReplaced(ctx context.Context, token *domain.RefreshToken) error
-
-	WithTx(tx database.Transaction) Repository
 }

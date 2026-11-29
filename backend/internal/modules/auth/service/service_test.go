@@ -94,7 +94,7 @@ func TestLogoutBlocksFurtherRefresh(t *testing.T) {
 func newAuthService(t *testing.T, clock service.Clock) *service.Service {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
-	repo := authsqlite.NewRepository(pool.DB)
+	repo := authsqlite.NewRepository(pool)
 	svc := service.New(repo, pool, service.Config{
 		Username:   "admin",
 		Password:   "secret",

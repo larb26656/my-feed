@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
 )
 
 type Repository interface {
@@ -21,5 +20,4 @@ type Repository interface {
 	CountForSourceDeletion(ctx context.Context, sourceID uuid.UUID) (int, error)
 	UpdateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
 	DeleteForSource(ctx context.Context, id uuid.UUID) error
-	WithTx(tx database.Transaction) Repository
 }
