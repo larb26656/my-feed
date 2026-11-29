@@ -30,11 +30,11 @@ Define operation inputs such as `CreateInput` in the service package. The HTTP a
 
 The providing module declares the interface and exposes the operations and data the caller needs. The caller accepts that interface as its dependency and calls it for reads and writes owned by the provider. For example, Fetch uses a Source contract to read fetchable Sources and an Entry contract to ingest Entries. Keep repository access inside the provider for these calls.
 
-Wire the implementation in bootstrap. Reuse the provider's existing service when its method signatures and behavior satisfy the contract. The provider may add methods or supply an adapter when the contract calls for different behavior or types. See [ADR 0004](../adr/0004-module-api-contracts.md).
+Bind the implementation in the providing module’s Fx package (or the orchestrator’s Fx package when that orchestrator is the sole provider). Reuse the provider's existing service when its method signatures and behavior satisfy the contract. The provider may add methods or supply an adapter when the contract calls for different behavior or types. See [ADR 0004](../adr/0004-module-api-contracts.md) and [ADR 0012](../adr/0012-uber-fx-composition.md).
 
 ## Cross-module use case
 
-When a use case coordinates operations owned by multiple modules, place its orchestration in `internal/modules/{usecase}/service`. Inject the participating modules' `api` contracts and let bootstrap construct and connect their implementations. Keep the use-case sequence, result selection, error translation, and other behavior in the service; bootstrap owns dependency construction and process wiring.
+When a use case coordinates operations owned by multiple modules, place its orchestration in `internal/modules/{usecase}/service`. Inject the participating modules' `api` contracts and let the module Fx packages bind their implementations. Keep the use-case sequence, result selection, error translation, and other behavior in the service; bootstrap owns production composition and process lifecycle, not ad-hoc constructor graphs.
 
 Source owns preview and calls Obtain through its API after validating the proposed configuration. Fetch calls the same API when executing a Fetch Job. Obtain dispatches to provider adapters and returns normalized entries. Workflows own persistence and transaction boundaries.
 

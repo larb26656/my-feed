@@ -17,7 +17,7 @@ Done (items 1–4 and 6):
 
 1. **Fetch service unit → gomock** — shrink `fetch/service/service_test.go` mega-fakes; generate mocks for injected ports
 2. **Auth HTTP ↔ testkit** — align AAA/`testkit.Request`; use Bootstrap when middleware is required
-3. **Fetch + sourcetype HTTP** — contract + representative outcomes only (`testkit/api` mounts Fetch + SourceType; no worker loops)
+3. **Fetch + sourcetype HTTP** — contract + representative outcomes only (`fxtest.NewApp` + module Fx activations; no worker loops)
 4. **Auth sqlite Persistence** — constraints/round-trip with migrations + fixtures
 6. **Other service units → gomock** — after fetch; skip pass-through services already covered by HTTP
 
@@ -34,21 +34,21 @@ Remaining opportunistic (item 5 — not claimed finished):
 
 ## Suite baseline (2026-11-29)
 
-Recorded after the Balanced Feed Persistence split (backend-testing-follow-up ticket 03). Commands from `backend/`:
+Recorded after Uber Fx composition migration (ticket 06 verify). Commands from `backend/`:
 
 | Check | Result | Wall time (approx.) |
 | --- | --- | --- |
-| `go test ./...` | pass | ~17s |
-| `go test -race ./...` | pass | ~19s |
-| `go test -count=3 ./...` | pass (no flakes) | ~8s (warm cache) |
+| `go test ./...` | pass | ~19s |
+| `go test -race ./...` | pass | ~26s |
+| `go test -count=3` on fxtest + bootstrap + module HTTP/MCP adapters | pass (no flakes) | ~6s (warm cache) |
 
-Coverage (same run shape: `go test ./... -coverpkg=<production pkgs> -coverprofile=…`; **testkit and generated mocks excluded** from `-coverpkg`): **86.7%** of statements in production packages reached through the suite (~2770 statements; `go tool cover -func` total). Notable gaps remain in thin/untested surfaces (`cmd/api`, `platform/apidocs`, `platform/outbound`) and lower relative coverage in `bootstrap` (~65%).
+HTTP/MCP integration fixtures use `internal/testkit/fxtest.NewApp` with production module Fx packages; the old `testkit/api` harness is gone. Production composition is checked with `fx.ValidateApp` on `bootstrap.ProductionOptions` plus Bootstrap start/stop (`NewWithConfig` / `Close`). See [ADR 0012](../adr/0012-uber-fx-composition.md).
 
 Hermeticity / isolation notes (material, no suite pain found):
 
 - Outbound HTTP in tests is stubbed (`httptest`, custom `RoundTripper` / fixture transports); no live external network dependency observed for a green suite.
-- DB isolation stays on `testkit.NewDatabase(t)` (temp-file SQLite, production Goose migrations, `t.Cleanup`); parallel-safe per testkit contract.
-- Suite runtime (~17–19s local) does **not** justify starting Phase 3.
+- DB isolation stays on temp-file SQLite via the Fx harness / `testkit.NewDatabase(t)` (production Goose migrations, cleanup); parallel-safe per testkit contract.
+- Suite runtime (~19–26s local) does **not** justify starting Phase 3.
 
 ## Next-session prompt (copy/paste)
 

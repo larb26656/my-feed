@@ -11,16 +11,19 @@ Write tests as business scenarios: name the behavior and expected outcome, keep 
 | Domain invariant or transition | **Domain unit** | Domain package only; no database, no mocks |
 | Service branching, orchestration, error translation | **Service unit** | Real service + domain; **gomock** for repository ports and module APIs; fixed clocks / simple utilities may be real |
 | SQL constraints, ordering, ranking, filter, pagination, reopen persistence | **Persistence** | Repository against SQLite with production migrations; skip trivial CRUD when HTTP/MCP already proves pass-through |
-| Middleware, auth wiring, fetch hooks, worker composition, combined MCP tool registration | **Bootstrap** | Full `bootstrap.NewWithConfig` (or equivalent); backend critical journeys |
+| Middleware, auth wiring, fetch hooks, worker composition, combined MCP tool registration | **Bootstrap** | Full `bootstrap.NewWithConfig` (Fx production graph); backend critical journeys |
 | Cross-module atomicity / rollback | **Selective cross-module** | Real orchestrator (e.g. `sourcelifecycle`) + real DB; add HTTP only when the outcome is API-visible |
+| Production Fx graph wiring | **`fx.ValidateApp`** | Supplemental check that providers resolve; not a substitute for behavioral or startup tests |
 
-HTTP+SQLite (module fixtures) is the **primary regression safety net** for API-visible behavior. MCP integration is the safety net for agent-facing tool contracts on the same services. Domain, Persistence, and Service unit prove what that layer uniquely owns. Bootstrap covers assembly that module HTTP/MCP fixtures intentionally omit.
+HTTP+SQLite (module fixtures) is the **primary regression safety net** for API-visible behavior. MCP integration is the safety net for agent-facing tool contracts on the same services. Domain, Persistence, and Service unit prove what that layer uniquely owns. Bootstrap covers assembly that module HTTP/MCP fixtures intentionally omit. Composition rules live in [ADR 0012](../adr/0012-uber-fx-composition.md).
 
 ### HTTP integration
 
 Handlers take the concrete `*service.Service`. Do not introduce a module-wide service interface so handlers can be unit-tested with mocks.
 
-For module HTTP routes, use `internal/testkit/api.New(t)`; it mounts production handlers for **Entry**, **Source**, **Fetch**, and **SourceType** **without** auth middleware or fetch workers. Passing module HTTP tests does **not** prove auth or worker paths — use Bootstrap for those.
+Compose module HTTP fixtures with `internal/testkit/fxtest.NewApp(t, …)` and the same production module Fx packages (`entryfx.Module`, `sourcefx.HTTP`, …). List only the modules and activations the scenario needs. The harness supplies temp SQLite, production migrations, Gin, and cleanup; httptest against `app.Engine()` — no TCP listen. Module fixtures omit auth middleware and fetch workers by default. Passing module HTTP tests does **not** prove auth or worker paths — use Bootstrap for those.
+
+Override an external boundary for one scenario with `fx.Replace` (annotate interfaces as needed); do not duplicate module wiring to inject a fake. Keep Arrange helpers (`testkit/source`, `testkit/entry`) in business language.
 
 Cover contract, validation, status, error envelope, serialization, and representative outcomes. Do **not** replay every Persistence ranking/filter matrix at the HTTP layer: keep one or two API-visible cases and leave the matrix to Persistence.
 
@@ -30,7 +33,7 @@ MCP tools are thin adapters over the same concrete module services as HTTP. Do n
 
 Use Streamable HTTP with the MCP client SDK (`Connect` / `ListTools` / `CallTool`). Prefer `internal/testkit/mcp` for session connect, structured-output decode, and tool-error text. Do **not** use in-memory MCP transports as the default: production serves `/mcp` over Streamable HTTP.
 
-Module MCP tests mount the module’s tools (Entry-only or Source-only) **without** auth middleware. Passing them does **not** prove JWT/API-key gates or the production combined tool set — use Bootstrap for those (auth on `/mcp`, and a smoke `ListTools` that the assembled server exposes all registered tool names).
+Module MCP tests compose through `fxtest.NewApp` with the module’s `MCP` activation (Entry-only or Source-only) **without** auth middleware. Passing them does **not** prove JWT/API-key gates or the production combined tool set — use Bootstrap for those (auth on `/mcp`, and a smoke `ListTools` that the assembled server exposes all registered tool names).
 
 Cover tool names, input schemas, structured outputs, `IsError` plus a useful message (not an HTTP-style error envelope), and representative outcomes. Do **not** replay the HTTP or Persistence business matrix at the MCP layer: business rules already proven via HTTP/Persistence need only a thin representative case when the tool path adds adapter-specific mapping.
 
@@ -55,7 +58,9 @@ Omit Persistence tests for **trivial CRUD** only when the adapter is pass-throug
 
 ### Bootstrap
 
-Treat Bootstrap tests as the backend stand-in for critical end-to-end journeys through the assembled app. They are not a substitute for frontend full-system E2E.
+Treat Bootstrap tests as the backend stand-in for critical end-to-end journeys through the assembled Fx app (`bootstrap.NewWithConfig` / `Close`). They prove auth wiring, fetch workers, combined MCP registration, and process start/stop. They are not a substitute for frontend full-system E2E.
+
+`fx.ValidateApp` on `bootstrap.ProductionOptions` (and lean graphs such as `fxtest.PoCGraph`) catches missing providers early. It does **not** replace HTTP, MCP, or Bootstrap behavioral tests.
 
 ### Scenario ownership (avoid duplicate coverage)
 
@@ -67,6 +72,7 @@ Treat Bootstrap tests as the backend stand-in for critical end-to-end journeys t
 | MCP tool schema, structured output, tool error text, adapter-visible outcome | MCP integration |
 | Service orchestration / conflict / failure branches | Service unit (gomock) |
 | Auth wiring, workers, full composition, combined MCP tool registration | Bootstrap |
+| Provider graph resolves (wiring aid only) | `fx.ValidateApp` |
 | Cross-module atomicity | Orchestrator + real DB (+ HTTP if API-visible) |
 
 A second layer may add a case only when it proves a **different** angle (e.g. Persistence proves SQL order; HTTP proves cursor envelope). Do not copy the same scenario matrix across layers.
@@ -77,7 +83,7 @@ Integration tests (Persistence and HTTP) should read like business scenarios. Pu
 
 - **Canonical fixtures** live under `internal/testkit/<module>/` (e.g. `testkit/source`, `testkit/entry`) and create data the owning module’s way (domain + sqlite adapter / service APIs as appropriate). Use them from MCP integration tests when seeding Sources/Entries for Arrange.
 - **Consumer aliases** live with the consuming tests (or a thin consumer helper) and call the canonical fixture — e.g. Fetch may expose `ReadyToFetchRSS(...)` that delegates to `testkit/source`, never a second Source seeder.
-- Shared infrastructure stays in `internal/testkit` (`NewDatabase`, `Request`, `Decode`, `api.New`, `mcp.Connect`).
+- Shared infrastructure stays in `internal/testkit` (`NewDatabase`, `Request`, `Decode`, `fxtest.NewApp`, `mcp.Connect`).
 - Testkit helpers must **not** hide important business actions or assertions — keep those visible in the test body.
 - Same-package adapter tests (`package sqlite`) must not import that module’s own `testkit/<module>` fixture if the fixture imports the same adapter — that is an import cycle. Compose the **other** module’s canonical fixture instead (e.g. entry sqlite tests use `testkit/source`) or use an external `package sqlite_test`.
 - Fresh fixtures per test; no shared mutable fixture state across cases.
