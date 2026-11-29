@@ -1,5 +1,5 @@
 package http
 
 type acknowledgeRequest struct {
-	Watermark string `json:"watermark" binding:"required"`
+	Watermark *int64 `json:"watermark" binding:"required"`
 }

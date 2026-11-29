@@ -24,11 +24,10 @@ type Service struct {
 	repo         repository.Repository
 	sources      sourceapi.EntryReader
 	tx           database.Transactor
-	watermarkKey string
 }
 
-func New(repo repository.Repository, sources sourceapi.EntryReader, tx database.Transactor, watermarkKey string) *Service {
-	return &Service{repo: repo, sources: sources, tx: tx, watermarkKey: watermarkKey}
+func New(repo repository.Repository, sources sourceapi.EntryReader, tx database.Transactor) *Service {
+	return &Service{repo: repo, sources: sources, tx: tx}
 }
 
 var _ entryapi.Deletion = (*Service)(nil)
@@ -252,7 +251,7 @@ func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEn
 	if err != nil {
 		return nil, err
 	}
-	result.Watermark = s.encodeWatermark(watermark{SourceID: sourceID, Boundary: boundary})
+	result.Watermark = &boundary
 	return result, nil
 }
 

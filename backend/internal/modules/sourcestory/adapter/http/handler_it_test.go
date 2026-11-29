@@ -4,8 +4,6 @@
 package http_test
 
 import (
-	"encoding/base64"
-	"fmt"
 	"testing"
 
 	"github.com/larb26656/my-feed/backend/internal/testkit"
@@ -63,7 +61,7 @@ func TestAcknowledgingSourceFeedSnapshotHidesStoryUntilNewArrival(t *testing.T) 
 	require.Len(t, before, 1)
 	type pageResponse struct {
 		Meta struct {
-			Watermark  string `json:"watermark"`
+			Watermark  int64 `json:"watermark"`
 			NextCursor string `json:"nextCursor"`
 		} `json:"meta"`
 	}
@@ -71,7 +69,7 @@ func TestAcknowledgingSourceFeedSnapshotHidesStoryUntilNewArrival(t *testing.T) 
 	require.NotEmpty(t, page.Meta.Watermark)
 	require.NotEmpty(t, page.Meta.NextCursor)
 	// Act
-	testkit.Request(t, router, "POST", "/api/v1/source-stories/"+source.ID+"/seen", map[string]string{"watermark": page.Meta.Watermark}, 200)
+	testkit.Request(t, router, "POST", "/api/v1/source-stories/"+source.ID+"/seen", map[string]int64{"watermark": page.Meta.Watermark}, 200)
 	// Assert
 	after := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/source-stories", nil, 200))
 	require.Empty(t, after)
@@ -83,36 +81,26 @@ func TestAcknowledgingSourceFeedSnapshotHidesStoryUntilNewArrival(t *testing.T) 
 	require.Len(t, later, 1)
 }
 
-func TestAcknowledgmentRejectsWatermarksOutsideIssuedSnapshot(t *testing.T) {
-	// Arrange
+func TestAcknowledgmentValidatesNumericWatermark(t *testing.T) {
 	router := api.New(t)
-	createSource := func(name string) string {
-		source := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": name, "type": "rss", "config": map[string]any{"url": "https://example.test/" + name}}, 201))
-		testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source.ID, "title": "Entry"}, 201)
-		return source.ID
-	}
-	first := createSource("first")
-	second := createSource("second")
+	source := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Recent", "type": "rss", "config": map[string]any{"url": "https://example.test/recent"}}, 201))
+	testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source.ID, "title": "Entry"}, 201)
 	page := testkit.Decode[struct {
-		Meta struct{ Watermark string }
-	}](t, testkit.Request(t, router, "GET", "/api/v1/entries/?sourceId="+first, nil, 200))
-	require.NotEmpty(t, page.Meta.Watermark)
-	unsigned := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf(`{"sourceId":%q,"boundary":1}`, first)))
-
-	for _, tc := range []struct{ name, sourceID, token string }{
-		{"unsigned boundary", first, unsigned},
-		{"signed for another Source", second, page.Meta.Watermark},
+		Meta struct{ Watermark int64 }
+	}](t, testkit.Request(t, router, "GET", "/api/v1/entries/?sourceId="+source.ID, nil, 200))
+	require.Positive(t, page.Meta.Watermark)
+	url := "/api/v1/source-stories/"+source.ID+"/seen"
+	for _, body := range []map[string]any{
+		{},
+		{"watermark": nil},
+		{"watermark": "1"},
+		{"watermark": -1},
+		{"watermark": page.Meta.Watermark + 1},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			// Act
-			response := testkit.Request(t, router, "POST", "/api/v1/source-stories/"+tc.sourceID+"/seen", map[string]string{"watermark": tc.token}, 400)
-
-			// Assert
-			body := testkit.Decode[struct {
-				Error struct{ Code, Message string }
-			}](t, response)
-			require.Equal(t, "VALIDATION", body.Error.Code)
-			require.Equal(t, "invalid Source watermark", body.Error.Message)
-		})
+		testkit.Request(t, router, "POST", url, body, 400)
 	}
+	testkit.Request(t, router, "POST", url, map[string]int64{"watermark": page.Meta.Watermark}, 200)
+	testkit.Request(t, router, "POST", url, map[string]int64{"watermark": 0}, 200)
+	stories := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/source-stories", nil, 200))
+	require.Empty(t, stories)
 }

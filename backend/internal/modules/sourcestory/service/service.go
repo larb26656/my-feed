@@ -87,8 +87,8 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 	return stories, nil
 }
 
-func (s *Service) Acknowledge(ctx context.Context, sourceID uuid.UUID, token string) error {
-	boundary, err := s.entries.ValidateWatermark(ctx, sourceID, token)
+func (s *Service) Acknowledge(ctx context.Context, sourceID uuid.UUID, watermark int64) error {
+	boundary, err := s.entries.ValidateWatermark(ctx, sourceID, watermark)
 	if err != nil {
 		return fmt.Errorf("validate Source watermark: %w", err)
 	}

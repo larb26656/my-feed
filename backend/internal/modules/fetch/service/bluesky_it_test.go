@@ -102,7 +102,7 @@ func newBlueskyHarness(t *testing.T) *blueskyHarness {
 	require.NoError(t, err)
 	sources.SetSourceTypes(registry)
 	entryRepo := entrysqlite.NewRepository(pool)
-	h.entries = entrysvc.New(entryRepo, sources, pool, "test-watermark-key")
+	h.entries = entrysvc.New(entryRepo, sources, pool)
 	h.clock = &fixedClock{now: time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)}
 	h.fetch = service.New(
 		fetchsqlite.NewRepository(pool),

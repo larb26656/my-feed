@@ -19,5 +19,5 @@ type EntryActivity struct {
 
 type ActivityReader interface {
 	ListRecentActivity(context.Context, time.Time) ([]EntryActivity, error)
-	ValidateWatermark(context.Context, uuid.UUID, string) (int64, error)
+	ValidateWatermark(context.Context, uuid.UUID, int64) (int64, error)
 }
