@@ -86,7 +86,7 @@ func TestSourceFeedPageAndWatermarkUseOneSnapshotDuringAnInsert(t *testing.T) {
 	validator := service.New(readerRepo, nil, reader, "test-watermark-key")
 	boundary, err := validator.ValidateWatermark(ctx, source.ID, page.Watermark)
 	require.NoError(t, err)
-	stories, err := validator.StoryEntries(ctx, recorded)
+	stories, err := validator.ListRecentActivity(ctx, recorded)
 	require.NoError(t, err)
 	require.Len(t, stories, 2)
 	unseen := 0

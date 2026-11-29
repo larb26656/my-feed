@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestStoryEntriesUsePublicationTimeOrRecordedTimeAtWindowBoundary(t *testing.T) {
+func TestListRecentActivityUsePublicationTimeOrRecordedTimeAtWindowBoundary(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
@@ -33,7 +33,7 @@ func TestStoryEntriesUsePublicationTimeOrRecordedTimeAtWindowBoundary(t *testing
 	add("expired publication", &old, cutoff)
 	add("expired fallback", nil, old)
 	// Act
-	rows, err := repo.StoryEntries(ctx, cutoff)
+	rows, err := repo.ListRecentActivity(ctx, cutoff)
 	// Assert
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
@@ -69,7 +69,7 @@ func TestSnapshotBoundaryExcludesLaterEntryWithSameRecordedTime(t *testing.T) {
 	require.NoError(t, err)
 	add("Later")
 	// Act
-	rows, err := repo.StoryEntries(ctx, recorded)
+	rows, err := repo.ListRecentActivity(ctx, recorded)
 	// Assert
 	require.NoError(t, err)
 	require.Len(t, rows, 2)

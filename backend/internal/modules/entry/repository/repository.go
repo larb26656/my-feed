@@ -17,7 +17,7 @@ type Repository interface {
 	GetEntryByID(ctx context.Context, id uuid.UUID) (*domain.Entry, error)
 	GetEntryByLink(ctx context.Context, link string) (*domain.Entry, error)
 	ListEntries(ctx context.Context, after *EntryListCursor, criteria EntryListCriteria, sort EntryListSort, limit int) ([]*domain.Entry, error)
-	StoryEntries(ctx context.Context, since time.Time) ([]StoryEntry, error)
+	ListRecentActivity(ctx context.Context, since time.Time) ([]EntryActivity, error)
 	SnapshotBoundary(ctx context.Context, sourceID uuid.UUID) (int64, error)
 	ListBalanced(ctx context.Context, initial time.Time, after *BalancedFeedCursor, limit int) ([]BalancedRow, error)
 	CountSavedEntries(ctx context.Context) (int, error)

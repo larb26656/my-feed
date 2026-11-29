@@ -193,19 +193,19 @@ func (mr *MockRepositoryMockRecorder) SnapshotBoundary(ctx, sourceID any) *gomoc
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SnapshotBoundary", reflect.TypeOf((*MockRepository)(nil).SnapshotBoundary), ctx, sourceID)
 }
 
-// StoryEntries mocks base method.
-func (m *MockRepository) StoryEntries(ctx context.Context, since time.Time) ([]repository.StoryEntry, error) {
+// ListRecentActivity mocks base method.
+func (m *MockRepository) ListRecentActivity(ctx context.Context, since time.Time) ([]repository.EntryActivity, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "StoryEntries", ctx, since)
-	ret0, _ := ret[0].([]repository.StoryEntry)
+	ret := m.ctrl.Call(m, "ListRecentActivity", ctx, since)
+	ret0, _ := ret[0].([]repository.EntryActivity)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
-// StoryEntries indicates an expected call of StoryEntries.
-func (mr *MockRepositoryMockRecorder) StoryEntries(ctx, since any) *gomock.Call {
+// ListRecentActivity indicates an expected call of ListRecentActivity.
+func (mr *MockRepositoryMockRecorder) ListRecentActivity(ctx, since any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "StoryEntries", reflect.TypeOf((*MockRepository)(nil).StoryEntries), ctx, since)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecentActivity", reflect.TypeOf((*MockRepository)(nil).ListRecentActivity), ctx, since)
 }
 
 // UpdateEntry mocks base method.
