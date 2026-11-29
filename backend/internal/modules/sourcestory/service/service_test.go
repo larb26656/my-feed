@@ -12,7 +12,6 @@ import (
 	sourcemocks "github.com/larb26656/my-feed/backend/internal/modules/source/api/mocks"
 	seenmocks "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/repository/mocks"
 	story "github.com/larb26656/my-feed/backend/internal/modules/sourcestory/service"
-	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
@@ -37,13 +36,12 @@ func TestStoriesRankByLatestUnseenEntryAndBreakTiesBySourceID(t *testing.T) {
 		{SourceID: older, RecordedAt: now.Add(-2 * time.Hour), Sequence: 5},
 		{SourceID: first, RecordedAt: now.Add(-3 * time.Hour), Sequence: 1},
 	}, nil)
-	seen.EXPECT().Get(ctx, older).Return(int64(4), nil)
-	for _, id := range []uuid.UUID{first, second} {
-		seen.EXPECT().Get(ctx, id).Return(int64(0), nil)
-	}
-	for _, id := range []uuid.UUID{first, second, older} {
-		sources.EXPECT().Get(ctx, id).Return(&sourceapi.SourceRef{ID: id, Type: sourceapi.SourceTypePush, Active: true}, nil)
-	}
+	seen.EXPECT().ListBoundaries(ctx).Return(map[uuid.UUID]int64{older: 4}, nil)
+	sources.EXPECT().ListActive(ctx).Return([]sourceapi.SourceRef{
+		{ID: first, Type: sourceapi.SourceTypePush, Active: true},
+		{ID: second, Type: sourceapi.SourceTypePush, Active: true},
+		{ID: older, Type: sourceapi.SourceTypePush, Active: true},
+	}, nil)
 
 	// Act
 	got, err := svc.List(ctx, now)
@@ -68,10 +66,10 @@ func TestStoriesKeepOtherSourcesWhenOneIsDeletedDuringListing(t *testing.T) {
 		{SourceID: deleted, RecordedAt: now, Sequence: 1},
 		{SourceID: active, RecordedAt: now, Sequence: 2},
 	}, nil)
-	seen.EXPECT().Get(ctx, deleted).Return(int64(0), nil)
-	seen.EXPECT().Get(ctx, active).Return(int64(0), nil)
-	sources.EXPECT().Get(ctx, deleted).Return(nil, apperr.ResourceNotFound.New("Source was deleted"))
-	sources.EXPECT().Get(ctx, active).Return(&sourceapi.SourceRef{ID: active, Type: sourceapi.SourceTypePush, Active: true}, nil)
+	seen.EXPECT().ListBoundaries(ctx).Return(map[uuid.UUID]int64{}, nil)
+	sources.EXPECT().ListActive(ctx).Return([]sourceapi.SourceRef{
+		{ID: active, Type: sourceapi.SourceTypePush, Active: true},
+	}, nil)
 
 	// Act
 	got, err := svc.List(ctx, now)

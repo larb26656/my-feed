@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -12,7 +11,6 @@ import (
 	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/modules/sourcestory/domain"
 	"github.com/larb26656/my-feed/backend/internal/modules/sourcestory/repository"
-	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
 type Service struct {
@@ -38,18 +36,16 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list story entries: %w", err)
 	}
+	if len(entries) == 0 {
+		return []Story{}, nil
+	}
+	boundaries, err := s.seen.ListBoundaries(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list Source seen boundaries: %w", err)
+	}
 	latest := map[uuid.UUID]time.Time{}
-	boundaries := map[uuid.UUID]int64{}
 	for _, e := range entries {
-		boundary, ok := boundaries[e.SourceID]
-		if !ok {
-			boundary, err = s.seen.Get(ctx, e.SourceID)
-			if err != nil {
-				return nil, fmt.Errorf("get Source seen boundary: %w", err)
-			}
-			boundaries[e.SourceID] = boundary
-		}
-		if e.Sequence <= boundary {
+		if e.Sequence <= boundaries[e.SourceID] {
 			continue
 		}
 		freshness := e.RecordedAt
@@ -64,14 +60,18 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 		}
 	}
 	stories := make([]Story, 0, len(latest))
-	for id, recorded := range latest {
-		src, err := s.sources.Get(ctx, id)
-		if err != nil {
-			var appErr *apperr.AppError
-			if errors.As(err, &appErr) && appErr.Kind == apperr.KindNotFound {
-				continue
-			}
-			return nil, fmt.Errorf("get story Source: %w", err)
+	if len(latest) == 0 {
+		return stories, nil
+	}
+	sources, err := s.sources.ListActive(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list active Sources: %w", err)
+	}
+	for _, src := range sources {
+		id := src.ID
+		recorded, ok := latest[id]
+		if !ok {
+			continue
 		}
 		if !src.Active || (!src.Type.IsFetchable() && !src.Type.IsPush()) {
 			continue

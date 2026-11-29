@@ -69,3 +69,18 @@ func (mr *MockRepositoryMockRecorder) Get(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockRepository)(nil).Get), arg0, arg1)
 }
+
+// ListBoundaries mocks base method.
+func (m *MockRepository) ListBoundaries(arg0 context.Context) (map[uuid.UUID]int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListBoundaries", arg0)
+	ret0, _ := ret[0].(map[uuid.UUID]int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListBoundaries indicates an expected call of ListBoundaries.
+func (mr *MockRepositoryMockRecorder) ListBoundaries(arg0 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListBoundaries", reflect.TypeOf((*MockRepository)(nil).ListBoundaries), arg0)
+}

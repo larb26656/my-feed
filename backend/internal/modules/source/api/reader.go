@@ -54,8 +54,10 @@ func (s SourceRef) AcceptsPushSubmission() error {
 	return nil
 }
 
-// Reader provides Source data for Fetch.
+// Reader provides Source data to other modules.
 type Reader interface {
+	// ListActive returns all active Sources, regardless of type.
+	ListActive(ctx context.Context) ([]SourceRef, error)
 	Get(ctx context.Context, id uuid.UUID) (*SourceRef, error)
 	// ListActiveFetchable returns active fetchable Sources (excludes manual, push, and deactivated).
 	ListActiveFetchable(ctx context.Context) ([]SourceRef, error)

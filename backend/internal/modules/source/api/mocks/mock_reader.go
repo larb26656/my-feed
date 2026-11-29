@@ -57,6 +57,21 @@ func (mr *MockReaderMockRecorder) Get(ctx, id any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockReader)(nil).Get), ctx, id)
 }
 
+// ListActive mocks base method.
+func (m *MockReader) ListActive(ctx context.Context) ([]api.SourceRef, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActive", ctx)
+	ret0, _ := ret[0].([]api.SourceRef)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActive indicates an expected call of ListActive.
+func (mr *MockReaderMockRecorder) ListActive(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActive", reflect.TypeOf((*MockReader)(nil).ListActive), ctx)
+}
+
 // ListActiveFetchable mocks base method.
 func (m *MockReader) ListActiveFetchable(ctx context.Context) ([]api.SourceRef, error) {
 	m.ctrl.T.Helper()

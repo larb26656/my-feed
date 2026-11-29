@@ -32,3 +32,25 @@ func (r *Repository) Get(ctx context.Context, sourceID uuid.UUID) (int64, error)
 	}
 	return boundary, nil
 }
+
+func (r *Repository) ListBoundaries(ctx context.Context) (map[uuid.UUID]int64, error) {
+	rows, err := r.q.QueryContext(ctx, `SELECT source_id, boundary FROM source_story_seen`)
+	if err != nil {
+		return nil, fmt.Errorf("list Source seen boundaries: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := make(map[uuid.UUID]int64)
+	for rows.Next() {
+		var rawID string
+		var boundary int64
+		if err := rows.Scan(&rawID, &boundary); err != nil {
+			return nil, fmt.Errorf("scan Source seen boundary: %w", err)
+		}
+		id, err := uuid.Parse(rawID)
+		if err != nil {
+			return nil, fmt.Errorf("parse Source seen ID: %w", err)
+		}
+		out[id] = boundary
+	}
+	return out, rows.Err()
+}
