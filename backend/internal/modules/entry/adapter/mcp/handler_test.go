@@ -9,16 +9,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/require"
 
-	entrymcp "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/mcp"
-	entrysqlite "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/sqlite"
-	entrysvc "github.com/larb26656/my-feed/backend/internal/modules/entry/service"
-	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
-	sourcesvc "github.com/larb26656/my-feed/backend/internal/modules/source/service"
-	"github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/push"
-	rss "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/adapter/rss"
-	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
-	"github.com/larb26656/my-feed/backend/internal/platform/database"
-	"github.com/larb26656/my-feed/backend/internal/testkit"
+	entrydomain "github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
+	entryfix "github.com/larb26656/my-feed/backend/internal/testkit/entry"
 	mcptest "github.com/larb26656/my-feed/backend/internal/testkit/mcp"
 	sourcefix "github.com/larb26656/my-feed/backend/internal/testkit/source"
 )
@@ -26,8 +18,7 @@ import (
 func TestSaveLinkToolRecordsEntryWithoutMarkingSaved(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, _ := newEntryService(t)
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
+	pool, session := newEntryMCP(t)
 
 	saveLink := mcptest.RequireTool(t, session, "save_link")
 	rawSchema, err := json.Marshal(saveLink.InputSchema)
@@ -63,8 +54,7 @@ func TestSaveLinkToolRecordsEntryWithoutMarkingSaved(t *testing.T) {
 	id, err := uuid.Parse(out.ID)
 	require.NoError(t, err)
 
-	stored, err := entries.GetEntry(ctx, id)
-	require.NoError(t, err)
+	stored := getEntry(t, pool, id)
 	require.Nil(t, stored.SavedAt)
 
 	// Act: record the same link again
@@ -88,9 +78,8 @@ func TestSaveLinkToolRecordsEntryWithoutMarkingSaved(t *testing.T) {
 func TestSubmitToPushSourceToolCreatesEntryWithSameFieldsAsHTTP(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, pool := newEntryService(t)
+	pool, session := newEntryMCP(t)
 	dest := sourcefix.New(t, pool).Push("Daily briefing")
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
 
 	submit := mcptest.RequireTool(t, session, "submit_to_push_source")
 	rawSchema, err := json.Marshal(submit.InputSchema)
@@ -124,8 +113,7 @@ func TestSubmitToPushSourceToolCreatesEntryWithSameFieldsAsHTTP(t *testing.T) {
 	require.Equal(t, "created", out.Outcome)
 	id, err := uuid.Parse(out.ID)
 	require.NoError(t, err)
-	stored, err := entries.GetEntry(ctx, id)
-	require.NoError(t, err)
+	stored := getEntry(t, pool, id)
 	require.Equal(t, dest.ID, stored.SourceID)
 	require.Equal(t, "Briefing", stored.Title)
 	require.Equal(t, "https://example.test/briefing", stored.Link)
@@ -136,15 +124,12 @@ func TestSubmitToPushSourceToolCreatesEntryWithSameFieldsAsHTTP(t *testing.T) {
 func TestSubmitToPushSourceRejectsMissingInactiveAndNonPushDestinations(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, sources, pool := newEntryService(t)
+	pool, session := newEntryMCP(t)
 	fx := sourcefix.New(t, pool)
 	pushSrc := fx.Push("Workflow")
 	rssSrc := fx.RSS("News", "https://example.test/rss")
-	manual, err := sources.GetManual(ctx)
-	require.NoError(t, err)
-	_, err = sources.DeactivateSource(ctx, pushSrc.ID)
-	require.NoError(t, err)
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
+	manualID := manualSourceID(t, pool)
+	deactivateSource(t, pool, pushSrc.ID)
 
 	cases := []struct {
 		name   string
@@ -154,7 +139,7 @@ func TestSubmitToPushSourceRejectsMissingInactiveAndNonPushDestinations(t *testi
 		{name: "missing", source: "00000000-0000-4000-8000-000000000099", want: "not found"},
 		{name: "inactive push", source: pushSrc.ID.String(), want: "deactivated"},
 		{name: "rss", source: rssSrc.ID.String(), want: "Push Source"},
-		{name: "manual", source: manual.ID.String(), want: "Push Source"},
+		{name: "manual", source: manualID.String(), want: "Push Source"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -175,8 +160,7 @@ func TestSubmitToPushSourceRejectsMissingInactiveAndNonPushDestinations(t *testi
 	}
 
 	// Act: reactivation restores submission.
-	_, err = sources.ReactivateSource(ctx, pushSrc.ID)
-	require.NoError(t, err)
+	reactivateSource(t, pool, pushSrc.ID)
 	resumed, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name: "submit_to_push_source",
 		Arguments: map[string]any{
@@ -195,11 +179,10 @@ func TestSubmitToPushSourceRejectsMissingInactiveAndNonPushDestinations(t *testi
 func TestSubmitToPushSourceDuplicateURLReturnsAlreadyExists(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, pool := newEntryService(t)
+	pool, session := newEntryMCP(t)
 	fx := sourcefix.New(t, pool)
 	owner := fx.Push("Owner")
 	other := fx.Push("Other")
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
 
 	// Act
 	original, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -252,8 +235,7 @@ func TestSubmitToPushSourceDuplicateURLReturnsAlreadyExists(t *testing.T) {
 	require.Equal(t, "already_exists", cross.Outcome)
 	require.Equal(t, first.ID, cross.ID)
 
-	stored, err := entries.GetEntry(ctx, uuid.MustParse(first.ID))
-	require.NoError(t, err)
+	stored := getEntry(t, pool, uuid.MustParse(first.ID))
 	require.Equal(t, "Original", stored.Title)
 	require.Equal(t, "Keep me", stored.Description)
 	require.Equal(t, owner.ID, stored.SourceID)
@@ -262,9 +244,8 @@ func TestSubmitToPushSourceDuplicateURLReturnsAlreadyExists(t *testing.T) {
 func TestSubmitToPushSourceLinklessCreatesSeparateEntries(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, pool := newEntryService(t)
+	pool, session := newEntryMCP(t)
 	dest := sourcefix.New(t, pool).Push("Daily")
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
 	args := map[string]any{
 		"sourceId":    dest.ID.String(),
 		"title":       "Report",
@@ -291,9 +272,8 @@ func TestSubmitToPushSourceLinklessCreatesSeparateEntries(t *testing.T) {
 func TestSubmitToPushSourceRequiresBodyOrURL(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, pool := newEntryService(t)
+	pool, session := newEntryMCP(t)
 	dest := sourcefix.New(t, pool).Push("Needs content")
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
 
 	// Act
 	result, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -313,9 +293,8 @@ func TestSubmitToPushSourceRequiresBodyOrURL(t *testing.T) {
 func TestReplaceEntryBodyToolReplacesMarkdownAndPreservesState(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, pool := newEntryService(t)
+	pool, session := newEntryMCP(t)
 	dest := sourcefix.New(t, pool).Push("Reports")
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
 
 	replace := mcptest.RequireTool(t, session, "replace_entry_body")
 	rawSchema, err := json.Marshal(replace.InputSchema)
@@ -344,12 +323,7 @@ func TestReplaceEntryBodyToolReplacesMarkdownAndPreservesState(t *testing.T) {
 	require.False(t, created.IsError)
 	entryID := uuid.MustParse(mcptest.DecodeOutput[submitPushOut](t, created).ID)
 
-	read, err := entries.MarkEntryRead(ctx, entryID)
-	require.NoError(t, err)
-	saved, err := entries.MarkEntrySaved(ctx, entryID)
-	require.NoError(t, err)
-	require.NotNil(t, read.ReadAt)
-	require.NotNil(t, saved.SavedAt)
+	readAt, savedAt := markEntryReadAndSaved(t, pool, entryID)
 
 	// Act
 	replaced, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -367,37 +341,33 @@ func TestReplaceEntryBodyToolReplacesMarkdownAndPreservesState(t *testing.T) {
 	require.Equal(t, entryID.String(), out.ID)
 	require.Equal(t, "## Revised\n\nNew content.", out.Body)
 
-	stored, err := entries.GetEntry(ctx, entryID)
-	require.NoError(t, err)
+	stored := getEntry(t, pool, entryID)
 	require.Equal(t, dest.ID, stored.SourceID)
 	require.Equal(t, "Keep title", stored.Title)
 	require.Equal(t, "https://example.test/keep", stored.Link)
 	require.Equal(t, "Keep description", stored.Description)
 	require.Equal(t, "## Revised\n\nNew content.", stored.Body)
-	require.Equal(t, *read.ReadAt, *stored.ReadAt)
-	require.Equal(t, *saved.SavedAt, *stored.SavedAt)
+	require.Equal(t, readAt, *stored.ReadAt)
+	require.Equal(t, savedAt, *stored.SavedAt)
 }
 
 func TestReplaceEntryBodyToolWorksForAnySource(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, pool := newEntryService(t)
+	pool, session := newEntryMCP(t)
 	rssSrc := sourcefix.New(t, pool).RSS("News", "https://example.test/rss")
-	ingested, err := entries.IngestEntry(ctx, entrysvc.IngestEntryInput{
-		SourceID:    rssSrc.ID,
+	ingested := entryfix.New(t, pool).Create(rssSrc.ID, entrydomain.EntryMetadata{
 		Title:       "Fetched",
 		Link:        "https://example.test/fetched",
 		Description: "From feed",
 	})
-	require.NoError(t, err)
-	require.Empty(t, ingested.Entry.Body)
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
+	require.Empty(t, ingested.Body)
 
 	// Act
 	replaced, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name: "replace_entry_body",
 		Arguments: map[string]any{
-			"entryId": ingested.Entry.ID.String(),
+			"entryId": ingested.ID.String(),
 			"body":    "# Added later",
 		},
 	})
@@ -406,11 +376,10 @@ func TestReplaceEntryBodyToolWorksForAnySource(t *testing.T) {
 
 	// Assert
 	out := mcptest.DecodeOutput[replaceBodyOut](t, replaced)
-	require.Equal(t, ingested.Entry.ID.String(), out.ID)
+	require.Equal(t, ingested.ID.String(), out.ID)
 	require.Equal(t, "# Added later", out.Body)
 
-	stored, err := entries.GetEntry(ctx, ingested.Entry.ID)
-	require.NoError(t, err)
+	stored := getEntry(t, pool, ingested.ID)
 	require.Equal(t, rssSrc.ID, stored.SourceID)
 	require.Equal(t, "Fetched", stored.Title)
 	require.Equal(t, "https://example.test/fetched", stored.Link)
@@ -420,8 +389,7 @@ func TestReplaceEntryBodyToolWorksForAnySource(t *testing.T) {
 func TestReplaceEntryBodyToolRejectsMissingAndInvalidEntryIDs(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
-	entries, _, _ := newEntryService(t)
-	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
+	_, session := newEntryMCP(t)
 
 	// Act
 	missing, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -448,17 +416,6 @@ func TestReplaceEntryBodyToolRejectsMissingAndInvalidEntryIDs(t *testing.T) {
 
 	// Assert
 	require.Contains(t, mcptest.ErrorText(t, invalid), "entryId")
-}
-
-func newEntryService(t *testing.T) (*entrysvc.Service, *sourcesvc.Service, *database.Pool) {
-	t.Helper()
-	pool := testkit.NewDatabase(t)
-	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
-	require.NoError(t, err)
-	sources := sourcesvc.New(sourcesqlite.NewRepository(pool), registry, nil, nil)
-	_, err = sources.EnsureSavedLinks(context.Background())
-	require.NoError(t, err)
-	return entrysvc.New(entrysqlite.NewRepository(pool), sources), sources, pool
 }
 
 type saveLinkOut struct {
