@@ -9,6 +9,8 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/domain"
 )
 
+//go:generate go run go.uber.org/mock/mockgen@v0.6.0 -destination=mocks/mock_repository.go -package=mocks . Repository
+
 // Repository is the Fetch Job persistence port.
 type Repository interface {
 	CreateFetchJob(ctx context.Context, job *domain.FetchJob) error
