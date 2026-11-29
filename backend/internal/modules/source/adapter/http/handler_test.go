@@ -22,7 +22,7 @@ type source struct {
 
 func createRSSSource(t *testing.T, router http.Handler, name, feedURL string) source {
 	t.Helper()
-	return decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": name, "type": "rss", "config": map[string]any{"url": feedURL}}, 201))
+	return testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": name, "type": "rss", "config": map[string]any{"url": feedURL}}, 201))
 }
 
 func TestSubscribingToRSSReturnsNormalizedSourceDetails(t *testing.T) {
@@ -31,7 +31,7 @@ func TestSubscribingToRSSReturnsNormalizedSourceDetails(t *testing.T) {
 	input := map[string]any{"name": " Daily news ", "type": "rss", "config": map[string]any{"url": " https://example.test/rss "}}
 
 	// Act
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", input, 201))
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", input, 201))
 
 	// Assert
 	require.NotEmpty(t, created.ID)
@@ -49,8 +49,8 @@ func TestEditingASubscriptionPersistsItsNewNameAndFeedURL(t *testing.T) {
 	path := "/api/v1/sources/" + original.ID
 
 	// Act
-	updated := decodeSuccess[source](t, testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Weekly news", "config": map[string]any{"url": "https://example.test/weekly"}}, 200))
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
+	updated := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Weekly news", "config": map[string]any{"url": "https://example.test/weekly"}}, 200))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
 
 	// Assert
 	require.Equal(t, original.ID, got.ID)
@@ -67,11 +67,11 @@ func TestPausingAnRSSSourceIsIdempotent(t *testing.T) {
 	router := api.New(t)
 	subscription := createRSSSource(t, router, "News", "https://example.test/rss")
 	path := "/api/v1/sources/" + subscription.ID + "/deactivate"
-	first := decodeSuccess[source](t, testkit.Request(t, router, "POST", path, nil, 200))
+	first := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path, nil, 200))
 	require.False(t, first.Active)
 
 	// Act
-	repeated := decodeSuccess[source](t, testkit.Request(t, router, "POST", path, nil, 200))
+	repeated := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path, nil, 200))
 
 	// Assert
 	require.Equal(t, first, repeated)
@@ -84,7 +84,7 @@ func TestDefaultSourceListIncludesPausedSubscriptions(t *testing.T) {
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+subscription.ID+"/deactivate", nil, 200)
 
 	// Act
-	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	all := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 
 	// Assert
 	require.Len(t, all, 2)
@@ -129,7 +129,7 @@ func TestSourceListFiltersDeactivatedSources(t *testing.T) {
 	paused := createRSSSource(t, router, "Paused", "https://example.test/paused")
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+paused.ID+"/deactivate", nil, 200)
 	// Act
-	got := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?activeEqual=false", nil, 200))
+	got := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?activeEqual=false", nil, 200))
 	// Assert
 	require.Len(t, got, 1)
 	require.Equal(t, paused.ID, got[0].ID)
@@ -140,7 +140,7 @@ func TestSourceNameFilterMatchesUnicodeIgnoringCase(t *testing.T) {
 	router := api.New(t)
 	want := createRSSSource(t, router, "ÉCOLE", "https://example.test/ecole")
 	// Act
-	got := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?nameLike=%C3%A9cole", nil, 200))
+	got := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?nameLike=%C3%A9cole", nil, 200))
 	// Assert
 	require.Len(t, got, 1)
 	require.Equal(t, want.ID, got[0].ID)
@@ -162,7 +162,7 @@ func TestSourceListSortsNamesDescending(t *testing.T) {
 	createRSSSource(t, router, "Alpha", "https://example.test/alpha")
 	want := createRSSSource(t, router, "Zebra", "https://example.test/zebra")
 	// Act
-	got := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?nameSort=desc", nil, 200))
+	got := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?nameSort=desc", nil, 200))
 	// Assert
 	require.Equal(t, want.ID, got[0].ID)
 }
@@ -173,7 +173,7 @@ func TestSourceListRejectsInvalidQueries(t *testing.T) {
 			// Arrange
 			router := api.New(t)
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/sources/?"+query, nil, 400))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/sources/?"+query, nil, 400))
 			// Assert
 			require.Equal(t, "VALIDATION", failure.Code)
 		})
@@ -187,7 +187,7 @@ func TestSourceListCanFilterActiveSubscriptions(t *testing.T) {
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+subscription.ID+"/deactivate", nil, 200)
 
 	// Act
-	active := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?activeEqual=true", nil, 200))
+	active := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/?activeEqual=true", nil, 200))
 
 	// Assert
 	require.Len(t, active, 1)
@@ -199,10 +199,10 @@ func TestPausedSourcesRemainAccessibleByID(t *testing.T) {
 	router := api.New(t)
 	subscription := createRSSSource(t, router, "News", "https://example.test/rss")
 	path := "/api/v1/sources/" + subscription.ID
-	paused := decodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/deactivate", nil, 200))
+	paused := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/deactivate", nil, 200))
 
 	// Act
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
 
 	// Assert
 	require.Equal(t, paused, got)
@@ -217,8 +217,8 @@ func TestResumingAPausedSourceReturnsItToTheActiveList(t *testing.T) {
 	testkit.Request(t, router, "POST", path+"/deactivate", nil, 200)
 
 	// Act
-	resumed := decodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/reactivate", nil, 200))
-	active := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	resumed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", path+"/reactivate", nil, 200))
+	active := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 
 	// Assert
 	require.True(t, resumed.Active)
@@ -232,7 +232,7 @@ func TestResumingAnAlreadyActiveSourceIsIdempotent(t *testing.T) {
 	subscription := createRSSSource(t, router, "News", "https://example.test/rss")
 
 	// Act
-	repeated := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/"+subscription.ID+"/reactivate", nil, 200))
+	repeated := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/"+subscription.ID+"/reactivate", nil, 200))
 
 	// Assert
 	require.Equal(t, subscription, repeated)
@@ -251,8 +251,8 @@ func TestInvalidSubscriptionsReturnValidationErrorsWithoutCreatingSources(t *tes
 			router := api.New(t)
 
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", scenario.body, 400))
-			sources := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", scenario.body, 400))
+			sources := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 
 			// Assert
 			require.Equal(t, "VALIDATION", failure.Code)
@@ -271,7 +271,7 @@ func TestSubscribingToAnExistingFeedURLReturnsConflict(t *testing.T) {
 	subscription := createRSSSource(t, router, "Daily", "https://example.test/daily")
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Another name", "type": "rss", "config": map[string]any{"url": subscription.Config["url"]}}, 409))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Another name", "type": "rss", "config": map[string]any{"url": subscription.Config["url"]}}, 409))
 
 	// Assert
 	require.Equal(t, "CONFLICT", failure.Code)
@@ -285,8 +285,8 @@ func TestAnEditConflictingWithAnotherFeedLeavesTheSubscriptionUnchanged(t *testi
 	path := "/api/v1/sources/" + second.ID
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Changed", "config": map[string]any{"url": first.Config["url"]}}, 409))
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Changed", "config": map[string]any{"url": first.Config["url"]}}, 409))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
 
 	// Assert
 	require.Equal(t, "CONFLICT", failure.Code)
@@ -299,7 +299,7 @@ func TestRenamingASubscriptionAllowsKeepingItsFeedURL(t *testing.T) {
 	subscription := createRSSSource(t, router, "News", "https://example.test/rss")
 
 	// Act
-	renamed := decodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+subscription.ID, map[string]any{"name": "Renamed", "config": map[string]any{"url": subscription.Config["url"]}}, 200))
+	renamed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+subscription.ID, map[string]any{"name": "Renamed", "config": map[string]any{"url": subscription.Config["url"]}}, 200))
 
 	// Assert
 	require.Equal(t, "Renamed", renamed.Name)
@@ -319,8 +319,8 @@ func TestInvalidEditsLeaveTheSubscriptionUnchanged(t *testing.T) {
 			path := "/api/v1/sources/" + subscription.ID
 
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, "PATCH", path, scenario.body, 400))
-			got := decodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", path, scenario.body, 400))
+			got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
 
 			// Assert
 			require.Equal(t, "VALIDATION", failure.Code)
@@ -334,7 +334,7 @@ func TestTheSystemSavedLinksSourceIsVisibleOnStartup(t *testing.T) {
 	router := api.New(t)
 
 	// Act
-	sources := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	sources := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 
 	// Assert
 	require.Len(t, sources, 1)
@@ -348,13 +348,13 @@ func TestReaderCannotEditOrToggleTheManualSource(t *testing.T) {
 		t.Run(action.name, func(t *testing.T) {
 			// Arrange
 			router := api.New(t)
-			sources := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+			sources := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 			require.Len(t, sources, 1)
 			path := "/api/v1/sources/" + sources[0].ID
 
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, action.method, path+action.suffix, map[string]any{"name": "Changed", "config": map[string]any{"url": "https://example.test/rss"}}, 409))
-			got := decodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, action.method, path+action.suffix, map[string]any{"name": "Changed", "config": map[string]any{"url": "https://example.test/rss"}}, 409))
+			got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
 
 			// Assert
 			require.Equal(t, "MANUAL_SOURCE_IMMUTABLE", failure.Code)
@@ -376,7 +376,7 @@ func TestUnknownSourceRequestsReturnUsefulErrors(t *testing.T) {
 				router := api.New(t)
 
 				// Act
-				failure := decodeFailure(t, testkit.Request(t, router, action.method, "/api/v1/sources/"+scenario.id+action.suffix, map[string]any{"name": "News", "config": map[string]any{"url": "https://example.test/rss"}}, scenario.status))
+				failure := testkit.DecodeFailure(t, testkit.Request(t, router, action.method, "/api/v1/sources/"+scenario.id+action.suffix, map[string]any{"name": "News", "config": map[string]any{"url": "https://example.test/rss"}}, scenario.status))
 
 				// Assert
 				require.Equal(t, scenario.code, failure.Code)
@@ -389,7 +389,7 @@ func TestYouTubeChannelURLNormalizesToChannelID(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	// Act
-	created := decodeSuccess[struct{ Config map[string]any }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": " https://www.youtube.com/channel/UC1234567890123456789012 "}}, 201))
+	created := testkit.DecodeSuccess[struct{ Config map[string]any }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": " https://www.youtube.com/channel/UC1234567890123456789012 "}}, 201))
 	// Assert
 	require.Equal(t, "UC1234567890123456789012", created.Config["channelId"])
 }
@@ -397,12 +397,12 @@ func TestYouTubeChannelURLNormalizesToChannelID(t *testing.T) {
 func TestRenamingYouTubeSourcePreservesChannel(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	created := decodeSuccess[struct {
+	created := testkit.DecodeSuccess[struct {
 		ID     string
 		Config map[string]any
 	}](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
 	// Act
-	got := decodeSuccess[struct {
+	got := testkit.DecodeSuccess[struct {
 		ID, Name string
 		Config   map[string]any
 	}](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]string{"name": " Renamed "}, 200))
@@ -418,11 +418,11 @@ func TestInvalidYouTubeChannelInputsAreRejected(t *testing.T) {
 			// Arrange
 			router := api.New(t)
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": input}}, 400))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": input}}, 400))
 			// Assert
 			require.Equal(t, "VALIDATION", failure.Code)
 			require.Equal(t, "invalid source config", failure.Message)
-			require.Len(t, decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200)), 1)
+			require.Len(t, testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200)), 1)
 		})
 	}
 }
@@ -430,13 +430,13 @@ func TestInvalidYouTubeChannelInputsAreRejected(t *testing.T) {
 func TestDuplicateYouTubeChannelConflictsEvenWhenDeactivated(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+created.ID+"/deactivate", nil, 200)
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Duplicate", "type": "youtube", "config": map[string]any{"channelId": "https://www.youtube.com/channel/UC1234567890123456789012"}}, 409))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Duplicate", "type": "youtube", "config": map[string]any{"channelId": "https://www.youtube.com/channel/UC1234567890123456789012"}}, 409))
 	// Assert
 	require.Equal(t, "CONFLICT", failure.Code)
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
 	require.False(t, got.Active)
 }
 
@@ -445,29 +445,15 @@ func TestYouTubeRetargetingIsRejected(t *testing.T) {
 		t.Run(fmt.Sprint(changes), func(t *testing.T) {
 			// Arrange
 			router := api.New(t)
-			created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
+			created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, changes, 400))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, changes, 400))
 			// Assert
 			require.Equal(t, "VALIDATION", failure.Code)
 			require.NotEmpty(t, failure.Message)
-			require.Equal(t, created, decodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200)))
+			require.Equal(t, created, testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200)))
 		})
 	}
-}
-
-func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
-	t.Helper()
-	result := testkit.Decode[httpx.SuccessResponse[T]](t, response)
-	require.True(t, result.Success)
-	return result.Data
-}
-
-func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
-	t.Helper()
-	result := testkit.Decode[httpx.ErrorResponse](t, response)
-	require.False(t, result.Success)
-	return result.Error
 }
 
 func TestPreviewRSSReturnsFirstEntryWithoutPersisting(t *testing.T) {
@@ -480,7 +466,7 @@ func TestPreviewRSSReturnsFirstEntryWithoutPersisting(t *testing.T) {
 	result := testkit.Decode[httpx.SuccessResponse[map[string]any]](t, response)
 	require.Equal(t, "First", result.Data["entry"].(map[string]any)["title"])
 	require.NotContains(t, result.Data["entry"].(map[string]any), "publishedAt")
-	sources := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	sources := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	require.Len(t, sources, 1)
 }
 
@@ -595,20 +581,20 @@ func TestEditSourceConfigNormalizesAndReservesOrigin(t *testing.T) {
 	second := createRSSSource(t, router, "Second", "https://example.test/second")
 	path := "/api/v1/sources/" + first.ID
 	testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Changed", "config": map[string]any{"url": " https://example.test/new "}}, 200)
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
 	require.Equal(t, "https://example.test/new", got.Config["url"])
 	testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Conflict", "config": map[string]any{"url": second.Config["url"]}}, 409)
-	got = decodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
+	got = testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", path, nil, 200))
 	require.Equal(t, "Changed", got.Name)
 	require.Equal(t, "https://example.test/new", got.Config["url"])
 }
 
 func TestEditYouTubeConfigCanonicalizesAndRejectsInvalidInput(t *testing.T) {
 	router := api.New(t)
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
 	path := "/api/v1/sources/" + created.ID
 	testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Channel", "config": map[string]any{"channelId": " https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv "}}, 200)
-	got := decodeSuccess[struct{ Config map[string]any }](t, testkit.Request(t, router, "GET", path, nil, 200))
+	got := testkit.DecodeSuccess[struct{ Config map[string]any }](t, testkit.Request(t, router, "GET", path, nil, 200))
 	require.Equal(t, "UCabcdefghijklmnopqrstuv", got.Config["channelId"])
 	testkit.Request(t, router, "PATCH", path, map[string]any{"name": "Channel", "config": map[string]any{"channelId": "bad"}}, 400)
 }
@@ -671,7 +657,7 @@ func TestSourceListMultiFieldSortAndPagination(t *testing.T) {
 func TestDeletionPreviewOfEmptySource(t *testing.T) {
 	router := api.New(t)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
-	got := decodeSuccess[struct {
+	got := testkit.DecodeSuccess[struct {
 		EntryCount int `json:"entryCount"`
 	}](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID+"/deletion-preview", nil, 200))
 	require.Equal(t, 0, got.EntryCount)
@@ -685,13 +671,13 @@ func TestDeletionPreviewCountsOnlySourceEntriesAccurately(t *testing.T) {
 	testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": other.ID, "title": "Other", "link": "https://example.test/other"}, 201)
 	var first string
 	for i := 0; i < 101; i++ {
-		entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": fmt.Sprintf("https://example.test/%d", i)}, 201))
+		entry := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": fmt.Sprintf("https://example.test/%d", i)}, 201))
 		if i == 0 {
 			first = entry.ID
 			testkit.Request(t, router, "POST", "/api/v1/entries/"+first+"/save", nil, 200)
 		}
 		if i == 98 || i == 99 || i == 100 {
-			got := decodeSuccess[struct {
+			got := testkit.DecodeSuccess[struct {
 				EntryCount int `json:"entryCount"`
 			}](t, testkit.Request(t, router, "GET", path, nil, 200))
 			require.Equal(t, i+1, got.EntryCount)
@@ -699,7 +685,7 @@ func TestDeletionPreviewCountsOnlySourceEntriesAccurately(t *testing.T) {
 	}
 	testkit.Request(t, router, "GET", "/api/v1/entries/"+first, nil, 200)
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+uuid.NewString()+"/deletion-preview", nil, 404)
-	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	all := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+all[0].ID+"/deletion-preview", nil, 409)
 }
 
@@ -708,20 +694,20 @@ func TestDeleteSourceRemovesEntriesAndPreservesOthers(t *testing.T) {
 	router := api.NewWithPool(t, t.TempDir(), pool)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
 	other := createRSSSource(t, router, "Other", "https://example.test/other")
-	otherEntry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": other.ID, "title": "Other", "link": "https://example.test/other-entry"}, 201))
+	otherEntry := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": other.ID, "title": "Other", "link": "https://example.test/other-entry"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/entries/"+otherEntry.ID+"/save", nil, 200)
 	job, otherJob := uuid.NewString(), uuid.NewString()
 	_, err := pool.Exec(`INSERT INTO fetch_jobs (id, source_id, status, attempt, next_attempt_at) VALUES (?, ?, 'pending', 1, '2099-01-01T00:00:00Z'), (?, ?, 'succeeded', 1, NULL)`, job, src.ID, otherJob, other.ID)
 	require.NoError(t, err)
-	entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": "https://example.test/entry"}, 201))
+	entry := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": "https://example.test/entry"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/entries/"+entry.ID+"/save", nil, 200)
-	before := decodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/?savedOnly=true", nil, 200))
+	before := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/?savedOnly=true", nil, 200))
 	require.Len(t, before, 2)
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
-	after := decodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/?savedOnly=true", nil, 200))
+	after := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/?savedOnly=true", nil, 200))
 	require.Len(t, after, 1)
 	require.Equal(t, otherEntry.ID, after[0].ID)
-	count := decodeSuccess[struct{ Count int }](t, testkit.Request(t, router, "GET", "/api/v1/entries/saved-count", nil, 200))
+	count := testkit.DecodeSuccess[struct{ Count int }](t, testkit.Request(t, router, "GET", "/api/v1/entries/saved-count", nil, 200))
 	require.Equal(t, 1, count.Count)
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID, nil, 404)
 	testkit.Request(t, router, "GET", "/api/v1/entries/"+entry.ID, nil, 404)
@@ -735,7 +721,7 @@ func TestDeleteSourceRunningJobConflictAndRetry(t *testing.T) {
 	pool := testkit.NewDatabase(t)
 	router := api.NewWithPool(t, t.TempDir(), pool)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
-	entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": "https://example.test/one"}, 201))
+	entry := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Entry", "link": "https://example.test/one"}, 201))
 	job := uuid.NewString()
 	_, err := pool.Exec(`INSERT INTO fetch_jobs (id, source_id, status) VALUES (?, ?, 'running')`, job, src.ID)
 	require.NoError(t, err)
@@ -752,12 +738,12 @@ func TestDeleteSourceRunningJobConflictAndRetry(t *testing.T) {
 
 func TestDeleteSourceGuardsAndDeactivatedSource(t *testing.T) {
 	router := api.New(t)
-	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	all := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+all[0].ID, nil, 409)
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+uuid.NewString(), nil, 404)
 	src := createRSSSource(t, router, "News", "https://example.test/news")
 	testkit.Request(t, router, "GET", "/api/v1/sources/"+src.ID+"/deletion-preview", nil, 200)
-	entry := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Added later", "link": "https://example.test/later"}, 201))
+	entry := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": src.ID, "title": "Added later", "link": "https://example.test/later"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+src.ID+"/deactivate", nil, 200)
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
 	testkit.Request(t, router, "GET", "/api/v1/entries/"+entry.ID, nil, 404)
@@ -766,8 +752,8 @@ func TestDeleteSourceGuardsAndDeactivatedSource(t *testing.T) {
 
 func TestDeleteYouTubeSourceRemovesPendingFetchJob(t *testing.T) {
 	router := api.New(t)
-	src := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
-	jobs := decodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/", nil, 200))
+	src := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"}}, 201))
+	jobs := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/", nil, 200))
 	require.Len(t, jobs, 1)
 	testkit.Request(t, router, "DELETE", "/api/v1/sources/"+src.ID, nil, 204)
 	testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+jobs[0].ID, nil, 404)

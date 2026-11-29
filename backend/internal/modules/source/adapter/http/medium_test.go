@@ -15,7 +15,7 @@ func TestMediumCreateNormalizesAndConflictsWhenDeactivated(t *testing.T) {
 	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
 
 	// Act
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": " @Alice "},
 	}, 201))
 
@@ -24,7 +24,7 @@ func TestMediumCreateNormalizesAndConflictsWhenDeactivated(t *testing.T) {
 	require.Equal(t, map[string]any{"kind": "profile", "identifier": "Alice"}, created.Config)
 
 	// Act: duplicate active target
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Dup", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": "Alice"},
 	}, 409))
 
@@ -36,7 +36,7 @@ func TestMediumCreateNormalizesAndConflictsWhenDeactivated(t *testing.T) {
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+created.ID+"/deactivate", nil, 200)
 
 	// Act
-	again := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	again := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Still dup", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": "@Alice"},
 	}, 409))
 
@@ -49,7 +49,7 @@ func TestMediumPublicationCreateConflictsIncludingDeactivated(t *testing.T) {
 	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
 
 	// Act
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice Pub", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": " Alice "},
 	}, 201))
 
@@ -57,7 +57,7 @@ func TestMediumPublicationCreateConflictsIncludingDeactivated(t *testing.T) {
 	require.Equal(t, map[string]any{"kind": "publication", "identifier": "Alice"}, created.Config)
 
 	// Act: reject leading @ for publication
-	rejectAt := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	rejectAt := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Bad", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": "@alice"},
 	}, 400))
 
@@ -65,7 +65,7 @@ func TestMediumPublicationCreateConflictsIncludingDeactivated(t *testing.T) {
 	require.Equal(t, "VALIDATION", rejectAt.Code)
 
 	// Act: duplicate active publication
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Dup", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": "Alice"},
 	}, 409))
 
@@ -76,7 +76,7 @@ func TestMediumPublicationCreateConflictsIncludingDeactivated(t *testing.T) {
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+created.ID+"/deactivate", nil, 200)
 
 	// Act
-	again := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	again := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Still dup", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": "Alice"},
 	}, 409))
 
@@ -89,10 +89,10 @@ func TestMediumProfileAndPublicationSameIdentifierCoexist(t *testing.T) {
 	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
 
 	// Act
-	profile := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	profile := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice Profile", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": "alice"},
 	}, 201))
-	publication := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	publication := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice Pub", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": "alice"},
 	}, 201))
 
@@ -107,10 +107,10 @@ func TestMediumCoexistsWithRSSSameFeedURL(t *testing.T) {
 	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
 
 	// Act
-	mediumSrc := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	mediumSrc := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice Pub", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": "alice"},
 	}, 201))
-	rssSrc := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	rssSrc := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice RSS", "type": "rss", "config": map[string]any{"url": "https://medium.com/feed/alice"},
 	}, 201))
 
@@ -122,12 +122,12 @@ func TestMediumCoexistsWithRSSSameFeedURL(t *testing.T) {
 func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	// Arrange
 	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": "alice"},
 	}, 201))
 
 	// Act: rename with same normalized target
-	renamed := decodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	renamed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Renamed", "config": map[string]any{"kind": "profile", "identifier": "@alice"},
 	}, 200))
 
@@ -136,7 +136,7 @@ func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	require.Equal(t, map[string]any{"kind": "profile", "identifier": "alice"}, renamed.Config)
 
 	// Act: name-only update
-	nameOnly := decodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	nameOnly := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Name only",
 	}, 200))
 
@@ -145,7 +145,7 @@ func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	require.Equal(t, map[string]any{"kind": "profile", "identifier": "alice"}, nameOnly.Config)
 
 	// Act: reject identifier change
-	failure := decodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Changed", "config": map[string]any{"kind": "profile", "identifier": "bob"},
 	}, 400))
 
@@ -154,7 +154,7 @@ func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	require.Contains(t, failure.Message, "medium source target cannot be changed")
 
 	// Act: reject kind change
-	kindChange := decodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	kindChange := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Kind change", "config": map[string]any{"kind": "publication", "identifier": "alice"},
 	}, 400))
 
@@ -162,7 +162,7 @@ func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	require.Equal(t, "VALIDATION", kindChange.Code)
 	require.Contains(t, kindChange.Message, "medium source target cannot be changed")
 
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
 	require.Equal(t, "Name only", got.Name)
 	require.Equal(t, map[string]any{"kind": "profile", "identifier": "alice"}, got.Config)
 }
@@ -170,12 +170,12 @@ func TestMediumRenameAllowedAndTargetChangeRejected(t *testing.T) {
 func TestMediumPublicationRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	// Arrange
 	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice Pub", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "publication", "identifier": "alice"},
 	}, 201))
 
 	// Act: rename with same target
-	renamed := decodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	renamed := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Renamed Pub", "config": map[string]any{"kind": "publication", "identifier": "alice"},
 	}, 200))
 
@@ -184,7 +184,7 @@ func TestMediumPublicationRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	require.Equal(t, map[string]any{"kind": "publication", "identifier": "alice"}, renamed.Config)
 
 	// Act: reject slug change
-	slugChange := decodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	slugChange := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Changed", "config": map[string]any{"kind": "publication", "identifier": "bob"},
 	}, 400))
 
@@ -193,14 +193,14 @@ func TestMediumPublicationRenameAllowedAndTargetChangeRejected(t *testing.T) {
 	require.Contains(t, slugChange.Message, "medium source target cannot be changed")
 
 	// Act: reject kind change
-	kindChange := decodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	kindChange := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Kind change", "config": map[string]any{"kind": "profile", "identifier": "alice"},
 	}, 400))
 
 	// Assert
 	require.Equal(t, "VALIDATION", kindChange.Code)
 
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
 	require.Equal(t, "Renamed Pub", got.Name)
 	require.Equal(t, map[string]any{"kind": "publication", "identifier": "alice"}, got.Config)
 }
@@ -208,10 +208,10 @@ func TestMediumPublicationRenameAllowedAndTargetChangeRejected(t *testing.T) {
 func TestMediumRejectedTargetChangePreservesExistingEntries(t *testing.T) {
 	// Arrange
 	router := api.NewWithDefinitions(t, t.TempDir(), medium.Definition(nil))
-	created := decodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	created := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Alice", "type": string(domain.TypeMedium), "config": map[string]any{"kind": "profile", "identifier": "alice"},
 	}, 201))
-	entry := decodeSuccess[struct {
+	entry := testkit.DecodeSuccess[struct {
 		ID    string `json:"id"`
 		Title string `json:"title"`
 		Link  string `json:"link"`
@@ -222,7 +222,7 @@ func TestMediumRejectedTargetChangePreservesExistingEntries(t *testing.T) {
 	}, 201))
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PATCH", "/api/v1/sources/"+created.ID, map[string]any{
 		"name": "Changed", "config": map[string]any{"kind": "profile", "identifier": "bob"},
 	}, 400))
 
@@ -230,7 +230,7 @@ func TestMediumRejectedTargetChangePreservesExistingEntries(t *testing.T) {
 	require.Equal(t, "VALIDATION", failure.Code)
 	require.Contains(t, failure.Message, "medium source target cannot be changed")
 
-	listed := decodeSuccess[[]struct {
+	listed := testkit.DecodeSuccess[[]struct {
 		ID       string `json:"id"`
 		Title    string `json:"title"`
 		Link     string `json:"link"`
@@ -242,6 +242,6 @@ func TestMediumRejectedTargetChangePreservesExistingEntries(t *testing.T) {
 	require.Equal(t, "https://medium.com/@alice/story", listed[0].Link)
 	require.Equal(t, created.ID, listed[0].SourceID)
 
-	got := decodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
+	got := testkit.DecodeSuccess[source](t, testkit.Request(t, router, "GET", "/api/v1/sources/"+created.ID, nil, 200))
 	require.Equal(t, map[string]any{"kind": "profile", "identifier": "alice"}, got.Config)
 }

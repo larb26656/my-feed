@@ -29,7 +29,7 @@ func rssSource(t *testing.T, router http.Handler) string {
 	response := testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": "Daily news", "type": "rss", "config": map[string]any{"url": "https://example.test/rss"},
 	}, 201)
-	return decodeSuccess[struct{ ID string }](t, response).ID
+	return testkit.DecodeSuccess[struct{ ID string }](t, response).ID
 }
 
 func TestIngestingANewArticleReturnsItsIdentityAndMetadata(t *testing.T) {
@@ -39,7 +39,7 @@ func TestIngestingANewArticleReturnsItsIdentityAndMetadata(t *testing.T) {
 	article := map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/article"}
 
 	// Act
-	created := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
+	created := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
 
 	// Assert
 	require.NotEmpty(t, created.ID)
@@ -55,10 +55,10 @@ func TestIngestingTheSameArticleDoesNotCreateADuplicate(t *testing.T) {
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	article := map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/article"}
-	first := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
+	first := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
 
 	// Act
-	repeated := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 200))
+	repeated := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 200))
 	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/", nil, 200))
 
 	// Assert
@@ -73,15 +73,15 @@ func TestReingestionPersistsRefreshedMetadata(t *testing.T) {
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	article := map[string]any{"sourceId": sourceID, "title": "Original", "link": "https://example.test/article"}
-	first := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
+	first := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
 	article["title"] = "Updated headline"
 	article["description"] = "Updated summary"
 	article["thumbnail"] = "https://example.test/photo.png"
 	article["publishedAt"] = "2025-01-02T03:04:05Z"
 
 	// Act
-	refreshed := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 200))
-	got := decodeSuccess[entry](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+first.ID, nil, 200))
+	refreshed := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 200))
+	got := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+first.ID, nil, 200))
 
 	// Assert
 	require.Equal(t, first.ID, refreshed.ID)
@@ -100,17 +100,17 @@ func TestReingestionPreservesReadAndSavedChoices(t *testing.T) {
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	article := map[string]string{"sourceId": sourceID, "title": "Original", "link": "https://example.test/article"}
-	first := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
+	first := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 201))
 	path := "/api/v1/entries/" + first.ID
-	read := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/read", nil, 200))
-	saved := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/save", nil, 200))
+	read := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/read", nil, 200))
+	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/save", nil, 200))
 	require.NotNil(t, read.ReadAt)
 	require.NotNil(t, saved.SavedAt)
 	article["title"] = "Updated headline"
 
 	// Act
 	testkit.Request(t, router, "POST", "/api/v1/entries/", article, 200)
-	got := decodeSuccess[entry](t, testkit.Request(t, router, "GET", path, nil, 200))
+	got := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "GET", path, nil, 200))
 
 	// Assert
 	require.Equal(t, read.ReadAt, got.ReadAt)
@@ -120,12 +120,12 @@ func TestReingestionPreservesReadAndSavedChoices(t *testing.T) {
 func TestSavingALinkAssignsTheSystemManualSource(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	sources := decodeSuccess[[]struct{ ID, Type string }](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	sources := testkit.DecodeSuccess[[]struct{ ID, Type string }](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	require.Len(t, sources, 1)
 	require.Equal(t, "manual", sources[0].Type)
 
 	// Act
-	saved := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/article", "publishedAt": "2025-01-02T10:04:05.123+07:00"}, 201))
+	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/article", "publishedAt": "2025-01-02T10:04:05.123+07:00"}, 201))
 
 	// Assert
 	require.Equal(t, sources[0].ID, saved.SourceID)
@@ -137,11 +137,11 @@ func TestSavingTheSameLinkRefreshesTheExistingBookmark(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	article := map[string]string{"title": "Original", "link": "https://example.test/article"}
-	first := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", article, 201))
+	first := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", article, 201))
 	article["title"] = "Updated bookmark"
 
 	// Act
-	refreshed := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", article, 200))
+	refreshed := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", article, 200))
 
 	// Assert
 	require.Equal(t, first.ID, refreshed.ID)
@@ -153,11 +153,11 @@ func TestTheSameLinkUnderManualAndRSSSourcesKeepsFirstIdentity(t *testing.T) {
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	article := map[string]string{"title": "Bookmark", "link": "https://example.test/shared"}
-	manual := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", article, 201))
+	manual := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", article, 201))
 	article["sourceId"] = sourceID
 
 	// Act
-	rss := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 200))
+	rss := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", article, 200))
 
 	// Assert
 	require.Equal(t, manual.ID, rss.ID)
@@ -167,10 +167,10 @@ func TestTheSameLinkUnderManualAndRSSSourcesKeepsFirstIdentity(t *testing.T) {
 func TestSavingAnUnreadArticleLeavesItUnread(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
+	article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
 
 	// Act
-	saved := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/"+article.ID+"/save", nil, 200))
+	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/"+article.ID+"/save", nil, 200))
 
 	// Assert
 	require.NotNil(t, saved.SavedAt)
@@ -180,13 +180,13 @@ func TestSavingAnUnreadArticleLeavesItUnread(t *testing.T) {
 func TestMarkingASavedArticleReadPreservesItsSavedChoice(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
+	article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
 	path := "/api/v1/entries/" + article.ID
-	saved := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/save", nil, 200))
+	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/save", nil, 200))
 	require.NotNil(t, saved.SavedAt)
 
 	// Act
-	read := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/read", nil, 200))
+	read := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/read", nil, 200))
 
 	// Assert
 	require.NotNil(t, read.ReadAt)
@@ -196,15 +196,15 @@ func TestMarkingASavedArticleReadPreservesItsSavedChoice(t *testing.T) {
 func TestClearingReadPreservesTheSavedChoice(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
+	article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
 	path := "/api/v1/entries/" + article.ID
 	testkit.Request(t, router, "POST", path+"/read", nil, 200)
-	saved := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/save", nil, 200))
+	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/save", nil, 200))
 	require.NotNil(t, saved.ReadAt)
 	require.NotNil(t, saved.SavedAt)
 
 	// Act
-	unread := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/clear-read", nil, 200))
+	unread := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/clear-read", nil, 200))
 
 	// Assert
 	require.Nil(t, unread.ReadAt)
@@ -214,15 +214,15 @@ func TestClearingReadPreservesTheSavedChoice(t *testing.T) {
 func TestClearingSavedPreservesTheReadChoice(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
+	article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
 	path := "/api/v1/entries/" + article.ID
 	testkit.Request(t, router, "POST", path+"/save", nil, 200)
-	read := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/read", nil, 200))
+	read := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/read", nil, 200))
 	require.NotNil(t, read.ReadAt)
 	require.NotNil(t, read.SavedAt)
 
 	// Act
-	cleared := decodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/clear-save", nil, 200))
+	cleared := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", path+"/clear-save", nil, 200))
 
 	// Assert
 	require.Nil(t, cleared.SavedAt)
@@ -244,7 +244,7 @@ func TestSavedCountIncludesOnlyCurrentlySavedArticles(t *testing.T) {
 			// Arrange
 			router := api.New(t)
 			if scenario.hasArticle {
-				article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
+				article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Article", "link": "https://example.test/a"}, 201))
 				path := "/api/v1/entries/" + article.ID
 				if scenario.save {
 					testkit.Request(t, router, "POST", path+"/save", nil, 200)
@@ -255,7 +255,7 @@ func TestSavedCountIncludesOnlyCurrentlySavedArticles(t *testing.T) {
 			}
 
 			// Act
-			count := decodeSuccess[struct{ Count int }](t, testkit.Request(t, router, "GET", "/api/v1/entries/saved-count", nil, 200))
+			count := testkit.DecodeSuccess[struct{ Count int }](t, testkit.Request(t, router, "GET", "/api/v1/entries/saved-count", nil, 200))
 
 			// Assert
 			require.Equal(t, scenario.count, count.Count)
@@ -269,7 +269,7 @@ func TestEntriesWithTheSamePublicationTimeAreSortedByAscendingID(t *testing.T) {
 	sourceID := rssSource(t, router)
 	var ids []string
 	for i := 0; i < 3; i++ {
-		article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
+		article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
 		ids = append(ids, article.ID)
 	}
 	sort.Strings(ids)
@@ -288,7 +288,7 @@ func TestPaginationContinuesPastTiedTimestampsWithoutRepeatingOrSkippingArticles
 	sourceID := rssSource(t, router)
 	var ids []string
 	for i := 0; i < 3; i++ {
-		article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
+		article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
 		ids = append(ids, article.ID)
 	}
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/?pageSize=2", nil, 200))
@@ -308,7 +308,7 @@ func TestANewerArrivalDoesNotShiftTheNextPage(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
-	older := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Older", "link": "https://example.test/older", "publishedAt": "2024-01-01T00:00:00Z"}, 201))
+	older := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Older", "link": "https://example.test/older", "publishedAt": "2024-01-01T00:00:00Z"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Newer", "link": "https://example.test/newer", "publishedAt": "2025-01-01T00:00:00Z"}, 201)
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/?pageSize=1", nil, 200))
 	require.NotEmpty(t, first.Meta.NextCursor)
@@ -333,7 +333,7 @@ func TestACursorCannotBeReusedWithDifferentFilters(t *testing.T) {
 	require.NotEmpty(t, first.Meta.NextCursor)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/entries/?savedOnly=true&cursor="+url.QueryEscape(first.Meta.NextCursor), nil, 400))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/entries/?savedOnly=true&cursor="+url.QueryEscape(first.Meta.NextCursor), nil, 400))
 
 	// Assert
 	require.Equal(t, "VALIDATION", failure.Code)
@@ -368,7 +368,7 @@ func TestInvalidEntryRequestsReturnUsefulBusinessErrors(t *testing.T) {
 			router := api.New(t)
 
 			// Act: submit the request that should be rejected.
-			failure := decodeFailure(t, testkit.Request(t, router, scenario.method, scenario.path, scenario.body, scenario.status))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, scenario.method, scenario.path, scenario.body, scenario.status))
 
 			// Assert
 			require.Equal(t, scenario.code, failure.Code)
@@ -381,7 +381,7 @@ func TestSaveLinkReturnsValidationDetails(t *testing.T) {
 	router := api.New(t)
 	response := testkit.Request(t, router, "POST", "/api/v1/entries/save-link",
 		map[string]string{"link": "https://example.test"}, http.StatusBadRequest)
-	failure := decodeFailure(t, response)
+	failure := testkit.DecodeFailure(t, response)
 	require.Equal(t, "VALIDATION", failure.Code)
 	require.Contains(t, response.Body.String(), `"rule":"required"`)
 	require.Contains(t, response.Body.String(), `"detail":{"fields":`)
@@ -396,7 +396,7 @@ func TestReaderActionsOnMissingArticlesReturnNotFound(t *testing.T) {
 			router := api.New(t)
 
 			// Act: submit the request that should be rejected.
-			failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/"+missing+"/"+action, nil, 404))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/"+missing+"/"+action, nil, 404))
 
 			// Assert
 			require.Equal(t, "NOT_FOUND", failure.Code)
@@ -407,11 +407,11 @@ func TestReaderActionsOnMissingArticlesReturnNotFound(t *testing.T) {
 func TestIngestionRejectsManualSources(t *testing.T) {
 	// Arrange
 	router := api.New(t)
-	sources := decodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	sources := testkit.DecodeSuccess[[]struct{ ID string }](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	require.Len(t, sources, 1)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sources[0].ID, "title": "News", "link": "https://example.test/a"}, 400))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sources[0].ID, "title": "News", "link": "https://example.test/a"}, 400))
 
 	// Assert
 	require.Equal(t, "VALIDATION", failure.Code)
@@ -424,7 +424,7 @@ func TestIngestionRejectsPushSources(t *testing.T) {
 	pushID := createPushSource(t, router, "Workflow")
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{
 		"sourceId": pushID, "title": "News", "link": "https://example.test/push-ingest",
 	}, 400))
 
@@ -443,7 +443,7 @@ func TestIngestionRejectsBlankMetadata(t *testing.T) {
 			sourceID := rssSource(t, router)
 
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": scenario.title, "link": scenario.link}, 400))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": scenario.title, "link": scenario.link}, 400))
 
 			// Assert
 			require.Equal(t, "VALIDATION", failure.Code)
@@ -458,7 +458,7 @@ func TestIngestionRejectsPausedRSSSources(t *testing.T) {
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+sourceID+"/deactivate", nil, 200)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/a"}, 409))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/a"}, 409))
 
 	// Assert
 	require.Equal(t, "SOURCE_DEACTIVATED", failure.Code)
@@ -469,7 +469,7 @@ func TestPausingASourceDoesNotHideItsExistingArticles(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
-	article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/a"}, 201))
+	article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/a"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+sourceID+"/deactivate", nil, 200)
 
 	// Act
@@ -484,7 +484,7 @@ func TestSourceFilterReturnsOnlyArticlesFromThatSource(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
-	rss := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/rss-article"}, 201))
+	rss := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/rss-article"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/manual"}, 201)
 
 	// Act
@@ -501,14 +501,14 @@ func TestUnreadAndSavedFiltersCanBeCombinedWithASourceFilter(t *testing.T) {
 	sourceID := rssSource(t, router)
 	var articles []entry
 	for i := 0; i < 3; i++ {
-		article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/%d", i)}, 201))
+		article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/%d", i)}, 201))
 		articles = append(articles, article)
 	}
 	for _, article := range articles[:2] {
 		testkit.Request(t, router, "POST", "/api/v1/entries/"+article.ID+"/save", nil, 200)
 	}
 	testkit.Request(t, router, "POST", "/api/v1/entries/"+articles[0].ID+"/read", nil, 200)
-	manual := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/manual"}, 201))
+	manual := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/manual"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/entries/"+manual.ID+"/save", nil, 200)
 
 	// Act
@@ -523,8 +523,8 @@ func TestSavedFilterIncludesBookmarksAcrossSources(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
-	rss := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/rss-article"}, 201))
-	manual := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/manual"}, 201))
+	rss := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": "https://example.test/rss-article"}, 201))
+	manual := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/manual"}, 201))
 	for _, article := range []entry{rss, manual} {
 		testkit.Request(t, router, "POST", "/api/v1/entries/"+article.ID+"/save", nil, 200)
 	}
@@ -564,7 +564,7 @@ func TestEntryPageUsesSharedPageSizeDefaultsAndBounds(t *testing.T) {
 	require.NotEmpty(t, page.Meta.NextCursor)
 
 	for _, size := range []string{"0", "-1", "101"} {
-		failure := decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/entries/?pageSize="+size, nil, 400))
+		failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/entries/?pageSize="+size, nil, 400))
 		require.Equal(t, "VALIDATION", failure.Code)
 	}
 }
@@ -573,10 +573,10 @@ func TestEntriesWithoutPublicationDatesAppearLastByDefault(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	sourceID := rssSource(t, router)
-	published := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{
+	published := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{
 		"sourceId": sourceID, "title": "Older news", "link": "https://example.test/old", "publishedAt": "2000-01-01T00:00:00Z",
 	}, 201))
-	undated := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Just added", "link": "https://example.test/new"}, 201))
+	undated := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Just added", "link": "https://example.test/new"}, 201))
 
 	// Act: list articles.
 	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/", nil, 200))
@@ -585,13 +585,6 @@ func TestEntriesWithoutPublicationDatesAppearLastByDefault(t *testing.T) {
 	require.Len(t, page.Data, 2)
 	require.Equal(t, published.ID, page.Data[0].ID)
 	require.Equal(t, undated.ID, page.Data[1].ID)
-}
-
-func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
-	t.Helper()
-	body := testkit.Decode[httpx.SuccessResponse[T]](t, response)
-	require.True(t, body.Success)
-	return body.Data
 }
 
 type entryPage struct {
@@ -606,13 +599,6 @@ func decodePage(t *testing.T, response *httptest.ResponseRecorder) entryPage {
 	require.True(t, body.Success)
 	require.Positive(t, body.Meta.PageSize)
 	return body
-}
-
-func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
-	t.Helper()
-	body := testkit.Decode[httpx.ErrorResponse](t, response)
-	require.False(t, body.Success)
-	return body.Error
 }
 
 func TestSavedEntriesAreOrderedByTheTimeTheyWereSaved(t *testing.T) {
@@ -695,7 +681,7 @@ type clockedEntries struct {
 func arrangeIndependentEntryClocks(t *testing.T) clockedEntries {
 	t.Helper()
 	router, db := api.NewWithDB(t)
-	sources := decodeSuccess[[]struct {
+	sources := testkit.DecodeSuccess[[]struct {
 		ID, Type string
 	}](t, testkit.Request(t, router, "GET", "/api/v1/sources/?pageSize=100", nil, 200))
 	var manualID string
@@ -706,10 +692,10 @@ func arrangeIndependentEntryClocks(t *testing.T) clockedEntries {
 	}
 	require.NotEmpty(t, manualID)
 	sourceID := rssSource(t, router)
-	earlyPublish := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Early publish", "link": "https://example.test/early"}, 201))
-	latePublish := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Late publish", "link": "https://example.test/late"}, 201))
-	recordedLater := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Recorded later", "link": "https://example.test/later"}, 201))
-	recordedEarlier := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Recorded earlier", "link": "https://example.test/earlier"}, 201))
+	earlyPublish := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Early publish", "link": "https://example.test/early"}, 201))
+	latePublish := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Late publish", "link": "https://example.test/late"}, 201))
+	recordedLater := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Recorded later", "link": "https://example.test/later"}, 201))
+	recordedEarlier := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Recorded earlier", "link": "https://example.test/earlier"}, 201))
 
 	entryfix.SetListingClock(t, db, uuid.MustParse(earlyPublish.ID), time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC)))
 	entryfix.SetListingClock(t, db, uuid.MustParse(latePublish.ID), time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC), timePtr(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)))
@@ -733,7 +719,7 @@ func TestOldestFirstPaginationAndCursorDirection(t *testing.T) {
 	sourceID := rssSource(t, router)
 	var ids []string
 	for i := 0; i < 3; i++ {
-		article := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/oldest-%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
+		article := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "News", "link": fmt.Sprintf("https://example.test/oldest-%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
 		ids = append(ids, article.ID)
 	}
 	sort.Strings(ids)
@@ -757,7 +743,7 @@ func TestMultipleSortFieldsContinueAcrossNulls(t *testing.T) {
 		if published != "" {
 			body["publishedAt"] = published
 		}
-		return decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", body, 201))
+		return testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", body, 201))
 	}
 	a := makeEntry("a", "2025-01-01T00:00:00Z")
 	b := makeEntry("b", "2025-01-01T00:00:00Z")
@@ -783,19 +769,19 @@ func TestLinklessEntriesCoexistAndCanBeRead(t *testing.T) {
 	var ids []string
 	for _, link := range []any{nil, "", "  "} {
 		body := map[string]any{"sourceId": sourceID, "title": "Linkless", "link": link}
-		got := decodeSuccess[struct {
+		got := testkit.DecodeSuccess[struct {
 			ID   string
 			Link *string
 		}](t, testkit.Request(t, router, "POST", "/api/v1/entries/", body, 201))
 		require.Nil(t, got.Link)
 		ids = append(ids, got.ID)
-		read := decodeSuccess[struct{ Link *string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+got.ID, nil, 200))
+		read := testkit.DecodeSuccess[struct{ Link *string }](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+got.ID, nil, 200))
 		require.Nil(t, read.Link)
 	}
 	require.Len(t, map[string]bool{ids[0]: true, ids[1]: true, ids[2]: true}, 3)
-	manual := decodeSuccess[struct{ Link *string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]any{"title": "Manual", "link": "  "}, 201))
+	manual := testkit.DecodeSuccess[struct{ Link *string }](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]any{"title": "Manual", "link": "  "}, 201))
 	require.Nil(t, manual.Link)
-	linked := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]any{"title": "Linked", "link": "  https://example.test/trim  "}, 201))
+	linked := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]any{"title": "Linked", "link": "  https://example.test/trim  "}, 201))
 	require.Equal(t, "https://example.test/trim", linked.Link)
 }
 
@@ -810,7 +796,7 @@ func TestMissingLinksCreateIndependentEntriesAtBothRecordingEndpoints(t *testing
 				if value != "omitted" {
 					body["link"] = value
 				}
-				got := decodeSuccess[entry](t, testkit.Request(t, router, "POST", endpoint, body, 201))
+				got := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", endpoint, body, 201))
 				require.Empty(t, got.Link)
 				require.NotContains(t, ids, got.ID)
 				ids = append(ids, got.ID)
@@ -823,7 +809,7 @@ func TestLinkComparisonTrimsWhitespaceButPreservesQueryStrings(t *testing.T) {
 	router := api.New(t)
 	sourceID := rssSource(t, router)
 	record := func(link string, status int) entry {
-		return decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Article", "link": link}, status))
+		return testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": sourceID, "title": "Article", "link": link}, status))
 	}
 	first := record("  https://example.test/a?version=1  ", 201)
 	same := record("https://example.test/a?version=1", 200)
@@ -846,12 +832,12 @@ func TestFeedChronologicalPaginationAndCursorIsolation(t *testing.T) {
 	source := rssSource(t, router)
 	var tied []string
 	for i := 0; i < 2; i++ {
-		e := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Tied", "link": fmt.Sprintf("https://example.test/tie-%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
+		e := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Tied", "link": fmt.Sprintf("https://example.test/tie-%d", i), "publishedAt": "2025-01-01T00:00:00Z"}, 201))
 		tied = append(tied, e.ID)
 	}
 	sort.Strings(tied)
-	newer := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Newer", "link": "https://example.test/newer", "publishedAt": "2026-01-01T00:00:00Z"}, 201))
-	unknown := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Unknown", "link": "https://example.test/unknown"}, 201))
+	newer := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Newer", "link": "https://example.test/newer", "publishedAt": "2026-01-01T00:00:00Z"}, 201))
+	unknown := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Unknown", "link": "https://example.test/unknown"}, 201))
 	for _, tc := range []struct {
 		mode     string
 		expected []string
@@ -867,22 +853,22 @@ func TestFeedChronologicalPaginationAndCursorIsolation(t *testing.T) {
 		if tc.mode == other {
 			other = "newest"
 		}
-		require.Equal(t, "VALIDATION", decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+other+"&cursor="+cursor, nil, 400)).Code)
+		require.Equal(t, "VALIDATION", testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode="+other+"&cursor="+cursor, nil, 400)).Code)
 		testkit.Request(t, router, "GET", "/api/v1/entries?cursor="+cursor, nil, 400)
 	}
 	entries := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries?pageSize=1", nil, 200))
 	for _, query := range []string{"pageSize=0", "pageSize=101", "cursor=bad", "cursor=" + url.QueryEscape(entries.Meta.NextCursor)} {
-		require.Equal(t, "VALIDATION", decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?"+query, nil, 400)).Code)
+		require.Equal(t, "VALIDATION", testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?"+query, nil, 400)).Code)
 	}
 }
 
 func TestBalancedFeedRanksSourcesAndContinuesIntoHistory(t *testing.T) {
 	router := api.New(t)
 	a := rssSource(t, router)
-	b := decodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Other", "type": "rss", "config": map[string]any{"url": "https://example.test/other"}}, 201)).ID
+	b := testkit.DecodeSuccess[struct{ ID string }](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{"name": "Other", "type": "rss", "config": map[string]any{"url": "https://example.test/other"}}, 201)).ID
 	now := time.Now().UTC()
 	add := func(source, name string, when time.Time) string {
-		return decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": name, "link": "https://example.test/" + name, "publishedAt": when.Format(time.RFC3339)}, 201)).ID
+		return testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": name, "link": "https://example.test/" + name, "publishedAt": when.Format(time.RFC3339)}, 201)).ID
 	}
 	a1 := add(a, "a1", now.Add(-time.Hour))
 	a2 := add(a, "a2", now.Add(-2*time.Hour))
@@ -899,7 +885,7 @@ func TestBalancedFeedRejectsLegacyCursor(t *testing.T) {
 	router := api.New(t)
 	legacy, err := cursor.Encode(map[string]any{"version": 1, "mode": "balanced", "position": map[string]any{"initial": time.Now().UTC(), "group": 0, "rank": 1, "sortAt": time.Now().UTC(), "id": uuid.New()}})
 	require.NoError(t, err)
-	require.Equal(t, "VALIDATION", decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?cursor="+url.QueryEscape(legacy), nil, 400)).Code)
+	require.Equal(t, "VALIDATION", testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/feed?cursor="+url.QueryEscape(legacy), nil, 400)).Code)
 }
 
 func TestBalancedFeedKeepsSnapshotAndTiesAcrossPages(t *testing.T) {
@@ -908,14 +894,14 @@ func TestBalancedFeedKeepsSnapshotAndTiesAcrossPages(t *testing.T) {
 	now := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
 	var ids []string
 	for i := 0; i < 3; i++ {
-		e := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Tied", "link": fmt.Sprintf("https://example.test/balanced-%d", i), "publishedAt": now}, 201))
+		e := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Tied", "link": fmt.Sprintf("https://example.test/balanced-%d", i), "publishedAt": now}, 201))
 		ids = append(ids, e.ID)
 	}
 	sort.Strings(ids)
 	first := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced&pageSize=1", nil, 200))
 	require.Equal(t, ids[:1], idsOf(first.Data))
 	testkit.Request(t, router, "GET", "/api/v1/feed?mode=newest&cursor="+url.QueryEscape(first.Meta.NextCursor), nil, 400)
-	later := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Later", "link": "https://example.test/later", "publishedAt": now}, 201))
+	later := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Later", "link": "https://example.test/later", "publishedAt": now}, 201))
 	cursor := first.Meta.NextCursor
 	var remaining []string
 	for cursor != "" {
@@ -933,7 +919,7 @@ func TestBalancedFeedExcludesEntriesRecordedAfterFirstPageUntilRefresh(t *testin
 	source := rssSource(t, router)
 	now := time.Now().UTC()
 	add := func(name string, published time.Time) string {
-		return decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": name, "link": "https://example.test/anchor-" + name, "publishedAt": published.Format(time.RFC3339)}, 201)).ID
+		return testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": name, "link": "https://example.test/anchor-" + name, "publishedAt": published.Format(time.RFC3339)}, 201)).ID
 	}
 	firstID := add("first", now.Add(-time.Hour))
 	secondID := add("second", now.Add(-2*time.Hour))
@@ -956,9 +942,9 @@ func TestBalancedFeedExcludesEntriesRecordedAfterFirstPageUntilRefresh(t *testin
 func TestBalancedFeedIncludesManualAndDeactivatedSourceAndUsesRecordedTime(t *testing.T) {
 	router := api.New(t)
 	source := rssSource(t, router)
-	old := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Old", "link": "https://example.test/old", "publishedAt": "2020-01-01T00:00:00Z"}, 201))
+	old := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": source, "title": "Old", "link": "https://example.test/old", "publishedAt": "2020-01-01T00:00:00Z"}, 201))
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+source+"/deactivate", nil, 200)
-	manual := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Manual", "link": "https://example.test/manual"}, 201))
+	manual := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Manual", "link": "https://example.test/manual"}, 201))
 	page := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/feed?mode=balanced", nil, 200))
 	require.Equal(t, []string{manual.ID, old.ID}, idsOf(page.Data))
 }

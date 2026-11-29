@@ -27,7 +27,7 @@ func TestStorageFailuresReturnAnInternalErrorWithoutLeakingDatabaseDetails(t *te
 
 	// Act: request the saved count while storage is unavailable.
 	response := testkit.Request(t, router, "GET", "/entries/saved-count", nil, 500)
-	failure := decodeFailure(t, response)
+	failure := testkit.DecodeFailure(t, response)
 
 	// Assert
 	require.Equal(t, "INTERNAL_SERVER_ERROR", failure.Code)

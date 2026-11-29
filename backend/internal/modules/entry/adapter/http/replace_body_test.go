@@ -12,13 +12,13 @@ func TestReplacingEntryBodyMakesRevisedMarkdownReadable(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	sourceID := createPushSource(t, router, "Reports")
-	created := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+	created := testkit.DecodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId": sourceID, "title": "Report", "description": "Short", "body": "# Original",
 		"link": "https://example.test/report",
 	}, 201))
 
 	// Act
-	updated := decodeSuccess[entry](t, testkit.Request(t, router, "PUT", "/api/v1/entries/"+created.Entry.ID+"/body", map[string]any{
+	updated := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "PUT", "/api/v1/entries/"+created.Entry.ID+"/body", map[string]any{
 		"body": "## Revised\n\nNew content.",
 	}, 200))
 
@@ -26,7 +26,7 @@ func TestReplacingEntryBodyMakesRevisedMarkdownReadable(t *testing.T) {
 	require.NotNil(t, updated.Body)
 	require.Equal(t, "## Revised\n\nNew content.", *updated.Body)
 
-	got := decodeSuccess[entry](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+created.Entry.ID, nil, 200))
+	got := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "GET", "/api/v1/entries/"+created.Entry.ID, nil, 200))
 	require.NotNil(t, got.Body)
 	require.Equal(t, "## Revised\n\nNew content.", *got.Body)
 }
@@ -35,7 +35,7 @@ func TestReplacingEntryBodyPreservesIdentityAndReaderState(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	sourceID := createPushSource(t, router, "Preserve")
-	created := decodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
+	created := testkit.DecodeSuccess[pushSubmitResult](t, testkit.Request(t, router, "POST", "/api/v1/entries/push", map[string]any{
 		"sourceId":    sourceID,
 		"title":       "Keep title",
 		"description": "Keep description",
@@ -43,13 +43,13 @@ func TestReplacingEntryBodyPreservesIdentityAndReaderState(t *testing.T) {
 		"body":        "# Before",
 	}, 201))
 
-	read := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/"+created.Entry.ID+"/read", nil, 200))
-	saved := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/"+created.Entry.ID+"/save", nil, 200))
+	read := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/"+created.Entry.ID+"/read", nil, 200))
+	saved := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/"+created.Entry.ID+"/save", nil, 200))
 	require.NotNil(t, read.ReadAt)
 	require.NotNil(t, saved.SavedAt)
 
 	// Act
-	updated := decodeSuccess[entry](t, testkit.Request(t, router, "PUT", "/api/v1/entries/"+created.Entry.ID+"/body", map[string]any{
+	updated := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "PUT", "/api/v1/entries/"+created.Entry.ID+"/body", map[string]any{
 		"body": "# After",
 	}, 200))
 
@@ -70,13 +70,13 @@ func TestReplacingEntryBodyWorksForAnySource(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	rssID := rssSource(t, router)
-	created := decodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]any{
+	created := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]any{
 		"sourceId": rssID, "title": "Fetched", "link": "https://example.test/fetched", "description": "From feed",
 	}, 201))
 	require.Nil(t, created.Body)
 
 	// Act
-	updated := decodeSuccess[entry](t, testkit.Request(t, router, "PUT", "/api/v1/entries/"+created.ID+"/body", map[string]any{
+	updated := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "PUT", "/api/v1/entries/"+created.ID+"/body", map[string]any{
 		"body": "# Added later",
 	}, 200))
 
@@ -94,7 +94,7 @@ func TestReplacingMissingEntryBodyIsRejected(t *testing.T) {
 	router := api.New(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "PUT", "/api/v1/entries/00000000-0000-4000-8000-000000000099/body", map[string]any{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PUT", "/api/v1/entries/00000000-0000-4000-8000-000000000099/body", map[string]any{
 		"body": "# Missing",
 	}, 404))
 
@@ -107,7 +107,7 @@ func TestReplacingEntryBodyRejectsInvalidEntryID(t *testing.T) {
 	router := api.New(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "PUT", "/api/v1/entries/not-a-uuid/body", map[string]any{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "PUT", "/api/v1/entries/not-a-uuid/body", map[string]any{
 		"body": "# Bad",
 	}, 400))
 

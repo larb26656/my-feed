@@ -28,21 +28,21 @@ type fetchJob struct {
 
 func createRSSSource(t *testing.T, router http.Handler, name, feedURL string) rssSource {
 	t.Helper()
-	return decodeSuccess[rssSource](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	return testkit.DecodeSuccess[rssSource](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": name, "type": "rss", "config": map[string]any{"url": feedURL},
 	}, 201))
 }
 
 func createPushSource(t *testing.T, router http.Handler, name string) rssSource {
 	t.Helper()
-	return decodeSuccess[rssSource](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	return testkit.DecodeSuccess[rssSource](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": name, "type": "push", "config": map[string]any{},
 	}, 201))
 }
 
 func createYouTubeSource(t *testing.T, router http.Handler, name, channelID string) rssSource {
 	t.Helper()
-	return decodeSuccess[rssSource](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+	return testkit.DecodeSuccess[rssSource](t, testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
 		"name": name, "type": "youtube", "config": map[string]any{"channelId": channelID},
 	}, 201))
 }
@@ -66,14 +66,14 @@ func TestCreatingManualFetchJobReturnsPendingJob(t *testing.T) {
 	finishPendingJobForSource(t, pool, subscription.ID)
 
 	// Act
-	created := decodeSuccess[fetchJob](t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": subscription.ID}, 201))
+	created := testkit.DecodeSuccess[fetchJob](t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": subscription.ID}, 201))
 
 	// Assert
 	require.NotEmpty(t, created.ID)
 	require.Equal(t, subscription.ID, created.SourceID)
 	require.Equal(t, "pending", created.Status)
 	require.Equal(t, 0, created.Attempt)
-	got := decodeSuccess[fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+created.ID, nil, 200))
+	got := testkit.DecodeSuccess[fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+created.ID, nil, 200))
 	require.Equal(t, created, got)
 }
 
@@ -83,7 +83,7 @@ func TestCreatingManualFetchJobRejectsMissingSource(t *testing.T) {
 	missing := uuid.NewString()
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": missing}, 404))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": missing}, 404))
 
 	// Assert
 	require.Equal(t, "NOT_FOUND", failure.Code)
@@ -96,7 +96,7 @@ func TestCreatingManualFetchJobRejectsDeactivatedSource(t *testing.T) {
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+subscription.ID+"/deactivate", nil, 200)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": subscription.ID}, 409))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": subscription.ID}, 409))
 
 	// Assert
 	require.Equal(t, "CONFLICT", failure.Code)
@@ -108,7 +108,7 @@ func TestCreatingManualFetchJobRejectsNonFetchableSource(t *testing.T) {
 	push := createPushSource(t, router, "Alerts")
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": push.ID}, 400))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": push.ID}, 400))
 
 	// Assert
 	require.Equal(t, "VALIDATION", failure.Code)
@@ -120,7 +120,7 @@ func TestCreatingManualFetchJobConflictsWhenUnfinishedJobExists(t *testing.T) {
 	subscription := createYouTubeSource(t, router, "Channel", "UC1234567890123456789012")
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": subscription.ID}, 409))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]string{"sourceId": subscription.ID}, 409))
 
 	// Assert
 	require.Equal(t, "CONFLICT", failure.Code)
@@ -131,7 +131,7 @@ func TestCreatingManualFetchJobRejectsMissingSourceID(t *testing.T) {
 	router := api.New(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]any{}, 400))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "POST", "/api/v1/fetch-jobs/", map[string]any{}, 400))
 
 	// Assert
 	require.Equal(t, "VALIDATION", failure.Code)
@@ -141,11 +141,11 @@ func TestGetFetchJobReturnsStoredJob(t *testing.T) {
 	// Arrange
 	router := api.New(t)
 	subscription := createYouTubeSource(t, router, "Channel", "UC1234567890123456789012")
-	jobs := decodeSuccess[[]fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?sourceId="+subscription.ID, nil, 200))
+	jobs := testkit.DecodeSuccess[[]fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?sourceId="+subscription.ID, nil, 200))
 	require.Len(t, jobs, 1)
 
 	// Act
-	got := decodeSuccess[fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+jobs[0].ID, nil, 200))
+	got := testkit.DecodeSuccess[fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+jobs[0].ID, nil, 200))
 
 	// Assert
 	require.Equal(t, jobs[0], got)
@@ -165,7 +165,7 @@ func TestGetFetchJobRejectsInvalidAndMissingIDs(t *testing.T) {
 			router := api.New(t)
 
 			// Act
-			failure := decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+scenario.id, nil, scenario.status))
+			failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/"+scenario.id, nil, scenario.status))
 
 			// Assert
 			require.Equal(t, scenario.code, failure.Code)
@@ -193,11 +193,11 @@ func TestListFetchJobsReturnsCursorPage(t *testing.T) {
 	require.False(t, seen[next.Data[0].ID])
 	seen[next.Data[0].ID] = true
 
-	bySource := decodeSuccess[[]fetchJob](t, testkit.Request(t, router, "GET", fmt.Sprintf("/api/v1/fetch-jobs/?sourceId=%s&status=pending", first.ID), nil, 200))
+	bySource := testkit.DecodeSuccess[[]fetchJob](t, testkit.Request(t, router, "GET", fmt.Sprintf("/api/v1/fetch-jobs/?sourceId=%s&status=pending", first.ID), nil, 200))
 	require.Len(t, bySource, 1)
 	require.Equal(t, first.ID, bySource[0].SourceID)
 
-	filteredSecond := decodeSuccess[[]fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?sourceId="+second.ID, nil, 200))
+	filteredSecond := testkit.DecodeSuccess[[]fetchJob](t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?sourceId="+second.ID, nil, 200))
 	require.Len(t, filteredSecond, 1)
 	require.Equal(t, second.ID, filteredSecond[0].SourceID)
 }
@@ -207,7 +207,7 @@ func TestListFetchJobsRejectsInvalidPageSize(t *testing.T) {
 	router := api.New(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?pageSize=many", nil, 400))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/fetch-jobs/?pageSize=many", nil, 400))
 
 	// Assert
 	require.Equal(t, "VALIDATION", failure.Code)
@@ -225,14 +225,4 @@ func decodeFetchJobPage(t *testing.T, response *httptest.ResponseRecorder) fetch
 	require.True(t, body.Success)
 	require.Positive(t, body.Meta.PageSize)
 	return body
-}
-
-func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
-	t.Helper()
-	return testkit.DecodeSuccess[T](t, response)
-}
-
-func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
-	t.Helper()
-	return testkit.DecodeFailure(t, response)
 }

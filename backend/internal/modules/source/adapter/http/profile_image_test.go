@@ -78,7 +78,7 @@ func TestProfileImageSupportsDeactivatedSourcesAndRejectsManualOrUnknown(t *test
 	}
 	// Act & Assert
 	require.Equal(t, 200, put(src.ID))
-	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	all := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	require.Equal(t, "manual", all[0].Type)
 	require.Equal(t, 409, put(all[0].ID))
 	require.Equal(t, 404, put(uuid.NewString()))
@@ -145,7 +145,7 @@ func TestRemoveProfileImageSupportsDeactivatedAndRejectsManualOrUnknown(t *testi
 	}
 	// Act & Assert
 	require.Equal(t, 200, remove(src.ID))
-	all := decodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	all := testkit.DecodeSuccess[[]source](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
 	require.Equal(t, "manual", all[0].Type)
 	require.Equal(t, 409, remove(all[0].ID))
 	require.Equal(t, 404, remove(uuid.NewString()))

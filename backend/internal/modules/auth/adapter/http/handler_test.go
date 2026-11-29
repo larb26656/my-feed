@@ -5,7 +5,6 @@ package http_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -23,7 +22,7 @@ func TestLoginReturnsBearerTokens(t *testing.T) {
 	router := newAuthRouter(t)
 
 	// Act
-	tokens := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+	tokens := testkit.DecodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
 		"username": "admin",
 		"password": "secret",
 	}, http.StatusOK))
@@ -40,7 +39,7 @@ func TestLoginRejectsInvalidCredentials(t *testing.T) {
 	router := newAuthRouter(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
 		"username": "admin",
 		"password": "wrong",
 	}, http.StatusUnauthorized))
@@ -54,7 +53,7 @@ func TestLoginRejectsMissingCredentials(t *testing.T) {
 	router := newAuthRouter(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
 		"username": "admin",
 	}, http.StatusBadRequest))
 
@@ -67,7 +66,7 @@ func TestLoginRejectsMalformedJSON(t *testing.T) {
 	router := newAuthRouter(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", "{", http.StatusBadRequest))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", "{", http.StatusBadRequest))
 
 	// Assert
 	require.Equal(t, "VALIDATION", failure.Code)
@@ -76,13 +75,13 @@ func TestLoginRejectsMalformedJSON(t *testing.T) {
 func TestRefreshRotatesTokens(t *testing.T) {
 	// Arrange
 	router := newAuthRouter(t)
-	first := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+	first := testkit.DecodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
 		"username": "admin",
 		"password": "secret",
 	}, http.StatusOK))
 
 	// Act
-	rotated := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+	rotated := testkit.DecodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
 		"refresh_token": first.RefreshToken,
 	}, http.StatusOK))
 
@@ -96,7 +95,7 @@ func TestRefreshRejectsInvalidToken(t *testing.T) {
 	router := newAuthRouter(t)
 
 	// Act
-	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
 		"refresh_token": "not-a-real-token",
 	}, http.StatusUnauthorized))
 
@@ -107,18 +106,18 @@ func TestRefreshRejectsInvalidToken(t *testing.T) {
 func TestLogoutThenRefreshIsUnauthorized(t *testing.T) {
 	// Arrange
 	router := newAuthRouter(t)
-	tokens := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
+	tokens := testkit.DecodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/login", map[string]string{
 		"username": "admin",
 		"password": "secret",
 	}, http.StatusOK))
-	rotated := decodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
+	rotated := testkit.DecodeSuccess[tokenData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", map[string]string{
 		"refresh_token": tokens.RefreshToken,
 	}, http.StatusOK))
 
 	// Act: logout
 	logoutBody := map[string]string{"refresh_token": rotated.RefreshToken}
-	decodeSuccess[logoutData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/logout", logoutBody, http.StatusOK))
-	failure := decodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", logoutBody, http.StatusUnauthorized))
+	testkit.DecodeSuccess[logoutData](t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/logout", logoutBody, http.StatusOK))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, http.MethodPost, "/api/v1/auth/refresh", logoutBody, http.StatusUnauthorized))
 
 	// Assert
 	require.Equal(t, domain.ErrInvalidRefresh.Code, failure.Code)
@@ -148,14 +147,4 @@ type tokenData struct {
 
 type logoutData struct {
 	OK bool `json:"ok"`
-}
-
-func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
-	t.Helper()
-	return testkit.DecodeSuccess[T](t, response)
-}
-
-func decodeFailure(t *testing.T, response *httptest.ResponseRecorder) httpx.ErrorBody {
-	t.Helper()
-	return testkit.DecodeFailure(t, response)
 }

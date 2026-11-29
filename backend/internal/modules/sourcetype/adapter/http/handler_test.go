@@ -1,7 +1,6 @@
 package http_test
 
 import (
-	"net/http/httptest"
 	"testing"
 
 	"github.com/larb26656/my-feed/backend/internal/testkit"
@@ -15,7 +14,7 @@ func TestReaderDiscoversBuiltInSourceTypes(t *testing.T) {
 	router := api.New(t)
 
 	// Act
-	page := decodeSuccess[struct {
+	page := testkit.DecodeSuccess[struct {
 		Types []struct {
 			Code   string         `json:"code"`
 			Label  string         `json:"label"`
@@ -46,7 +45,7 @@ func TestExtraSourceTypeDefinitionAppearsInCatalog(t *testing.T) {
 	router := api.NewWithDefinitions(t, t.TempDir(), definition)
 
 	// Act
-	page := decodeSuccess[struct {
+	page := testkit.DecodeSuccess[struct {
 		Types []struct {
 			Code string `json:"code"`
 		} `json:"types"`
@@ -61,9 +60,4 @@ func TestExtraSourceTypeDefinitionAppearsInCatalog(t *testing.T) {
 		}
 	}
 	require.True(t, foundCustom)
-}
-
-func decodeSuccess[T any](t *testing.T, response *httptest.ResponseRecorder) T {
-	t.Helper()
-	return testkit.DecodeSuccess[T](t, response)
 }
