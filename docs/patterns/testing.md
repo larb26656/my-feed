@@ -103,6 +103,44 @@ For coverage comparisons, instrument the same production packages before and aft
 
 Do not change production logic merely to satisfy tests; document discovered bugs separately.
 
+## Migration roadmap
+
+Local tickets (gitignored): `.scratch/backend-testing-standard/` on a developer machine. The checklist below is the portable handoff for any session.
+
+### Done (Phase 0–1)
+
+- This document updated as the single standard
+- `go.uber.org/mock` + generate for `entry/repository` and `source/api.EntryReader`
+- `entry/service` tests on gomock
+- Canonical fixtures: `internal/testkit/source`, `internal/testkit/entry`
+
+### Phase 2 — opportunistic (not whole-repo)
+
+Do one area at a time when touching code, or as a focused PR:
+
+1. **Fetch service unit → gomock** — shrink `fetch/service/service_test.go` mega-fakes; generate mocks for injected ports
+2. **Auth HTTP ↔ testkit** — align AAA/`testkit.Request`; use Bootstrap when middleware is required
+3. **Fetch + sourcetype HTTP** — contract + representative outcomes only (extend `testkit/api` if needed; no worker loops)
+4. **Auth sqlite Persistence** — constraints/round-trip with migrations + fixtures
+5. **Expand fixtures** — common seeds (e.g. deactivated Push); replace noisy raw SQL; consumer aliases must call canonical fixtures
+6. **Other service units → gomock** — after fetch; skip pass-through services already covered by HTTP
+
+### Phase 3 — deferred until pain
+
+- Split unit vs integration in CI / build tags when the suite is slow
+- Mandatory `-race` in CI when cost is acceptable
+- ADR only if a CI split is hard to reverse
+
+### Next-session prompt (copy/paste)
+
+```text
+Continue backend testing Phase 2 from docs/patterns/testing.md (Migration roadmap).
+Branch: docs/backend-testing-standard (or current PR branch).
+Pick one Phase 2 item, implement only that scope, follow the testing pattern,
+run go test for affected packages. Do not start Phase 3 unless suite pain is documented.
+Local tickets if present: .scratch/backend-testing-standard/issues/
+```
+
 ## Glossary alignment
 
 Use root `GLOSSARY.md` in scenario names and assertions (**Entry**, **Source**, **Feed** as the ranked Entry stream / `GET /api/v1/feed`, **Fetch Job**, **Saved**, …). Do not call an RSS document a Feed in product-language test titles.
