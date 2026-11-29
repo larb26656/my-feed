@@ -232,10 +232,10 @@ func TestBalancedFeedCursorWalkMatchesFullList(t *testing.T) {
 	createBalancedEntry(t, repo, source.ID, "boundary", &boundary, created)
 	older := boundary.Add(-time.Second)
 	createBalancedEntry(t, repo, source.ID, "older", &older, created)
-
-	// Act
 	all, err := repo.ListBalanced(context.Background(), initial, nil, 100)
 	require.NoError(t, err)
+
+	// Act
 	var paged []uuid.UUID
 	var after *repository.BalancedFeedCursor
 	for {
