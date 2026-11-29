@@ -39,6 +39,7 @@ Reach the matching doc when changing that layer:
 - Gin handlers, DTOs, `apperr` → HTTP: `docs/patterns/http.md`
 - Shared `platform` kernel: `docs/patterns/platform.md`
 - Tests, AAA, HTTP integration vs unit seams: `docs/patterns/testing.md`
+  - For quick test placement, use `Test layers` + `Scenario ownership` tables in that doc before adding a new test file.
 
 ## Domain language
 

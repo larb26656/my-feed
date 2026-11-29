@@ -37,6 +37,8 @@ jobs:
         run: make backend:fmt-check
       - name: Backend lint
         run: make backend:lint
+      - name: Backend test conventions
+        run: make backend:check-test-conventions
       - name: Backend architecture check
         run: make backend:check-arch
       - name: Frontend tests

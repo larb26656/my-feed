@@ -360,21 +360,3 @@ func requireObtainCalls(t *testing.T, rec *obtainRecorder, want int) {
 	defer rec.mu.Unlock()
 	require.Equal(t, want, rec.calls)
 }
-
-// linkIngest is a narrow ingest stub for provider integration tests (real Source + Obtainer).
-type linkIngest struct {
-	mu            sync.Mutex
-	createdByLink map[string]bool
-	calls         []ingestCall
-}
-
-func (f *linkIngest) IngestEntry(_ context.Context, in entryapi.IngestEntryInput) (*entryapi.IngestEntryResult, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.calls = append(f.calls, ingestCall{sourceID: in.SourceID, item: in})
-	created, ok := f.createdByLink[in.Link]
-	if !ok {
-		created = true
-	}
-	return &entryapi.IngestEntryResult{Created: created}, nil
-}

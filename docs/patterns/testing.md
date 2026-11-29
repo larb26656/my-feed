@@ -88,6 +88,8 @@ Integration tests (Persistence and HTTP) should read like business scenarios. Pu
 
 - **Canonical fixtures** live under `internal/testkit/<module>/` (e.g. `testkit/source`, `testkit/entry`) and create data the owning module’s way (domain + sqlite adapter / service APIs as appropriate). Use them from MCP integration tests when seeding Sources/Entries for Arrange.
 - **Consumer aliases** live with the consuming tests (or a thin consumer helper) and call the canonical fixture — e.g. Fetch may expose `ReadyToFetchRSS(...)` that delegates to `testkit/source`, never a second Source seeder.
+- Name files that create reusable Arrange data as `fixture.go` under `internal/testkit/<module>/`, or `*_fixture_test.go` when they are package-local test-only fixtures.
+- Do not label generic stubs/wiring as fixtures. Name those files by role (`*_harness_test.go`, `*_helpers_test.go`, `*_stub_test.go`) when they primarily provide mocks, in-memory stores, or orchestration wiring.
 - Shared infrastructure stays in `internal/testkit` (`NewDatabase`, `Request`, `Decode`, `api.New`, `mcp.Connect`).
 - Testkit helpers must **not** hide important business actions or assertions — keep those visible in the test body.
 - Same-package adapter tests (`package sqlite`) must not import that module’s own `testkit/<module>` fixture if the fixture imports the same adapter — that is an import cycle. Compose the **other** module’s canonical fixture instead (e.g. entry sqlite tests use `testkit/source`) or use an external `package sqlite_test`.

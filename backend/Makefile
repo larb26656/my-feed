@@ -1,4 +1,4 @@
-.PHONY: help backend build test test-unit test-integration test-all check-arch fmt fmt-check lint tidy up down migrate migrate-status migrate-down
+.PHONY: help backend build test test-unit test-integration test-all check-test-conventions check-arch fmt fmt-check lint tidy up down migrate migrate-status migrate-down
 
 GOFUMPT := go run mvdan.cc/gofumpt@v0.9.2
 
@@ -14,6 +14,7 @@ help:
 	@echo "make test-unit       - run unit/default tests"
 	@echo "make test-integration - run tests with integration tag (includes unit)"
 	@echo "make test-all        - run unit then tagged integration suite"
+	@echo "make check-test-conventions - enforce backend test naming/tag rules"
 	@echo "make check-arch      - verify Go module and layer dependencies"
 	@echo "make fmt             - format backend Go code"
 	@echo "make fmt-check       - check backend Go formatting"
@@ -52,6 +53,9 @@ test-integration:
 	go test -tags=integration ./...
 
 test-all: test-unit test-integration
+
+check-test-conventions:
+	./scripts/check-test-conventions.sh
 
 check-arch:
 	GOTOOLCHAIN=$$(go env GOVERSION) go run github.com/MouXiaoJun/gomodulith/cmd/gomodulith@v0.7.1 verify --no-cache ./internal/modules/...

@@ -25,3 +25,8 @@ When defining or wrapping typed backend errors, see the [application error patte
 ### Backend testing
 
 When writing or changing backend tests, follow the [testing pattern](docs/patterns/testing.md).
+Use the `Test layers` and `Scenario ownership` tables there first to decide where a test belongs before creating files.
+
+### Git hooks
+
+This repository uses `lefthook.yml` for local git hooks. When adding or changing hook automation, update Lefthook jobs instead of introducing `.pre-commit-config.yaml`.
