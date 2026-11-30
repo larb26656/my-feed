@@ -1,20 +1,20 @@
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { EmptyState } from "#/components/EmptyState";
 import { ErrorState } from "#/components/ErrorState";
 import { AppBar, AppBarButton } from "#/components/layout/AppBar";
-import { Button, buttonVariants } from "#/components/ui/button";
+import { Button } from "#/components/ui/button";
 import { Skeleton } from "#/components/ui/skeleton";
 import { useEntry } from "#/hooks/queries";
 import { useBackNavigation } from "#/hooks/useBackNavigation";
 import { isApiError } from "#/lib/api";
+import { EntryActions } from "./EntryActions";
 import { MarkdownBody } from "./MarkdownBody";
 import type { Entry } from "./types";
 
 export function EntryReaderPage({ entryId }: { entryId: string }) {
 	const query = useEntry(entryId);
 	const goBack = useBackNavigation("/");
-	const link = query.data?.link || null;
 
 	return (
 		<div className="min-h-dvh bg-background text-foreground max-md:-mb-[calc(6rem+env(safe-area-inset-bottom,0px))] max-md:pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
@@ -30,24 +30,7 @@ export function EntryReaderPage({ entryId }: { entryId: string }) {
 						<ArrowLeft />
 					</AppBarButton>
 				}
-				right={
-					link ? (
-						<a
-							href={link}
-							target="_blank"
-							rel="noreferrer"
-							aria-label="Open original"
-							title="Open original"
-							className={buttonVariants({
-								variant: "ghost",
-								size: "icon",
-								className: "size-11 md:size-9",
-							})}
-						>
-							<ExternalLink />
-						</a>
-					) : null
-				}
+				right={query.data ? <EntryActions entry={query.data} /> : null}
 			/>
 			<article className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 md:py-10">
 				<ReaderBody query={query} />

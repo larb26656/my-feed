@@ -11,8 +11,10 @@ import {
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { Toaster } from "#/components/ui/toaster";
 import { failJson, okJson } from "#/lib/api/test-helpers";
 import { EntryReaderPage } from "./EntryReaderPage";
+import { entryCopyMarkdown } from "./entryMarkdown";
 import { FeedItem } from "./FeedItem";
 import type { Entry } from "./types";
 
@@ -44,6 +46,24 @@ function renderAt(path: string) {
 			if (url.includes("/entries/entry-1")) return okJson(entry);
 			if (url.includes("/entries/linkless")) {
 				return okJson({ ...entry, id: "linkless", link: null });
+			}
+			if (url.includes("/entries/nobody")) {
+				return okJson({
+					...entry,
+					id: "nobody",
+					body: null,
+					description: "",
+				});
+			}
+			if (url.includes("/entries/summary")) {
+				return okJson({
+					...entry,
+					id: "summary",
+					title: "Notes",
+					body: null,
+					description:
+						'<p>See <a href="https://example.test/docs">docs</a>.</p>',
+				});
 			}
 			return okJson([]);
 		}),
@@ -78,6 +98,7 @@ function renderAt(path: string) {
 	render(
 		<QueryClientProvider client={client}>
 			<RouterProvider router={router} />
+			<Toaster />
 		</QueryClientProvider>,
 	);
 	return router;
@@ -96,11 +117,7 @@ test("opens the Entry reader from a feed list and returns back", async () => {
 		await screen.findByRole("heading", { level: 1, name: "Hello" }),
 	).toBeTruthy();
 	expect(screen.getByRole("heading", { name: entry.title })).toBeTruthy();
-	const original = screen.getByRole("link", { name: "Open original" });
-	expect(original.getAttribute("href")).toBe(entry.link);
-	expect(original.getAttribute("target")).toBe("_blank");
-	expect(original.getAttribute("rel")).toContain("noreferrer");
-	expect(original.getAttribute("title")).toBe("Open original");
+	expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
 	expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
 	const header = document.querySelector("header");
 	expect(header?.className).toContain("sticky");
@@ -119,24 +136,123 @@ test("loads an Entry from its address and falls back to the feed", async () => {
 		"href",
 		"https://example.test/docs",
 	);
-	expect(
-		screen.getByRole("link", { name: "Open original" }).getAttribute("href"),
-	).toBe(entry.link);
+	expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
 
 	await user.click(screen.getByRole("button", { name: "Go back" }));
 	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
 });
 
-test("hides Open original when the Entry has no link", async () => {
+test("disables URL actions when the Entry has no link", async () => {
+	const user = userEvent.setup();
 	renderAt("/entries/linkless");
+	await user.click(await screen.findByRole("button", { name: "More actions" }));
 	expect(
-		await screen.findByRole("heading", { level: 1, name: "Hello" }),
-	).toBeTruthy();
-	expect(screen.queryByRole("link", { name: "Open original" })).toBeNull();
+		await screen.findByRole("menuitem", { name: "Open original" }),
+	).toHaveProperty("ariaDisabled", "true");
+	expect(screen.getByRole("menuitem", { name: "Copy URL" })).toHaveProperty(
+		"ariaDisabled",
+		"true",
+	);
+	expect(
+		screen
+			.getByRole("menuitem", { name: "Copy body" })
+			.getAttribute("aria-disabled"),
+	).not.toBe("true");
+});
+
+test("disables Copy body when the Entry has no body", async () => {
+	const user = userEvent.setup();
+	renderAt("/entries/nobody");
+	await user.click(await screen.findByRole("button", { name: "More actions" }));
+	expect(
+		await screen.findByRole("menuitem", { name: "Copy body" }),
+	).toHaveProperty("ariaDisabled", "true");
+	expect(
+		screen
+			.getByRole("menuitem", { name: "Open original" })
+			.getAttribute("aria-disabled"),
+	).not.toBe("true");
 });
 
 test("shows a not-found state when the Entry is missing", async () => {
 	renderAt("/entries/missing");
 	expect(await screen.findByText("Entry not found")).toBeTruthy();
-	expect(screen.queryByRole("link", { name: "Open original" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+});
+
+function mockClipboard(writeText: ReturnType<typeof vi.fn>) {
+	Object.defineProperty(navigator, "clipboard", {
+		configurable: true,
+		value: { writeText },
+	});
+}
+
+test("opens the original URL in a new tab", async () => {
+	const user = userEvent.setup();
+	const open = vi.spyOn(window, "open").mockImplementation(() => null);
+	renderAt("/entries/entry-1");
+	await user.click(await screen.findByRole("button", { name: "More actions" }));
+	await user.click(
+		await screen.findByRole("menuitem", { name: "Open original" }),
+	);
+	expect(open).toHaveBeenCalledWith(
+		entry.link,
+		"_blank",
+		"noopener,noreferrer",
+	);
+	open.mockRestore();
+});
+
+test("copies the original URL", async () => {
+	const user = userEvent.setup();
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	mockClipboard(writeText);
+	renderAt("/entries/entry-1");
+	await user.click(await screen.findByRole("button", { name: "More actions" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Copy URL" }));
+	await waitFor(() => expect(writeText).toHaveBeenCalledWith(entry.link));
+	expect(await screen.findByText("Copied URL")).toBeTruthy();
+});
+
+test("copies the Entry body as Markdown", async () => {
+	const user = userEvent.setup();
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	mockClipboard(writeText);
+	renderAt("/entries/entry-1");
+	await user.click(await screen.findByRole("button", { name: "More actions" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Copy body" }));
+	await waitFor(() =>
+		expect(writeText).toHaveBeenCalledWith(entryCopyMarkdown(entry)),
+	);
+	expect(await screen.findByText("Copied as Markdown")).toBeTruthy();
+});
+
+test("copies rendered content as Markdown when the Entry has no stored body", async () => {
+	const user = userEvent.setup();
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	Object.defineProperty(navigator, "clipboard", {
+		configurable: true,
+		value: { writeText },
+	});
+	renderAt("/entries/summary");
+	await user.click(await screen.findByRole("button", { name: "More actions" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Copy body" }));
+	await waitFor(() =>
+		expect(writeText).toHaveBeenCalledWith(
+			"# Notes\n\nhttps://en.wikipedia.org/wiki/Rubber_duck_debugging\n\nSee [docs](https://example.test/docs).",
+		),
+	);
+});
+
+test("reports a clipboard failure without losing the page", async () => {
+	const user = userEvent.setup();
+	Object.defineProperty(navigator, "clipboard", {
+		configurable: true,
+		value: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+	});
+	renderAt("/entries/entry-1");
+	await user.click(await screen.findByRole("button", { name: "More actions" }));
+	await user.click(await screen.findByRole("menuitem", { name: "Copy URL" }));
+	expect(await screen.findByText("Could not copy URL")).toBeTruthy();
+	expect(screen.getByRole("heading", { name: entry.title })).toBeTruthy();
 });
