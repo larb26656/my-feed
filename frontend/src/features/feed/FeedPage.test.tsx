@@ -119,7 +119,7 @@ test("shows the feed of a deactivated source", async () => {
 	);
 });
 
-test("loads the persisted Saved count endpoint and refreshes it after confirmed save and unsave", async () => {
+test("saves and unsaves entries without requesting a Saved count", async () => {
 	let saved = false;
 	let read = false;
 	let countRequests = 0;
@@ -159,12 +159,9 @@ test("loads the persisted Saved count endpoint and refreshes it after confirmed 
 		}),
 	);
 	function Navigation() {
-		const { sources, savedCount } = useFeedState();
+		const { sources } = useFeedState();
 		return (
-			<div>
-				Navigation: {sources.map((source) => source.name).join(", ")} / Saved:{" "}
-				{savedCount}
-			</div>
+			<div>Navigation: {sources.map((source) => source.name).join(", ")}</div>
 		);
 	}
 	const client = new QueryClient({
@@ -178,49 +175,21 @@ test("loads the persisted Saved count endpoint and refreshes it after confirmed 
 			</FeedProvider>
 		</QueryClientProvider>,
 	);
-	await screen.findByText("Navigation: Active / Saved: 0");
+	await screen.findByText("Navigation: Active");
 	const user = userEvent.setup();
 	await user.click(
 		await screen.findByRole("button", { name: "Mark An Entry as read" }),
 	);
 	await screen.findByRole("button", { name: "Mark An Entry as unread" });
 	await user.click(screen.getByRole("button", { name: "Save An Entry" }));
-	await screen.findByText("Navigation: Active / Saved: 1");
-	await waitFor(() => expect(countRequests).toBe(2));
+	await screen.findByRole("button", { name: "Remove An Entry from Saved" });
 	await user.click(
 		screen.getByRole("button", { name: "Remove An Entry from Saved" }),
 	);
-	await screen.findByText("Navigation: Active / Saved: 0");
-	await waitFor(() => expect(countRequests).toBe(3));
-});
 
-test("announces when the persisted Saved count cannot load", async () => {
-	vi.stubGlobal(
-		"fetch",
-		vi.fn(async (url: string) => {
-			if (url.endsWith("/sources/pins"))
-				return okJson({ sources: [], revision: 0 });
-			if (url.includes("/sources/")) return okJson([]);
-			return failJson(503, { message: "unavailable" });
-		}),
-	);
-	function Navigation() {
-		const { savedCountError } = useFeedState();
-		return savedCountError ? <p role="alert">Saved count unavailable</p> : null;
-	}
-	const client = new QueryClient({
-		defaultOptions: { queries: { retry: false } },
-	});
-	render(
-		<QueryClientProvider client={client}>
-			<FeedProvider>
-				<Navigation />
-			</FeedProvider>
-		</QueryClientProvider>,
-	);
-	expect((await screen.findByRole("alert")).textContent).toBe(
-		"Saved count unavailable",
-	);
+	await screen.findByText("Navigation: Active");
+	await screen.findByRole("button", { name: "Save An Entry" });
+	expect(countRequests).toBe(0);
 });
 
 test("keeps Saved entries in saved-time order from the API", async () => {

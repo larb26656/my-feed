@@ -17,8 +17,6 @@ const feedState = vi.hoisted(() => ({
 		image?: string;
 		active: boolean;
 	}>,
-	savedCount: 0 as number | undefined,
-	savedCountError: false,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -75,8 +73,6 @@ afterEach(() => {
 	cleanup();
 	vi.unstubAllGlobals();
 	feedState.sources = [];
-	feedState.savedCount = 0;
-	feedState.savedCountError = false;
 });
 
 test("puts Manage Sources in the main menu and lists pinned sources", async () => {

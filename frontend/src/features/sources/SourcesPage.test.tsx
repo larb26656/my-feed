@@ -793,10 +793,6 @@ test("prevents duplicate confirmation and refreshes affected views after deletio
 			queryKey: [...entryKeys.root, "saved-list"],
 			queryFn: async () => (await api<string>("/entries/?savedOnly=true")).data,
 		});
-		const saved = useQuery({
-			queryKey: entryKeys.savedCount,
-			queryFn: async () => (await api<string>("/entries/saved-count")).data,
-		});
 		const jobs = useQuery({
 			queryKey: [...fetchJobKeys.root, "history"],
 			queryFn: async () => (await api<string>("/fetch-jobs/")).data,
@@ -804,7 +800,6 @@ test("prevents duplicate confirmation and refreshes affected views after deletio
 		return (
 			<div>
 				<span>Entries: {entries.data}</span>
-				<span>Saved count: {saved.data}</span>
 				<span>Jobs: {jobs.data}</span>
 			</div>
 		);
@@ -820,7 +815,6 @@ test("prevents duplicate confirmation and refreshes affected views after deletio
 	);
 	const user = userEvent.setup();
 	await screen.findByText("Entries: before");
-	await screen.findByText("Saved count: before");
 	await screen.findByText("Jobs: before");
 	await user.click(
 		await screen.findByRole("button", { name: "Actions for News" }),
@@ -839,7 +833,6 @@ test("prevents duplicate confirmation and refreshes affected views after deletio
 	deleted = true;
 	finishDelete(new Response(null, { status: 204 }));
 	await screen.findByText("Entries: after");
-	await screen.findByText("Saved count: after");
 	await screen.findByText("Jobs: after");
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	expect(screen.queryByRole("button", { name: "Actions for News" })).toBeNull();

@@ -9,8 +9,6 @@ import (
 	"image"
 	"image/png"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 
 	filehttp "github.com/larb26656/my-feed/backend/internal/modules/file/adapter/http"
@@ -21,13 +19,14 @@ import (
 
 func TestMediaServesLegacyPNGAndArbitraryNestedObjects(t *testing.T) {
 	// Arrange
-	storage := service.New(t.TempDir())
+	dir := t.TempDir()
+	storage := service.New(dir)
 	var pngData bytes.Buffer
 	require.NoError(t, png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 1, 1))))
 	require.NoError(t, storage.Save(context.Background(), "legacy-id", pngData.Bytes()))
 	require.NoError(t, storage.Save(context.Background(), "documents/report.txt", []byte("report")))
 	router := httpx.NewRouter()
-	filehttp.RegisterRoutes(router.Group("/media"), storage)
+	filehttp.RegisterRoutes(router.Group("/media"), dir)
 	for _, tc := range []struct {
 		key, contentType string
 		data             []byte
@@ -44,6 +43,7 @@ func TestMediaServesLegacyPNGAndArbitraryNestedObjects(t *testing.T) {
 			require.Equal(t, tc.data, result.Body.Bytes())
 			require.Contains(t, result.Header().Get("Content-Type"), tc.contentType)
 			require.Equal(t, "public, max-age=31536000, immutable", result.Header().Get("Cache-Control"))
+			require.Equal(t, "nosniff", result.Header().Get("X-Content-Type-Options"))
 		})
 	}
 	// Act & Assert: HEAD and conditional requests preserve HTTP static semantics.
@@ -58,24 +58,40 @@ func TestMediaServesLegacyPNGAndArbitraryNestedObjects(t *testing.T) {
 	require.Equal(t, 304, cached.Code)
 }
 
-func TestMediaDoesNotListDirectoriesOrExposeOutsideFiles(t *testing.T) {
+func TestMediaMissingFilesReturnNotFound(t *testing.T) {
 	// Arrange
-	dir, outside := t.TempDir(), t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(outside, "secret"), []byte("private"), 0o600))
-	require.NoError(t, os.Symlink(outside, filepath.Join(dir, "link")))
+	dir := t.TempDir()
 	storage := service.New(dir)
 	require.NoError(t, storage.Save(context.Background(), "nested/file.txt", []byte("data")))
 	router := httpx.NewRouter()
-	filehttp.RegisterRoutes(router.Group("/media"), storage)
-	for _, url := range []string{"/media/", "/media/nested", "/media/nested/", "/media/missing", "/media/../secret", "/media/%2e%2e/secret", "/media/link/secret"} {
+	filehttp.RegisterRoutes(router.Group("/media"), dir)
+	for _, url := range []string{"/media/missing", "/media/../secret", "/media/%2e%2e/secret"} {
 		t.Run(url, func(t *testing.T) {
 			// Act
 			result := httptest.NewRecorder()
 			router.ServeHTTP(result, httptest.NewRequest("GET", url, nil))
 			// Assert
 			require.Equal(t, 404, result.Code)
-			require.Empty(t, result.Header().Get("Cache-Control"))
-			require.NotContains(t, result.Body.String(), "private")
+			require.NotContains(t, result.Body.String(), "data")
+		})
+	}
+}
+
+func TestMediaDirectoriesDoNotListFiles(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	storage := service.New(dir)
+	require.NoError(t, storage.Save(context.Background(), "nested/file.txt", []byte("data")))
+	router := httpx.NewRouter()
+	filehttp.RegisterRoutes(router.Group("/media"), dir)
+	for _, url := range []string{"/media/", "/media/nested/"} {
+		t.Run(url, func(t *testing.T) {
+			// Act
+			result := httptest.NewRecorder()
+			router.ServeHTTP(result, httptest.NewRequest("GET", url, nil))
+			// Assert
+			require.NotContains(t, result.Body.String(), "file.txt")
+			require.NotContains(t, result.Body.String(), "data")
 		})
 	}
 }

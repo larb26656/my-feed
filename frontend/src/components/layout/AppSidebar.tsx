@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Button, buttonVariants } from "#/components/ui/button";
-import { useFeedState } from "#/features/feed/FeedState";
 import { PinnedSources } from "./PinnedSources";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -59,7 +58,6 @@ export function AppSidebar({
 	onToggle?: () => void;
 	onClose?: () => void;
 }) {
-	const { savedCount, savedCountError } = useFeedState();
 	const path = useRouterState({ select: (state) => state.location.pathname });
 	return (
 		<aside
@@ -151,20 +149,6 @@ export function AppSidebar({
 				<NavItem onClick={onClose} to="/saved" active={path === "/saved"}>
 					<Bookmark data-icon="inline-start" />
 					<span className={collapsed ? "sr-only" : ""}>Saved</span>
-					{!collapsed &&
-						(savedCountError ? (
-							<span
-								className="ml-auto"
-								role="alert"
-								aria-label="Could not load saved count"
-							>
-								!
-							</span>
-						) : (
-							savedCount !== undefined && (
-								<span className="ml-auto">{savedCount}</span>
-							)
-						))}
 				</NavItem>
 				<NavItem
 					onClick={onClose}
