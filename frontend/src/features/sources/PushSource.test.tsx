@@ -6,7 +6,11 @@ import type { ComponentProps } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { okJson } from "#/lib/api/test-helpers";
 import { SourcesPage } from "./SourcesPage";
-import { sourceTypesResponse, withSourceTypes } from "./sourceTypesTestFixture";
+import {
+	chooseSourceType,
+	sourceTypesResponse,
+	withSourceTypes,
+} from "./sourceTypesTestFixture";
 
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({
@@ -116,7 +120,7 @@ test("creates a Push Source without Test fetch and empty config", async () => {
 	renderPage();
 	const user = userEvent.setup();
 	await user.click(await screen.findByRole("button", { name: "Add Source" }));
-	await user.click(screen.getByRole("radio", { name: "Push" }));
+	await chooseSourceType(user, "Push");
 	expect(screen.queryByRole("button", { name: "Test fetch" })).toBeNull();
 	expect(screen.getByLabelText("Choose image")).toBeTruthy();
 	await user.type(screen.getByLabelText("Source name"), "Daily news");
