@@ -1,9 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Source } from "#/features/feed/types";
+import type { Source } from "#/lib/api";
 import { api } from "#/lib/api";
+import type { components } from "#/lib/api/schema";
 import { sourceKeys } from "#/lib/query-keys";
 
-export type SourcePins = { sources: Source[]; revision: number };
+/** Narrow Source fields consistently with the existing API model. */
+export type SourcePins = Omit<
+	Required<
+		components["schemas"]["internal_modules_source_adapter_http.pinsResponse"]
+	>,
+	"sources"
+> & { sources: Source[] };
+
+type ReplaceSourcePins =
+	components["schemas"]["internal_modules_source_adapter_http.replacePinsRequest"];
 export const sourcePinsKey = [...sourceKeys.all, "pins"] as const;
 export function useSourcePins() {
 	return useQuery({
@@ -14,7 +24,7 @@ export function useSourcePins() {
 export function useReplaceSourcePins() {
 	const client = useQueryClient();
 	return useMutation({
-		mutationFn: async (draft: { sourceIds: string[]; revision: number }) =>
+		mutationFn: async (draft: ReplaceSourcePins) =>
 			(
 				await api<SourcePins>("/sources/pins", {
 					method: "PUT",
