@@ -12,7 +12,6 @@ import { SourceTypeBadge } from "#/components/SourceTypeBadge";
 import { Button } from "#/components/ui/button";
 import { formatDate } from "#/lib/date";
 import { cn } from "#/lib/utils";
-import { EntryReaderDialog } from "./EntryReaderDialog";
 import { RichDescription } from "./RichDescription";
 import type { Entry, Source } from "./types";
 
@@ -40,7 +39,6 @@ export function FeedItem(props: Props) {
 	const [copied, setCopied] = useState(false);
 	const [expanded, setExpanded] = useState(false);
 	const [overflowing, setOverflowing] = useState(false);
-	const [readerOpen, setReaderOpen] = useState(false);
 	const read = !preview && !!(entry as Entry).readAt;
 	const saved = !preview && !!(entry as Entry).savedAt;
 	const date =
@@ -60,13 +58,13 @@ export function FeedItem(props: Props) {
 	};
 	const titleClassName = "hover:underline";
 	const titleNode = body ? (
-		<button
-			type="button"
-			onClick={() => setReaderOpen(true)}
+		<Link
+			to="/entries/$entryId"
+			params={{ entryId: (entry as Entry).id }}
 			className={cn(titleClassName, "text-left")}
 		>
 			{entry.title}
-		</button>
+		</Link>
 	) : entry.link ? (
 		<a
 			href={entry.link}
@@ -81,9 +79,9 @@ export function FeedItem(props: Props) {
 	);
 	const thumbnailNode = entry.thumbnail ? (
 		body ? (
-			<button
-				type="button"
-				onClick={() => setReaderOpen(true)}
+			<Link
+				to="/entries/$entryId"
+				params={{ entryId: (entry as Entry).id }}
 				aria-label={`Read ${entry.title}`}
 				className="block w-full shrink-0 overflow-hidden rounded-xl sm:w-44 lg:w-52"
 			>
@@ -92,7 +90,7 @@ export function FeedItem(props: Props) {
 					alt=""
 					className="aspect-video w-full object-cover"
 				/>
-			</button>
+			</Link>
 		) : entry.link ? (
 			<a
 				href={entry.link}
@@ -265,15 +263,6 @@ export function FeedItem(props: Props) {
 					)}
 				</div>
 			</div>
-			{body ? (
-				<EntryReaderDialog
-					open={readerOpen}
-					onOpenChange={setReaderOpen}
-					title={entry.title}
-					body={body}
-					link={entry.link}
-				/>
-			) : null}
 		</article>
 	);
 }
