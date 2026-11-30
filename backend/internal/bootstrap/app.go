@@ -138,7 +138,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	})
 
 	r := httpx.NewRouter()
-	filehttp.RegisterRoutes(r.Group("/media"), files)
+	filehttp.RegisterRoutes(r.Group("/media"), cfg.UploadsDir)
 	httpx.ServeWeb(r, cfg.WebRoot)
 	apidocs.Register(r)
 
