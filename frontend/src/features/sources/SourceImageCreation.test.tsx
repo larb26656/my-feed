@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { failJson, okJson } from "#/lib/api/test-helpers";
 import { SourceDialog } from "./SourceDialog";
-import { withSourceTypes } from "./sourceTypesTestFixture";
+import { chooseSourceType, withSourceTypes } from "./sourceTypesTestFixture";
 
 vi.mock("react-easy-crop", () => ({
 	default: ({
@@ -75,7 +75,7 @@ test.each([
 	);
 	await user.type(screen.getByLabelText("Source name"), "News");
 	if (type === "youtube") {
-		await user.click(screen.getByRole("radio", { name: "YouTube" }));
+		await chooseSourceType(user, "YouTube");
 		await user.type(
 			screen.getByLabelText("YouTube channel ID or URL"),
 			"UC1234567890123456789012",

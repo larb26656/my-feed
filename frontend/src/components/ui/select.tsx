@@ -76,11 +76,21 @@ function SelectContent({
 	align = "center",
 	alignOffset = 0,
 	alignItemWithTrigger = true,
+	positionMethod,
+	collisionBoundary,
+	collisionPadding,
 	...props
 }: SelectPrimitive.Popup.Props &
 	Pick<
 		SelectPrimitive.Positioner.Props,
-		"align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
+		| "align"
+		| "alignOffset"
+		| "side"
+		| "sideOffset"
+		| "alignItemWithTrigger"
+		| "positionMethod"
+		| "collisionBoundary"
+		| "collisionPadding"
 	>) {
 	return (
 		<SelectPrimitive.Portal>
@@ -90,6 +100,9 @@ function SelectContent({
 				align={align}
 				alignOffset={alignOffset}
 				alignItemWithTrigger={alignItemWithTrigger}
+				positionMethod={positionMethod}
+				collisionBoundary={collisionBoundary}
+				collisionPadding={collisionPadding}
 				className="isolate z-50"
 			>
 				<SelectPrimitive.Popup

@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { okJson } from "#/lib/api/test-helpers";
 import customSchema from "../../../../testdata/source-custom-schema.json";
 import { SourceDialog } from "./SourceDialog";
+import { chooseSourceType } from "./sourceTypesTestFixture";
 
 afterEach(() => {
 	cleanup();
@@ -162,13 +163,13 @@ test("switching types resets field values and errors and applies defaults", asyn
 	await user.type(await screen.findByLabelText("First field"), "bad");
 	await user.click(screen.getByRole("button", { name: "Test fetch" }));
 	expect(await screen.findByText("Please enter a valid value")).toBeTruthy();
-	await user.click(screen.getByRole("radio", { name: "Second" }));
+	await chooseSourceType(user, "second");
 	expect(screen.queryByText("Please enter a valid value")).toBeNull();
 	expect(screen.getByLabelText("Second field")).toHaveProperty(
 		"value",
 		"ok-default",
 	);
-	await user.click(screen.getByRole("radio", { name: "First" }));
+	await chooseSourceType(user, "first");
 	expect(screen.getByLabelText("First field")).toHaveProperty("value", "");
 });
 
@@ -222,6 +223,7 @@ test("edits the stored config using discovered fields", async () => {
 	const user = userEvent.setup();
 	const field = await screen.findByLabelText("Channel ID");
 	expect((field as HTMLInputElement).value).toBe("old");
+	expect(screen.queryByRole("combobox", { name: "Source type" })).toBeNull();
 	await user.clear(field);
 	await user.type(field, "new");
 	await user.click(screen.getByRole("button", { name: "Save source" }));
