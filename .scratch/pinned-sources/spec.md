@@ -1,6 +1,6 @@
 # Pinned Sources
 
-Status: Approved for implementation and pull request by the reader.
+Status: Implemented; tickets resolved and reviews passed. Pull request: https://github.com/larb26656/my-feed/pull/28
 
 ## Purpose
 
