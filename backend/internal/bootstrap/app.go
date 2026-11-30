@@ -79,7 +79,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	}
 
 	sourceRepo := sourcesqlite.NewRepository(pool)
-	sourceService := sourcesvc.New(sourceRepo)
+	sourceService := sourcesvc.New(sourceRepo, pool)
 	files := filestorage.New(cfg.UploadsDir)
 	sourceService.SetFileStorage(files)
 
