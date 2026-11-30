@@ -58,6 +58,8 @@ test("shows the feed of a deactivated source", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			calls.push(url);
 			if (url.endsWith("/entries/saved-count")) {
 				return okJson({ count: 0 });
@@ -124,6 +126,8 @@ test("loads the persisted Saved count endpoint and refreshes it after confirmed 
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.endsWith("/source-stories")) return okJson([]);
 			if (url.includes("/sources/")) {
 				return okJson([
@@ -194,6 +198,8 @@ test("announces when the persisted Saved count cannot load", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.includes("/sources/")) return okJson([]);
 			return failJson(503, { message: "unavailable" });
 		}),
@@ -222,6 +228,8 @@ test("keeps Saved entries in saved-time order from the API", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			calls.push(url);
 			if (url.includes("/sources/")) {
 				return okJson([
@@ -301,6 +309,8 @@ test.each([
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.includes("/sources/"))
 				return okJson([
 					{ id: "news", name: "News", type: "rss", active: true },
@@ -345,6 +355,8 @@ test.each([
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.includes("/sources/"))
 				return okJson([
 					{ id: "news", name: "News", type: "rss", active: true },
@@ -377,6 +389,8 @@ test("switches Feed modes", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			calls.push(url);
 			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
 			return okJson([], { pageSize: 10 });
@@ -413,6 +427,8 @@ test("continues Balanced pages and starts over when switching modes", async () =
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			calls.push(url);
 			if (url.includes("/sources/"))
 				return okJson([
@@ -506,6 +522,8 @@ test("shows recent Source Stories with links to their Source Feeds", async () =>
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.endsWith("/source-stories"))
 				return okJson([{ id: "source-1", name: "Quiet Source" }]);
 			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
@@ -534,6 +552,8 @@ test("refreshes Source Stories with the Main Feed", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.endsWith("/source-stories")) {
 				storyRequests++;
 				return okJson(
@@ -573,6 +593,8 @@ test("acknowledges a displayed Source Feed and its successful refresh, but not a
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.endsWith("/seen")) {
 				acknowledged.push(JSON.parse(String(init?.body)).watermark);
 				return okJson({ seen: true });
@@ -619,6 +641,8 @@ test("does not acknowledge a failed Source Feed load", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.endsWith("/seen")) acknowledgments.push(url);
 			if (url.includes("/sources/"))
 				return okJson([
@@ -648,6 +672,8 @@ test("hides Source Stories when no Source has unseen activity", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.endsWith("/source-stories")) return okJson([]);
 			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
 			return okJson([], { pageSize: 10 });

@@ -15,6 +15,8 @@ export function withSourceTypes<T extends (...args: never[]) => unknown>(
 ): T {
 	return new Proxy(mock, {
 		apply(target, receiver, args) {
+			if (String(args[0]).endsWith("/sources/pins"))
+				return Promise.resolve(okJson({ sources: [], revision: 0 }));
 			if (String(args[0]).includes("/source-types"))
 				return sourceTypesResponse();
 			return Reflect.apply(target, receiver, args);

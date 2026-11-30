@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { toastManager } from "#/components/ui/toaster";
 import type { Source } from "#/features/feed/types";
-import { useSetSourceActive } from "#/hooks/queries";
+import {
+	useSetSourceActive,
+	useSetSourcePinned,
+	useSourcePins,
+} from "#/hooks/queries";
 import { DeletionPreviewDialog } from "./DeletionPreviewDialog";
 import { ProfileImageDialog } from "./ProfileImageDialog";
 import type { SourceActionHandlers } from "./SourceActions";
@@ -13,7 +17,18 @@ export function useSourceActions() {
 	const [deleting, setDeleting] = useState<Source | null>(null);
 	const [showForm, setShowForm] = useState(false);
 	const mutation = useSetSourceActive();
+	const pins = useSourcePins();
+	const pin = useSetSourcePinned();
 	const actions: SourceActionHandlers = {
+		pinning: {
+			ids: pins.data?.sources.map((source) => source.id) ?? [],
+			pending: pin.isPending || !pins.isSuccess,
+			onToggle: (source) =>
+				pin.mutate({
+					id: source.id,
+					pinned: !pins.data?.sources.some((item) => item.id === source.id),
+				}),
+		},
 		activationPending: mutation.isPending,
 		activationSourceId: mutation.variables?.id,
 		onEdit: (source) => {
@@ -58,6 +73,27 @@ export function useSourceActions() {
 				)}
 				{showForm && (
 					<SourceDialog editing={editing} onClose={() => setShowForm(false)} />
+				)}
+				{pins.isError && (
+					<p role="alert" className="mt-4 text-sm text-destructive">
+						Could not load pin status.{" "}
+						<button
+							type="button"
+							onClick={() => pins.refetch()}
+							className="underline"
+						>
+							Retry
+						</button>
+					</p>
+				)}
+				{pin.isError && (
+					<p role="alert" className="mt-4 text-sm text-destructive">
+						{pin.error instanceof Error &&
+						"code" in pin.error &&
+						pin.error.code === "SOURCE_PIN_LIMIT"
+							? "You can pin up to 10 Sources. Unpin another Source first."
+							: "Could not update pinned Sources. Please try again."}
+					</p>
 				)}
 				{mutation.isError && (
 					<p role="alert" className="mt-4 text-sm text-destructive">

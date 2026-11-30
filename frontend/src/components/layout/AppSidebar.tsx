@@ -10,10 +10,9 @@ import {
 	X,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { SourceAvatar } from "#/components/SourceAvatar";
 import { Button, buttonVariants } from "#/components/ui/button";
 import { useFeedState } from "#/features/feed/FeedState";
-import { useSidebarSources } from "#/hooks/queries";
+import { PinnedSources } from "./PinnedSources";
 import { ThemeToggle } from "./ThemeToggle";
 
 type NavItemProps = Omit<
@@ -61,7 +60,6 @@ export function AppSidebar({
 	onClose?: () => void;
 }) {
 	const { savedCount, savedCountError } = useFeedState();
-	const { data: sidebarSources = [] } = useSidebarSources();
 	const path = useRouterState({ select: (state) => state.location.pathname });
 	return (
 		<aside
@@ -178,35 +176,7 @@ export function AppSidebar({
 					<span className={collapsed ? "sr-only" : ""}>Manage Sources</span>
 				</NavItem>
 			</nav>
-			<p
-				className={`${collapsed ? "sr-only" : ""} mt-10 flex justify-between px-3 text-[10px] font-bold tracking-widest text-muted-foreground`}
-			>
-				YOUR SOURCES
-			</p>
-			<div
-				className={`mt-3 flex min-h-0 flex-col overflow-y-auto ${collapsed ? "[&_a]:justify-center [&_a]:gap-0 [&_a]:!px-0" : ""}`}
-			>
-				{sidebarSources.map((source) => (
-					<NavItem
-						onClick={onClose}
-						key={source.id}
-						to="/sources/$sourceId"
-						params={{ sourceId: source.id } as never}
-						active={path === `/sources/${source.id}`}
-						variant="source"
-					>
-						<SourceAvatar
-							name={source.name}
-							imageId={source.profileImageId}
-							sourceId={source.id}
-							size={24}
-						/>
-						<span className={collapsed ? "sr-only" : "truncate"}>
-							{source.name}
-						</span>
-					</NavItem>
-				))}
-			</div>
+			<PinnedSources collapsed={collapsed} path={path} onClose={onClose} />
 			<div
 				className={`mt-auto flex flex-col gap-1 pt-4 ${collapsed ? "items-center [&_a]:justify-center [&_a]:gap-0 [&_a]:!px-0" : ""}`}
 			>
