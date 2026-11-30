@@ -59,7 +59,7 @@ test("renders source type labels and icons from the registry and switches fields
 	await user.click(trigger);
 	for (const code of ["rss", "youtube", "bluesky", "push"]) {
 		const { label } = getSourceTypePresentation(code);
-		const option = screen.getByRole("option", { name: label });
+		const option = await screen.findByRole("option", { name: label });
 		expectRegistryIcon(option, code);
 	}
 	expect(screen.queryByRole("option", { name: "RSS feed" })).toBeNull();

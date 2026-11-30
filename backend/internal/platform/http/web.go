@@ -37,7 +37,7 @@ func ServeWeb(r *gin.Engine, root string) {
 }
 
 func reservedWebPath(p string) bool {
-	for _, prefix := range []string{"/api", "/mcp", "/healthz", "/swagger"} {
+	for _, prefix := range []string{"/api", "/media", "/mcp", "/healthz", "/swagger"} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}

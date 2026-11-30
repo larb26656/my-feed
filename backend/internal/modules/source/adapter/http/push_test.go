@@ -3,7 +3,7 @@ package http_test
 import (
 	"bytes"
 	"image"
-	"image/png"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -113,7 +113,7 @@ func TestPushSourceAllowsProfileImageChange(t *testing.T) {
 	src := createPushSource(t, router, "Workflow")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var buf bytes.Buffer
-	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 
 	// Act
 	upload := httptest.NewRecorder()

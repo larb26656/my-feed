@@ -12,6 +12,7 @@ const config = defineConfig(({ mode }) => {
 		server: {
 			proxy: {
 				"/api": env.VITE_API_PROXY_TARGET ?? "http://localhost:8080",
+				"/media": env.VITE_API_PROXY_TARGET ?? "http://localhost:8080",
 			},
 		},
 		resolve: { tsconfigPaths: true },

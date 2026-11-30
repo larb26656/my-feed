@@ -2786,14 +2786,14 @@
                                 "type": "array"
                             }
                         },
-                        "application/octet-stream": {
+                        "image/jpeg": {
                             "schema": {
                                 "format": "binary",
                                 "type": "string"
                             }
                         }
                     },
-                    "description": "JPEG or PNG, up to 2 MB",
+                    "description": "JPEG, up to 2 MB",
                     "required": true
                 },
                 "responses": {

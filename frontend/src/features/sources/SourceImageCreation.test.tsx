@@ -43,6 +43,7 @@ test.each([
 	vi.stubGlobal("Image", ImageStub);
 	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
 		drawImage: vi.fn(),
+		fillRect: vi.fn(),
 	} as unknown as CanvasRenderingContext2D);
 	vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
 		(callback) => callback(new Blob(["jpeg"], { type: "image/jpeg" })),
@@ -125,6 +126,7 @@ test("updates preview presentation when the name and cropped image change", asyn
 	vi.stubGlobal("Image", ImageStub);
 	vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
 		drawImage: vi.fn(),
+		fillRect: vi.fn(),
 	} as unknown as CanvasRenderingContext2D);
 	vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(
 		(callback) => callback(new Blob(["jpeg"], { type: "image/jpeg" })),

@@ -26,6 +26,7 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/runtime"
 	fetchsqlite "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/sqlite"
 	fetchsvc "github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
+	filehttp "github.com/larb26656/my-feed/backend/internal/modules/file/adapter/http"
 	filestorage "github.com/larb26656/my-feed/backend/internal/modules/file/service"
 	sourcehttp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/http"
 	sourcemcp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/mcp"
@@ -79,7 +80,8 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 
 	sourceRepo := sourcesqlite.NewRepository(pool)
 	sourceService := sourcesvc.New(sourceRepo)
-	sourceService.SetFileStorage(filestorage.New(cfg.UploadsDir))
+	files := filestorage.New(cfg.UploadsDir)
+	sourceService.SetFileStorage(files)
 
 	client := outbound.NewClient(http.DefaultClient)
 	typeRegistry, err := typesvc.New(sourcerss.Definition(client), sourceyoutube.Definition(client), sourcedevto.Definition(client), sourcemedium.Definition(client), sourcebluesky.Definition(client), sourcepush.Definition())
@@ -136,6 +138,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 	})
 
 	r := httpx.NewRouter()
+	filehttp.RegisterRoutes(r.Group("/media"), files)
 	httpx.ServeWeb(r, cfg.WebRoot)
 	apidocs.Register(r)
 

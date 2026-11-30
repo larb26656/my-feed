@@ -231,10 +231,10 @@ func parseID(c *gin.Context, invalidMsg string) (uuid.UUID, error) {
 
 // @Summary Replace Source profile image
 // @Tags Sources
-// @Accept application/octet-stream
+// @Accept image/jpeg
 // @Produce json
 // @Param id path string true "Source ID"
-// @Param image body []byte true "JPEG or PNG, up to 2 MB"
+// @Param image body []byte true "JPEG, up to 2 MB"
 // @Success 200 {object} httpx.SuccessResponse[sourceResponse]
 // @Router /api/v1/sources/{id}/profile-image [put]
 func (h *Handler) replaceProfileImage(c *gin.Context) {

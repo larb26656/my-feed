@@ -157,9 +157,13 @@ func loginAccessToken(t *testing.T, app *bootstrap.App) string {
 	return envelope.Data.AccessToken
 }
 
-func newTestApp(t *testing.T, apiKey string) *bootstrap.App {
+func newTestApp(t *testing.T, apiKey string, uploads ...string) *bootstrap.App {
 	t.Helper()
 	dbPath := filepath.Join(t.TempDir(), "test.db")
+	uploadsDir := filepath.Join(filepath.Dir(dbPath), "uploads")
+	if len(uploads) > 0 {
+		uploadsDir = uploads[0]
+	}
 	seed, err := database.NewPool(context.Background(), dbPath)
 	require.NoError(t, err)
 	testkit.Migrate(t, seed.DB)
@@ -170,6 +174,7 @@ func newTestApp(t *testing.T, apiKey string) *bootstrap.App {
 
 	app, err := bootstrap.NewWithConfig(ctx, bootstrap.Config{
 		DatabasePath: dbPath,
+		UploadsDir:   uploadsDir,
 		HTTPAddr:     ":0",
 		APIKey:       apiKey,
 		Auth: bootstrap.AuthConfig{

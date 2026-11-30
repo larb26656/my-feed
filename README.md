@@ -206,6 +206,10 @@ API resources live under `/api/v1/sources`, `/api/v1/entries`, and `/api/v1/fetc
 
 ### Backing up Source Profile Images
 
-Source Profile Images are stored in `UPLOADS_DIR` (default `data/uploads` when running the backend locally). Docker Compose sets it to `/data/uploads` in the same persistent volume as the SQLite database.
+Uploaded files are stored in `UPLOADS_DIR` (default `data/uploads` when running the backend locally). Docker Compose sets it to `/data/uploads` in the same persistent volume as the SQLite database.
+
+All files in this directory are public at `/media/{key}` without authentication. Directory listings are disabled. Keys are relative paths, such as `source-images/{uuid}.jpg`; existing extensionless files remain at their original keys and need no migration. Objects use a one-year immutable cache, so use a new key for changed content. Deleting a file does not revoke copies already cached by browsers or proxies.
+
+Source Profile Image uploads still require authentication and accept only valid JPEG data up to 2 MB. The frontend crops images to 512 × 512 and converts them to JPEG before uploading; transparent areas use a white background. These restrictions belong to Source uploads, not the shared file storage. The authenticated legacy GET profile-image endpoint remains available for older clients.
 
 Stop the application and any other writers before copying the SQLite database and uploads directory together. Keep both copies as one backup. To restore, stop the application, replace both the database and uploads with the matching copies from that backup, and then restart the application. Restoring only one of the pair can leave images missing or unreferenced.
