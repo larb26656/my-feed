@@ -1938,11 +1938,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description JPEG or PNG, up to 2 MB */
+            /** @description JPEG, up to 2 MB */
             requestBody: {
                 content: {
                     "application/json": number[];
-                    "application/octet-stream": string;
+                    "image/jpeg": string;
                 };
             };
             responses: {

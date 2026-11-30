@@ -31,6 +31,7 @@ func TestWebServesFrontendAndPreservesOtherRoutes(t *testing.T) {
 		{"GET", "/sources/123", 200, "app shell"},
 		{"GET", "/assets/app.js", 200, "javascript"},
 		{"GET", "/assets/missing.js", 404, "404 page not found"},
+		{"GET", "/media/missing", 404, "404 page not found"},
 		{"GET", "/api/missing", 404, "404 page not found"},
 		{"GET", "/mcp/missing", 404, "404 page not found"},
 		{"GET", "/healthz/missing", 404, "404 page not found"},
