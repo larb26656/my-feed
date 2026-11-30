@@ -15,6 +15,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppRecordLinkRouteImport } from './routes/_app/record-link'
 import { Route as AppSavedRouteImport } from './routes/_app/saved'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppEntriesEntryIdRouteImport } from './routes/_app/entries/$entryId'
 import { Route as AppFetchJobsIndexRouteImport } from './routes/_app/fetch-jobs/index'
 import { Route as AppSourcesIndexRouteImport } from './routes/_app/sources/index'
 import { Route as AppSourcesSourceIdRouteImport } from './routes/_app/sources/$sourceId'
@@ -48,6 +49,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppEntriesEntryIdRoute = AppEntriesEntryIdRouteImport.update({
+  id: '/entries/$entryId',
+  path: '/entries/$entryId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFetchJobsIndexRoute = AppFetchJobsIndexRouteImport.update({
   id: '/fetch-jobs/',
   path: '/fetch-jobs/',
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/record-link': typeof AppRecordLinkRoute
   '/saved': typeof AppSavedRoute
   '/settings': typeof AppSettingsRoute
+  '/entries/$entryId': typeof AppEntriesEntryIdRoute
   '/sources/$sourceId': typeof AppSourcesSourceIdRoute
   '/fetch-jobs/': typeof AppFetchJobsIndexRoute
   '/sources/': typeof AppSourcesIndexRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/saved': typeof AppSavedRoute
   '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
+  '/entries/$entryId': typeof AppEntriesEntryIdRoute
   '/sources/$sourceId': typeof AppSourcesSourceIdRoute
   '/fetch-jobs': typeof AppFetchJobsIndexRoute
   '/sources': typeof AppSourcesIndexRoute
@@ -92,6 +100,7 @@ export interface FileRoutesById {
   '/_app/saved': typeof AppSavedRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/entries/$entryId': typeof AppEntriesEntryIdRoute
   '/_app/sources/$sourceId': typeof AppSourcesSourceIdRoute
   '/_app/fetch-jobs/': typeof AppFetchJobsIndexRoute
   '/_app/sources/': typeof AppSourcesIndexRoute
@@ -104,6 +113,7 @@ export interface FileRouteTypes {
     | '/record-link'
     | '/saved'
     | '/settings'
+    | '/entries/$entryId'
     | '/sources/$sourceId'
     | '/fetch-jobs/'
     | '/sources/'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
     | '/saved'
     | '/settings'
     | '/'
+    | '/entries/$entryId'
     | '/sources/$sourceId'
     | '/fetch-jobs'
     | '/sources'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
     | '/_app/saved'
     | '/_app/settings'
     | '/_app/'
+    | '/_app/entries/$entryId'
     | '/_app/sources/$sourceId'
     | '/_app/fetch-jobs/'
     | '/_app/sources/'
@@ -179,6 +191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/entries/$entryId': {
+      id: '/_app/entries/$entryId'
+      path: '/entries/$entryId'
+      fullPath: '/entries/$entryId'
+      preLoaderRoute: typeof AppEntriesEntryIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/fetch-jobs/': {
       id: '/_app/fetch-jobs/'
       path: '/fetch-jobs'
@@ -208,6 +227,7 @@ interface AppRouteChildren {
   AppSavedRoute: typeof AppSavedRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppEntriesEntryIdRoute: typeof AppEntriesEntryIdRoute
   AppSourcesSourceIdRoute: typeof AppSourcesSourceIdRoute
   AppFetchJobsIndexRoute: typeof AppFetchJobsIndexRoute
   AppSourcesIndexRoute: typeof AppSourcesIndexRoute
@@ -218,6 +238,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSavedRoute: AppSavedRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
+  AppEntriesEntryIdRoute: AppEntriesEntryIdRoute,
   AppSourcesSourceIdRoute: AppSourcesSourceIdRoute,
   AppFetchJobsIndexRoute: AppFetchJobsIndexRoute,
   AppSourcesIndexRoute: AppSourcesIndexRoute,

@@ -65,7 +65,7 @@ export function AppSidebar({
 	const path = useRouterState({ select: (state) => state.location.pathname });
 	return (
 		<aside
-			className={`flex h-full flex-col bg-card py-7 ${collapsed ? "px-2" : "px-5"}`}
+			className={`flex h-full flex-col bg-card pt-[max(1.75rem,env(safe-area-inset-top,0px))] pb-[max(1.75rem,env(safe-area-inset-bottom,0px))] ${collapsed ? "px-2" : "px-5"}`}
 		>
 			<div
 				className={`flex items-center ${collapsed ? "flex-col gap-3" : "justify-between"}`}

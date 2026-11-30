@@ -65,13 +65,15 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 	]);
 	return (
 		<>
-			<header className="flex h-16 items-center gap-2 border-b bg-card px-4">
-				<AppBarButton aria-label="Go back" onClick={goBack}>
-					<ArrowLeft />
-				</AppBarButton>
-				<h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
-					Source
-				</h1>
+			<header className="z-30 border-b bg-card pt-[env(safe-area-inset-top,0px)]">
+				<div className="flex h-16 items-center gap-2 px-4">
+					<AppBarButton aria-label="Go back" onClick={goBack}>
+						<ArrowLeft />
+					</AppBarButton>
+					<h1 className="min-w-0 flex-1 truncate text-lg font-semibold">
+						Source
+					</h1>
+				</div>
 			</header>
 			<PullToRefresh onRefresh={() => query.refetch()}>
 				<section className="mx-auto max-w-6xl md:px-5 md:py-7">
