@@ -46,7 +46,6 @@ export const entryKeys = {
 	root: ["entries"] as const,
 	list: (filters: EntryFilters) => ["entries", filters] as const,
 	detail: (id: string) => ["entries", "detail", id] as const,
-	savedCount: ["saved-count"] as const,
 };
 
 export const fetchJobKeys = {

@@ -74,14 +74,6 @@ export function useEntry(id: string) {
 	});
 }
 
-export function useSavedCount() {
-	return useQuery({
-		queryKey: entryKeys.savedCount,
-		queryFn: async () =>
-			(await api<{ count: number }>("/entries/saved-count")).data.count,
-	});
-}
-
 export function useToggleEntry() {
 	const queryClient = useQueryClient();
 	return useMutation({
@@ -99,7 +91,7 @@ export function useToggleEntry() {
 			);
 			return data;
 		},
-		onSuccess: async (updated, { action }) => {
+		onSuccess: async (updated) => {
 			queryClient.setQueriesData<InfiniteData<EntryPage>>(
 				{ queryKey: [...entryKeys.root, "feed"] },
 				(data) =>
@@ -113,9 +105,7 @@ export function useToggleEntry() {
 						})),
 					},
 			);
-			if (action === "save") {
-				await queryClient.invalidateQueries({ queryKey: entryKeys.savedCount });
-			}
+
 			await queryClient.invalidateQueries({
 				queryKey: entryKeys.root,
 				predicate: (query) => query.queryKey[1] !== "feed",
