@@ -26,14 +26,15 @@ import (
 
 type Service struct {
 	repo    repository.Repository
+	db      database.Transactor
 	types   typeapi.Preparer
 	obtain  typeapi.Obtainer
 	files   fileapi.Storage
 	imageMu *sync.Mutex
 }
 
-func New(repo repository.Repository) *Service {
-	return &Service{repo: repo, imageMu: &sync.Mutex{}}
+func New(repo repository.Repository, db database.Transactor) *Service {
+	return &Service{repo: repo, db: db, imageMu: &sync.Mutex{}}
 }
 
 func (s *Service) SetSourceTypes(types typeapi.Preparer) { s.types = types }
@@ -114,17 +115,28 @@ func (s *Service) ListSources(ctx context.Context, in ListSourcesInput) ([]*doma
 }
 
 func (s *Service) DeactivateSource(ctx context.Context, id uuid.UUID) (*sourceapi.Source, error) {
-	src, err := s.repo.GetSourceByID(ctx, id)
+	var out *sourceapi.Source
+	err := s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		src, err := s.repo.GetSourceByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := src.Deactivate(); err != nil {
+			return err
+		}
+		if err := s.repo.UpdateSource(ctx, src); err != nil {
+			return err
+		}
+		if err := s.removePin(ctx, id); err != nil {
+			return err
+		}
+		out = lifecycleSnapshot(src)
+		return nil
+	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("deactivate Source and remove pin: %w", err)
 	}
-	if err := src.Deactivate(); err != nil {
-		return nil, err
-	}
-	if err := s.repo.UpdateSource(ctx, src); err != nil {
-		return nil, err
-	}
-	return lifecycleSnapshot(src), nil
+	return out, nil
 }
 
 func (s *Service) ReactivateSource(ctx context.Context, id uuid.UUID) (*domain.Source, error) {
@@ -337,5 +349,14 @@ func (s *Service) PrepareDeletion(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *Service) DeleteForSource(ctx context.Context, id uuid.UUID) error {
-	return s.repo.DeleteForSource(ctx, id)
+	err := s.db.WithinTransaction(ctx, func(ctx context.Context) error {
+		if err := s.removePin(ctx, id); err != nil {
+			return err
+		}
+		return s.repo.DeleteForSource(ctx, id)
+	})
+	if err != nil {
+		return fmt.Errorf("delete Source and remove pin: %w", err)
+	}
+	return nil
 }
