@@ -5,14 +5,17 @@ import { handlers } from "../mocks/handlers";
 import { FeedPage, SourceFeedPage } from "../pages/feed";
 
 export const test = base.extend<{
+	authenticated: boolean;
 	feedPage: FeedPage;
 	sourceFeedPage: SourceFeedPage;
 	network: NetworkFixture;
 }>({
-	page: async ({ page }, use) => {
-		await page.addInitScript(() =>
-			localStorage.setItem("my-feed.access_token", "test-token"),
-		);
+	authenticated: [true, { option: true }],
+	page: async ({ page, authenticated }, use) => {
+		if (authenticated)
+			await page.addInitScript(() =>
+				localStorage.setItem("my-feed.access_token", "test-token"),
+			);
 		await use(page);
 	},
 	network: [
