@@ -44,6 +44,7 @@ function renderHeader(
 					onEdit: vi.fn(),
 					onImage: vi.fn(),
 					onToggleActive: vi.fn(),
+					onDelete: vi.fn(),
 				}}
 			/>
 		</QueryClientProvider>,
@@ -136,6 +137,7 @@ test("opens the shared source actions and invokes edit", async () => {
 					onEdit,
 					onImage: vi.fn(),
 					onToggleActive: vi.fn(),
+					onDelete: vi.fn(),
 				}}
 			/>
 		</QueryClientProvider>,

@@ -119,7 +119,8 @@ export async function api<TData, TMeta = undefined>(
 		}
 	}
 
-	if (response.status === 204) return { data: undefined as TData };
+	if (response.status === 204)
+		return { status: response.status, data: undefined as TData };
 
 	let body: unknown;
 	try {
