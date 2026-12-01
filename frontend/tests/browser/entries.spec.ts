@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 import { expect, test } from "../fixtures/browser";
+import { storyScenario } from "../mocks/story";
 
 const entry = {
 	id: "entry-1",
@@ -13,7 +14,6 @@ const entry = {
 const source = { id: "news", name: "News", type: "rss", active: true };
 
 test("saves an Entry and removes it from Saved", async ({
-	page,
 	network,
 	entriesPage,
 }) => {
@@ -56,9 +56,7 @@ test("saves an Entry and removes it from Saved", async ({
 	await entriesPage.saveAUsefulEntryRole.click();
 	await expect(entriesPage.removeAUsefulEntryFromSavedRole).toBeVisible();
 	await entriesPage.open("/saved");
-	await page
-		.getByRole("button", { name: "Remove A useful entry from Saved" })
-		.click();
+	await entriesPage.removeAUsefulEntryFromSavedRole.click();
 	// Assert
 	await expect(entriesPage.noSavedEntriesYetText).toBeVisible();
 });
@@ -232,4 +230,29 @@ test("reports a failure to save an Entry", async ({ entriesPage, network }) => {
 	// Assert
 	await expect(entriesPage.updateError).toBeVisible();
 	await expect(entriesPage.saveAUsefulEntryRole).toBeVisible();
+});
+
+test("opens an Entry from its Source Feed", async ({
+	entriesPage,
+	network,
+}) => {
+	// Arrange
+	network.use(...storyScenario().handlers);
+	network.use(
+		http.get("*/api/v1/entries/", () =>
+			HttpResponse.json({
+				success: true,
+				data: [entry],
+				meta: { pageSize: 10, watermark: 42 },
+			}),
+		),
+		http.get("*/api/v1/entries/entry-1", () =>
+			HttpResponse.json({ success: true, data: entry }),
+		),
+	);
+	await entriesPage.open("/sources/news");
+	// Act
+	await entriesPage.aUsefulEntryRole.click();
+	// Assert
+	await expect(entriesPage.fullContentRole).toBeVisible();
 });

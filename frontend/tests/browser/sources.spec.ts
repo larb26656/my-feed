@@ -186,14 +186,24 @@ test("searches Sources by name and type", async ({ network, sourcesPage }) => {
 		http.get("*/api/v1/sources/", ({ request }) => {
 			const url = new URL(request.url);
 			queries.push(url.search);
+			const filtered =
+				url.searchParams.get("nameLike") === "News" &&
+				url.searchParams.get("typeEqual") === "rss";
+			const data = [
+				{ id: "news", name: "News", type: "rss", active: true },
+				...(!filtered
+					? [{ id: "other", name: "Other", type: "push", active: true }]
+					: []),
+			];
 			return HttpResponse.json({
 				success: true,
-				data: [],
-				meta: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+				data,
+				meta: { page: 1, pageSize: 10, total: data.length, totalPages: 1 },
 			});
 		}),
 	);
 	await sourcesPage.open("/sources");
+	await expect(sourcesPage.otherSource).toBeVisible();
 	// Act
 	await sourcesPage.searchName.fill("News");
 	await sourcesPage.typeFilter.click();
@@ -208,6 +218,29 @@ test("searches Sources by name and type", async ({ network, sourcesPage }) => {
 			),
 		)
 		.toBe(true);
+	await expect(sourcesPage.newsRole).toBeVisible();
+	await expect(sourcesPage.otherSource).toHaveCount(0);
+});
+
+test("reports a Source creation failure", async ({ network, sourcesPage }) => {
+	// Arrange
+	network.use(...sourceScenario());
+	network.use(
+		http.post("*/api/v1/sources/", () =>
+			HttpResponse.json(
+				{ success: false, error: { message: "Source already exists" } },
+				{ status: 409 },
+			),
+		),
+	);
+	await sourcesPage.open("/sources");
+	await sourcesPage.addSourceRole.click();
+	await sourcesPage.sourceNameField.fill("Duplicate");
+	await sourcesPage.feedUrl.fill("https://example.com/feed");
+	// Act
+	await sourcesPage.saveSourceRole.click();
+	// Assert
+	await expect(sourcesPage.alert).toContainText("Source already exists");
 });
 
 test("validates a Source before saving", async ({ network, sourcesPage }) => {

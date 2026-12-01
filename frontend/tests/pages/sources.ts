@@ -9,6 +9,8 @@ export class SourcesPage {
 	readonly typeFilter: Locator;
 	readonly rssOption: Locator;
 	readonly missingName: Locator;
+	readonly otherSource: Locator;
+	readonly alert: Locator;
 	readonly editSourceRole: Locator;
 	readonly actionsForNewsRole: Locator;
 	readonly newsRole: Locator;
@@ -36,6 +38,8 @@ export class SourcesPage {
 		this.typeFilter = page.getByRole("combobox", { name: "Type" });
 		this.rssOption = page.getByRole("option", { name: "RSS feed" });
 		this.missingName = page.getByText("Please enter a source name");
+		this.otherSource = page.getByRole("link", { name: "Other", exact: true });
+		this.alert = page.getByRole("alert");
 		this.editSourceRole = page.getByRole("menuitem", { name: "Edit source" });
 		this.actionsForNewsRole = page.getByRole("button", {
 			name: "Actions for News",

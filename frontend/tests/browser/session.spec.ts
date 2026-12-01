@@ -45,10 +45,17 @@ test("signs in and signs out of this browser Session", async ({
 	await expect(page).toHaveURL(/\/login/);
 });
 
-test("shows validation and rejected credentials", async ({
-	network,
-	sessionPage,
-}) => {
+test("validates required credentials", async ({ sessionPage }) => {
+	// Arrange
+	await sessionPage.open("/login");
+	// Act
+	await sessionPage.signInRole.click();
+	// Assert
+	await expect(sessionPage.pleaseEnterAUsernameText).toBeVisible();
+	await expect(sessionPage.pleaseEnterAPasswordText).toBeVisible();
+});
+
+test("reports rejected credentials", async ({ network, sessionPage }) => {
 	// Arrange
 	network.use(
 		http.post("*/api/v1/auth/login", () =>
@@ -60,9 +67,6 @@ test("shows validation and rejected credentials", async ({
 	);
 	await sessionPage.open("/login");
 	// Act
-	await sessionPage.signInRole.click();
-	await expect(sessionPage.pleaseEnterAUsernameText).toBeVisible();
-	await expect(sessionPage.pleaseEnterAPasswordText).toBeVisible();
 	await sessionPage.usernameField.fill("reader");
 	await sessionPage.passwordField.fill("wrong");
 	await sessionPage.signInRole.click();
