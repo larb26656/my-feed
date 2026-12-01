@@ -43,6 +43,8 @@ export async function prepareImage(image: string, area: Area): Promise<Blob> {
 	canvas.height = 512;
 	const context = canvas.getContext("2d");
 	if (!context) throw new Error("Your browser could not process this image.");
+	context.fillStyle = "#fff";
+	context.fillRect(0, 0, canvas.width, canvas.height);
 	context.drawImage(
 		img,
 		area.x,

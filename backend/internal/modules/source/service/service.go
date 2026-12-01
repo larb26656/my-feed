@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"image"
 	_ "image/jpeg"
-	_ "image/png"
 	"log/slog"
 	"strings"
 	"sync"
@@ -236,14 +235,14 @@ func (s *Service) ReplaceProfileImage(ctx context.Context, id uuid.UUID, data []
 		return nil, apperr.InvalidInput.New("image must be at most 2 MB")
 	}
 	_, format, err := image.Decode(bytes.NewReader(data))
-	if err != nil || (format != "png" && format != "jpeg") {
-		return nil, apperr.InvalidInput.New("image must be a valid JPEG or PNG")
+	if err != nil || format != "jpeg" {
+		return nil, apperr.InvalidInput.New("image must be a valid JPEG")
 	}
 	if s.files == nil {
 		return nil, fmt.Errorf("file storage unavailable")
 	}
-	newID, err := s.files.Save(ctx, data)
-	if err != nil {
+	newID := "source-images/" + uuid.NewString() + ".jpg"
+	if err := s.files.Save(ctx, newID, data); err != nil {
 		return nil, fmt.Errorf("save profile image: %w", err)
 	}
 	if err := s.repo.SetProfileImage(ctx, id, newID); err != nil {

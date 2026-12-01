@@ -1,5 +1,6 @@
 import {
 	type InfiniteData,
+	type QueryClient,
 	useInfiniteQuery,
 	useMutation,
 	useQuery,
@@ -51,11 +52,25 @@ export function useFeed(
 	});
 }
 
-export function useSavedCount() {
+function findCachedEntry(queryClient: QueryClient, id: string) {
+	const lists = queryClient.getQueriesData<InfiniteData<EntryPage>>({
+		queryKey: entryKeys.root,
+	});
+	for (const [, data] of lists) {
+		const found = data?.pages
+			?.flatMap((page) => page.data)
+			.find((entry) => entry.id === id);
+		if (found) return found;
+	}
+	return undefined;
+}
+
+export function useEntry(id: string) {
+	const queryClient = useQueryClient();
 	return useQuery({
-		queryKey: entryKeys.savedCount,
-		queryFn: async () =>
-			(await api<{ count: number }>("/entries/saved-count")).data.count,
+		queryKey: entryKeys.detail(id),
+		queryFn: async () => (await api<Entry>(`/entries/${id}`)).data,
+		placeholderData: () => findCachedEntry(queryClient, id),
 	});
 }
 
@@ -76,7 +91,7 @@ export function useToggleEntry() {
 			);
 			return data;
 		},
-		onSuccess: async (updated, { action }) => {
+		onSuccess: async (updated) => {
 			queryClient.setQueriesData<InfiniteData<EntryPage>>(
 				{ queryKey: [...entryKeys.root, "feed"] },
 				(data) =>
@@ -90,9 +105,7 @@ export function useToggleEntry() {
 						})),
 					},
 			);
-			if (action === "save") {
-				await queryClient.invalidateQueries({ queryKey: entryKeys.savedCount });
-			}
+
 			await queryClient.invalidateQueries({
 				queryKey: entryKeys.root,
 				predicate: (query) => query.queryKey[1] !== "feed",

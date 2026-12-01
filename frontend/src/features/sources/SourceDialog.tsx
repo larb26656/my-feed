@@ -25,7 +25,14 @@ import {
 	FieldLabel,
 } from "#/components/ui/field";
 import { Input } from "#/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group";
+import {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "#/components/ui/select";
 
 import { toastManager } from "#/components/ui/toaster";
 import { FeedItem } from "#/features/feed/FeedItem";
@@ -34,6 +41,7 @@ import { usePreviewSource, useSaveSource } from "#/hooks/queries";
 import { api } from "#/lib/api";
 import type { components } from "#/lib/api/schema";
 import { sourceKeys } from "#/lib/query-keys";
+import { getSourceTypePresentation } from "#/lib/source-type-presentation";
 import { ImageCropPicker, prepareImage, useImageCrop } from "./ImageCropPicker";
 import {
 	SourceConfigFields,
@@ -403,19 +411,22 @@ export function SourceDialog({
 								)}
 							/>
 							{!editing && (
-								<fieldset>
-									<legend className="mb-2 text-sm font-medium">
-										Source type
-									</legend>
-									<Controller
-										name="type"
-										control={form.control}
-										render={({ field }) => (
-											<RadioGroup
-												aria-label="Source type"
-												className="flex flex-wrap gap-4"
+								<Controller
+									name="type"
+									control={form.control}
+									render={({ field }) => (
+										<Field>
+											<FieldLabel htmlFor="add-source-type">
+												Source type
+											</FieldLabel>
+											<Select
+												items={sourceTypes.data?.map((type) => ({
+													value: type.code,
+													label: getSourceTypePresentation(type.code).label,
+												}))}
 												value={field.value}
 												onValueChange={(value) => {
+													if (!value) return;
 													field.onChange(value);
 													const type = sourceTypes.data?.find(
 														(item) => item.code === value,
@@ -426,29 +437,41 @@ export function SourceDialog({
 													clearPreview();
 												}}
 											>
-												{sourceTypes.data?.map((type) => (
-													<label
-														key={type.code}
-														htmlFor={`source-type-${type.code}`}
-														className="flex items-center gap-2"
-													>
-														<RadioGroupItem
-															id={`source-type-${type.code}`}
-															value={type.code}
-															onBlur={field.onBlur}
-															ref={
-																type.code === field.value
-																	? field.ref
-																	: undefined
-															}
-														/>
-														{type.label}
-													</label>
-												))}
-											</RadioGroup>
-										)}
-									/>
-								</fieldset>
+												<SelectTrigger
+													id="add-source-type"
+													ref={field.ref}
+													onBlur={field.onBlur}
+													className="w-full"
+												>
+													<SelectValue>
+														{(value: string | null) =>
+															value ? <SourceTypeChoice code={value} /> : null
+														}
+													</SelectValue>
+												</SelectTrigger>
+												<SelectContent
+													align="start"
+													alignItemWithTrigger={false}
+													positionMethod="fixed"
+													collisionPadding={8}
+													collisionBoundary={
+														typeof document === "undefined"
+															? undefined
+															: document.documentElement
+													}
+												>
+													<SelectGroup>
+														{sourceTypes.data?.map((type) => (
+															<SelectItem key={type.code} value={type.code}>
+																<SourceTypeChoice code={type.code} />
+															</SelectItem>
+														))}
+													</SelectGroup>
+												</SelectContent>
+											</Select>
+										</Field>
+									)}
+								/>
 							)}
 							{configDefinition && (
 								<SourceConfigFields
@@ -547,5 +570,15 @@ export function SourceDialog({
 				</form>
 			</DialogContent>
 		</Dialog>
+	);
+}
+
+function SourceTypeChoice({ code }: { code: string }) {
+	const { label, icon: Icon } = getSourceTypePresentation(code);
+	return (
+		<>
+			<Icon aria-hidden="true" />
+			{label}
+		</>
 	);
 }

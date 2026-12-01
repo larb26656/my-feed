@@ -45,7 +45,7 @@ export const sourceStoryKey = [...sourceKeys.all, "stories"] as const;
 export const entryKeys = {
 	root: ["entries"] as const,
 	list: (filters: EntryFilters) => ["entries", filters] as const,
-	savedCount: ["saved-count"] as const,
+	detail: (id: string) => ["entries", "detail", id] as const,
 };
 
 export const fetchJobKeys = {

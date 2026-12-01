@@ -1,4 +1,13 @@
+import { screen } from "@testing-library/react";
 import { okJson } from "#/lib/api/test-helpers";
+
+export async function chooseSourceType(
+	user: { click: (target: Element) => Promise<void> },
+	name: string,
+) {
+	await user.click(screen.getByRole("combobox", { name: "Source type" }));
+	await user.click(await screen.findByRole("option", { name }));
+}
 
 // Give older dialog lifecycle tests the same discovery response as the server.
 export function withSourceTypes<T extends (...args: never[]) => unknown>(

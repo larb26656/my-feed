@@ -19,6 +19,7 @@ import (
 	fetchhttp "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/http"
 	fetchsqlite "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/sqlite"
 	fetchsvc "github.com/larb26656/my-feed/backend/internal/modules/fetch/service"
+	filehttp "github.com/larb26656/my-feed/backend/internal/modules/file/adapter/http"
 	filestorage "github.com/larb26656/my-feed/backend/internal/modules/file/service"
 	sourcehttp "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/http"
 	sourcesqlite "github.com/larb26656/my-feed/backend/internal/modules/source/adapter/sqlite"
@@ -80,6 +81,7 @@ func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra 
 	require.NoError(t, err)
 	entries := entrysvc.New(entrysqlite.NewRepository(pool), sources, pool)
 	router := httpx.NewRouter()
+	filehttp.RegisterRoutes(router.Group("/media"), uploads)
 	fetch := fetchsvc.New(fetchsqlite.NewRepository(pool), sources, nil, nil, nil, time.Minute, time.Minute)
 	sourceHandler := sourcehttp.NewHandler(
 		sources,

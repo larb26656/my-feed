@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { okJson } from "#/lib/api/test-helpers";
 import { SourceDialog } from "./SourceDialog";
-import { withSourceTypes } from "./sourceTypesTestFixture";
+import { chooseSourceType, withSourceTypes } from "./sourceTypesTestFixture";
 
 afterEach(() => {
 	cleanup();
@@ -45,7 +45,7 @@ test("offers Bluesky in Add Source and previews an eligible post", async () => {
 		</QueryClientProvider>,
 	);
 	const user = userEvent.setup();
-	await user.click(await screen.findByRole("radio", { name: "Bluesky" }));
+	await chooseSourceType(user, "Bluesky");
 	await user.type(
 		screen.getByLabelText("Bluesky handle or profile URL"),
 		"@alice.bsky.social",

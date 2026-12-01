@@ -5,7 +5,6 @@ import {
 	screen,
 	render as testingRender,
 } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FeedItem } from "./FeedItem";
 import type { Entry } from "./types";
@@ -17,9 +16,16 @@ vi.mock("@tanstack/react-router", () => ({
 		...props
 	}: {
 		children: React.ReactNode;
-		params: { sourceId: string };
+		params?: { sourceId?: string; entryId?: string };
 	}) => (
-		<a href={`/sources/${params.sourceId}`} {...props}>
+		<a
+			href={
+				params?.entryId
+					? `/entries/${params.entryId}`
+					: `/sources/${params?.sourceId ?? ""}`
+			}
+			{...props}
+		>
 			{children}
 		</a>
 	),
@@ -126,49 +132,33 @@ test("shows a linkless Entry without original-link actions", () => {
 	expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
 });
 
-test("opens a full-screen Markdown reader when the Entry has a body", async () => {
-	const user = userEvent.setup();
-	render(
+test("links an Entry with a body to its reader page", () => {
+	const { container } = render(
 		<FeedItem
 			entry={{
 				...entry,
 				link: null,
 				body: "# Hello\n\nRead [docs](https://example.test/docs).",
+				thumbnail: "https://example.com/image.png",
 			}}
 			disabled={false}
 			onToggle={vi.fn()}
 		/>,
 	);
 
-	await user.click(screen.getByRole("button", { name: "Entry" }));
-
-	expect(screen.getByRole("dialog", { name: "Entry" })).toBeTruthy();
-	expect(screen.getByRole("heading", { level: 1, name: "Hello" })).toBeTruthy();
-	expect(screen.getByRole("link", { name: "docs" }).getAttribute("href")).toBe(
-		"https://example.test/docs",
+	expect(screen.getByRole("link", { name: "Entry" }).getAttribute("href")).toBe(
+		"/entries/entry",
 	);
-	expect(screen.queryByRole("link", { name: "Open original" })).toBeNull();
-});
-
-test("offers Open original from the reader when a URL is present", async () => {
-	const user = userEvent.setup();
-	render(
-		<FeedItem
-			entry={{
-				...entry,
-				body: "## Summary\n\nDetails here.",
-			}}
-			disabled={false}
-			onToggle={vi.fn()}
-		/>,
-	);
-
-	await user.click(screen.getByRole("button", { name: "Entry" }));
-
-	const original = screen.getByRole("link", { name: "Open original" });
-	expect(original.getAttribute("href")).toBe(entry.link);
-	expect(original.getAttribute("target")).toBe("_blank");
-	expect(original.getAttribute("rel")).toContain("noreferrer");
+	expect(
+		screen.getByRole("link", { name: "Read Entry" }).getAttribute("href"),
+	).toBe("/entries/entry");
+	expect(
+		container
+			.querySelector('img[src="https://example.com/image.png"]')
+			?.closest("a")
+			?.getAttribute("href"),
+	).toBe("/entries/entry");
+	expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("keeps URL-only Entries opening the original without a reader", () => {
@@ -177,5 +167,10 @@ test("keeps URL-only Entries opening the original without a reader", () => {
 	expect(screen.getByRole("link", { name: "Entry" }).getAttribute("href")).toBe(
 		entry.link,
 	);
+	expect(
+		screen
+			.getAllByRole("link")
+			.some((link) => link.getAttribute("href")?.startsWith("/entries/")),
+	).toBe(false);
 	expect(screen.queryByRole("dialog")).toBeNull();
 });

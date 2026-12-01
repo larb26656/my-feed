@@ -1,75 +1,87 @@
 package service_test
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/modules/file/service"
+	"github.com/stretchr/testify/require"
 )
 
-func TestStorageSaveReadDelete(t *testing.T) {
-	// Arrange
-	ctx := context.Background()
-	storage := service.New(filepath.Join(t.TempDir(), "files"))
-	data := []byte("file contents\x00")
-	id, err := storage.Save(ctx, data)
-	if err != nil {
-		t.Fatalf("Save: %v", err)
-	}
-	if _, err := uuid.Parse(id); err != nil {
-		t.Fatalf("Save returned invalid ID %q: %v", id, err)
-	}
-	got, err := storage.Read(ctx, id)
-	if err != nil {
-		t.Fatalf("Read: %v", err)
-	}
-	if !bytes.Equal(got, data) {
-		t.Fatalf("Read = %q, want %q", got, data)
-	}
-	if err := storage.Delete(ctx, id); err != nil {
-		t.Fatalf("Delete: %v", err)
-	}
-	if _, err := storage.Read(ctx, id); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("Read after Delete error = %v, want not exist", err)
-	}
-	if err := storage.Delete(ctx, id); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("Delete missing file error = %v, want not exist", err)
-	}
-}
-
-func TestStorageRejectsInvalidIDs(t *testing.T) {
-	// Arrange
-	ctx := context.Background()
-	storage := service.New(t.TempDir())
-	for _, id := range []string{"", "not-a-uuid", "../outside"} {
-		t.Run(id, func(t *testing.T) {
-			if _, err := storage.Read(ctx, id); err == nil {
-				t.Error("Read succeeded with invalid ID")
-			}
-			if err := storage.Delete(ctx, id); err == nil {
-				t.Error("Delete succeeded with invalid ID")
-			}
+func TestStorageSupportsLegacyAndNestedObjectKeys(t *testing.T) {
+	for _, key := range []string{uuid.NewString(), "source-images/new.jpg", "documents/report.pdf"} {
+		t.Run(key, func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			storage := service.New(filepath.Join(t.TempDir(), "uploads"))
+			data := []byte("arbitrary file contents")
+			// Act
+			require.NoError(t, storage.Save(ctx, key, data))
+			got, err := storage.Read(ctx, key)
+			// Assert
+			require.NoError(t, err)
+			require.Equal(t, data, got)
+			require.NoError(t, storage.Delete(ctx, key))
+			_, err = storage.Read(ctx, key)
+			require.ErrorIs(t, err, os.ErrNotExist)
 		})
 	}
 }
 
+func TestStorageRejectsInvalidKeys(t *testing.T) {
+	for _, key := range []string{"", ".", "..", "../outside", "/absolute", "a/../b", "a//b", "a/", "a\\b"} {
+		t.Run(key, func(t *testing.T) {
+			// Arrange
+			ctx := context.Background()
+			storage := service.New(t.TempDir())
+			// Act & Assert
+			require.Error(t, storage.Save(ctx, key, []byte("data")))
+			_, err := storage.Read(ctx, key)
+			require.Error(t, err)
+			require.Error(t, storage.Delete(ctx, key))
+		})
+	}
+}
+
+func TestStorageCannotEscapeThroughSymlinks(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	dir, outside := t.TempDir(), t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(outside, "secret"), []byte("private"), 0o600))
+	require.NoError(t, os.Symlink(outside, filepath.Join(dir, "link")))
+	storage := service.New(dir)
+	// Act & Assert
+	require.Error(t, storage.Save(ctx, "link/new", []byte("data")))
+	_, err := storage.Read(ctx, "link/secret")
+	require.Error(t, err)
+	require.Error(t, storage.Delete(ctx, "link/secret"))
+	data, err := os.ReadFile(filepath.Join(outside, "secret"))
+	require.NoError(t, err)
+	require.Equal(t, "private", string(data))
+}
+
+func TestStorageCannotOverwriteAnExistingObject(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	storage := service.New(t.TempDir())
+	require.NoError(t, storage.Save(ctx, "file", []byte("original")))
+	// Act
+	err := storage.Save(ctx, "file", []byte("replacement"))
+	// Assert
+	require.ErrorIs(t, err, os.ErrExist)
+	data, err := storage.Read(ctx, "file")
+	require.NoError(t, err)
+	require.Equal(t, "original", string(data))
+}
+
 func TestStorageSaveReturnsDirectoryError(t *testing.T) {
 	// Arrange
-	path := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(path, []byte("existing"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	storage := service.New(filepath.Join(path, "files"))
-	id, err := storage.Save(context.Background(), []byte("data"))
-	if err == nil {
-		t.Fatal("Save succeeded with a file in its directory path")
-	}
-	if id != "" {
-		t.Fatalf("Save returned ID %q on error", id)
-	}
+	filename := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(filename, []byte("existing"), 0o600))
+	storage := service.New(filepath.Join(filename, "uploads"))
+	// Act & Assert
+	require.Error(t, storage.Save(context.Background(), "new", []byte("data")))
 }

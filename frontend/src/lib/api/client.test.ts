@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 import { clearTokens, getAccessToken, setTokens } from "#/lib/auth/tokens";
-import { ApiError, api } from "./client";
+import { ApiError, api, mediaURL } from "./client";
 
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -194,4 +194,15 @@ test("concurrent expired requests share one refresh and both retry", async () =>
 	vi.stubGlobal("fetch", fetchMock);
 	await Promise.all([api("/entries/"), api("/sources/")]);
 	expect(refreshCalls).toBe(1);
+});
+
+test("resolves legacy and nested media keys without authentication", () => {
+	expect(mediaURL("legacy-id")).toBe("/media/legacy-id");
+	expect(mediaURL("source-images/a b.jpg")).toBe(
+		"/media/source-images/a%20b.jpg",
+	);
+	vi.stubEnv("VITE_API_BASE_URL", "https://api.example.test/api/v1");
+	expect(mediaURL("source-images/new.jpg")).toBe(
+		"https://api.example.test/media/source-images/new.jpg",
+	);
 });

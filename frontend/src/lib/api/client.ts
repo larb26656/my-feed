@@ -174,12 +174,9 @@ export async function api<TData, TMeta = undefined>(
 	return { data: success.data, meta: success.meta, status: response.status };
 }
 
-/** Fetch an authenticated image as a Blob for use in an avatar. */
-export async function fetchImage(path: string, retried = false): Promise<Blob> {
-	const response = await fetch(`${baseURL()}${path}`, withAuthHeaders());
-	if (response.status === 401 && !retried && (await refreshSession()))
-		return fetchImage(path, true);
-	if (!response.ok)
-		throw new Error(`Could not load image (${response.status})`);
-	return response.blob();
+/** Resolve an object key against the backend's public media mount. */
+export function mediaURL(key: string): string {
+	const apiBase = baseURL();
+	const origin = /^https?:\/\//.test(apiBase) ? new URL(apiBase).origin : "";
+	return `${origin}/media/${key.split("/").map(encodeURIComponent).join("/")}`;
 }

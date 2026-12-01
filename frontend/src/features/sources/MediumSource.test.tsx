@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { failJson, okJson } from "#/lib/api/test-helpers";
 import { SourcesPage } from "./SourcesPage";
+import { chooseSourceType } from "./sourceTypesTestFixture";
 
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({
@@ -135,7 +136,7 @@ function renderPage() {
 
 async function openMediumAdd(user: ReturnType<typeof userEvent.setup>) {
 	await user.click(await screen.findByRole("button", { name: "Add Source" }));
-	await user.click(screen.getByRole("radio", { name: "Medium" }));
+	await chooseSourceType(user, "Medium");
 }
 
 test("adds a Medium Profile Source from a username", async () => {

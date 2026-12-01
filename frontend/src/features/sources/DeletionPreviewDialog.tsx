@@ -37,7 +37,6 @@ export function DeletionPreviewDialog({
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey: sourceKeys.all }),
 				queryClient.invalidateQueries({ queryKey: entryKeys.root }),
-				queryClient.invalidateQueries({ queryKey: entryKeys.savedCount }),
 				queryClient.invalidateQueries({ queryKey: fetchJobKeys.root }),
 			]);
 			onClose();

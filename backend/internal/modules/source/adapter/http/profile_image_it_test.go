@@ -1,13 +1,19 @@
+//go:build integration
+// +build integration
+
 package http_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -28,7 +34,7 @@ func TestSourceProfileImageCanBeUploadedAndRetrieved(t *testing.T) {
 	router := api.New(t)
 	src := createRSSSource(t, router, "News", "https://example.test/image")
 	var buf bytes.Buffer
-	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 	data := buf.Bytes()
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	// Act
@@ -36,6 +42,18 @@ func TestSourceProfileImageCanBeUploadedAndRetrieved(t *testing.T) {
 	router.ServeHTTP(upload, httptest.NewRequest("PUT", path, bytes.NewReader(data)))
 	// Assert
 	require.Equal(t, 200, upload.Code, upload.Body.String())
+	var result struct {
+		Data struct {
+			ProfileImageID string `json:"profileImageId"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(upload.Body.Bytes(), &result))
+	require.True(t, strings.HasPrefix(result.Data.ProfileImageID, "source-images/"))
+	require.True(t, strings.HasSuffix(result.Data.ProfileImageID, ".jpg"))
+	public := httptest.NewRecorder()
+	router.ServeHTTP(public, httptest.NewRequest("GET", "/media/"+result.Data.ProfileImageID, nil))
+	require.Equal(t, 200, public.Code)
+	require.Equal(t, data, public.Body.Bytes())
 	image := httptest.NewRecorder()
 	router.ServeHTTP(image, httptest.NewRequest("GET", path, nil))
 	require.Equal(t, 200, image.Code)
@@ -47,7 +65,7 @@ func TestInvalidReplacementPreservesExistingImage(t *testing.T) {
 	router := api.New(t)
 	src := createRSSSource(t, router, "News", "https://example.test/keep")
 	var buf bytes.Buffer
-	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	put := func(data []byte) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
@@ -70,7 +88,7 @@ func TestProfileImageSupportsDeactivatedSourcesAndRejectsManualOrUnknown(t *test
 	src := createRSSSource(t, router, "Paused", "https://example.test/paused-image")
 	testkit.Request(t, router, "POST", "/api/v1/sources/"+src.ID+"/deactivate", nil, 200)
 	var buf bytes.Buffer
-	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 	put := func(id string) int {
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, httptest.NewRequest("PUT", "/api/v1/sources/"+id+"/profile-image", bytes.NewReader(buf.Bytes())))
@@ -89,7 +107,7 @@ func TestRemoveSourceProfileImage(t *testing.T) {
 	router := api.New(t)
 	src := createRSSSource(t, router, "News", "https://example.test/remove")
 	var buf bytes.Buffer
-	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	upload := httptest.NewRecorder()
 	router.ServeHTTP(upload, httptest.NewRequest("PUT", path, bytes.NewReader(buf.Bytes())))
@@ -112,14 +130,14 @@ func TestRemoveProfileImageSucceedsWhenFileCleanupFails(t *testing.T) {
 	src := createRSSSource(t, router, "News", "https://example.test/cleanup")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var buf bytes.Buffer
-	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 	upload := httptest.NewRecorder()
 	router.ServeHTTP(upload, httptest.NewRequest("PUT", path, bytes.NewReader(buf.Bytes())))
 	require.Equal(t, 200, upload.Code)
-	files, err := os.ReadDir(dir)
+	files, err := os.ReadDir(filepath.Join(dir, "source-images"))
 	require.NoError(t, err)
 	require.Len(t, files, 1)
-	file := filepath.Join(dir, files[0].Name())
+	file := filepath.Join(dir, "source-images", files[0].Name())
 	require.NoError(t, os.Remove(file))
 	require.NoError(t, os.Mkdir(file, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(file, "child"), []byte("x"), 0o600))
@@ -157,8 +175,8 @@ func TestReplacingProfileImageServesNewImage(t *testing.T) {
 	src := createRSSSource(t, router, "News", "https://example.test/replace")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var first, second bytes.Buffer
-	require.NoError(t, png.Encode(&first, image.NewRGBA(image.Rect(0, 0, 1, 1))))
-	require.NoError(t, png.Encode(&second, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	require.NoError(t, jpeg.Encode(&first, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
+	require.NoError(t, jpeg.Encode(&second, image.NewRGBA(image.Rect(0, 0, 2, 2)), nil))
 	initial := httptest.NewRecorder()
 	router.ServeHTTP(initial, httptest.NewRequest("PUT", path, bytes.NewReader(first.Bytes())))
 	require.Equal(t, 200, initial.Code)
@@ -182,7 +200,7 @@ func TestReplacementStorageFailurePreservesExistingImage(t *testing.T) {
 	src := createRSSSource(t, router, "News", "https://example.test/storage-failure")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var data bytes.Buffer
-	require.NoError(t, png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&data, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 	initial := httptest.NewRecorder()
 	router.ServeHTTP(initial, httptest.NewRequest("PUT", path, bytes.NewReader(data.Bytes())))
 	require.Equal(t, 200, initial.Code)
@@ -219,7 +237,7 @@ func TestReplacementDatabaseFailurePreservesExistingImage(t *testing.T) {
 	src := createRSSSource(t, router, "News", "https://example.test/db-failure")
 	path := "/api/v1/sources/" + src.ID + "/profile-image"
 	var data bytes.Buffer
-	require.NoError(t, png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	require.NoError(t, jpeg.Encode(&data, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 	initial := httptest.NewRecorder()
 	router.ServeHTTP(initial, httptest.NewRequest("PUT", path, bytes.NewReader(data.Bytes())))
 	require.Equal(t, 200, initial.Code)
@@ -246,14 +264,14 @@ func TestDeleteSourceCleansImageAndSucceedsWhenCleanupFails(t *testing.T) {
 			router := api.NewWithUploads(t, dir)
 			src := createRSSSource(t, router, "News", "https://example.test/image-delete")
 			var buf bytes.Buffer
-			require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+			require.NoError(t, jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1, 1)), nil))
 			upload := httptest.NewRecorder()
 			router.ServeHTTP(upload, httptest.NewRequest("PUT", "/api/v1/sources/"+src.ID+"/profile-image", bytes.NewReader(buf.Bytes())))
 			require.Equal(t, 200, upload.Code)
-			files, err := os.ReadDir(dir)
+			files, err := os.ReadDir(filepath.Join(dir, "source-images"))
 			require.NoError(t, err)
 			require.Len(t, files, 1)
-			file := filepath.Join(dir, files[0].Name())
+			file := filepath.Join(dir, "source-images", files[0].Name())
 			if fail {
 				require.NoError(t, os.Remove(file))
 				require.NoError(t, os.Mkdir(file, 0o755))
@@ -267,4 +285,20 @@ func TestDeleteSourceCleansImageAndSucceedsWhenCleanupFails(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSourceProfileImageRejectsPNGDespiteJPEGContentType(t *testing.T) {
+	// Arrange
+	router := api.New(t)
+	src := createRSSSource(t, router, "News", "https://example.test/png")
+	var data bytes.Buffer
+	require.NoError(t, png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 1, 1))))
+	req := httptest.NewRequest("PUT", "/api/v1/sources/"+src.ID+"/profile-image", &data)
+	req.Header.Set("Content-Type", "image/jpeg")
+	// Act
+	result := httptest.NewRecorder()
+	router.ServeHTTP(result, req)
+	// Assert
+	require.Equal(t, 400, result.Code)
+	require.Contains(t, result.Body.String(), "image must be a valid JPEG")
 }
