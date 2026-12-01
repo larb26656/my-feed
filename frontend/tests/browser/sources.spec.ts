@@ -73,72 +73,150 @@ function sourceScenario() {
 	];
 }
 
-test("creates an RSS Source", async ({ page, network }) => {
+test("creates an RSS Source", async ({ network, sourcesPage }) => {
 	// Arrange
 	network.use(...sourceScenario());
-	await page.goto("/sources");
-	await page.getByRole("button", { name: "Add Source" }).click();
+	await sourcesPage.open("/sources");
+	await sourcesPage.addSourceRole.click();
 	// Act
-	await page.getByLabel("Source name").fill("Engineering Blog");
-	await page
-		.getByLabel("RSS / Atom feed URL")
-		.fill("https://example.com/feed.xml");
-	await page.getByRole("button", { name: "Save source" }).click();
+	await sourcesPage.sourceNameField.fill("Engineering Blog");
+	await sourcesPage.feedUrl.fill("https://example.com/feed.xml");
+	await sourcesPage.saveSourceRole.click();
 	// Assert
-	await expect(
-		page.getByRole("link", { name: "Engineering Blog", exact: true }),
-	).toBeVisible();
+	await expect(sourcesPage.engineeringBlogRole).toBeVisible();
 });
 
-test("edits, deactivates and reactivates a Source", async ({
-	page,
+test("previews an RSS Source before creating it", async ({
 	network,
+	sourcesPage,
+}) => {
+	// Arrange
+	network.use(
+		...sourceScenario(),
+		http.post("*/api/v1/sources/preview", () =>
+			HttpResponse.json({
+				success: true,
+				data: {
+					entry: {
+						title: "First entry",
+						link: "https://example.com/first",
+						description: "Hello",
+					},
+				},
+			}),
+		),
+	);
+	await sourcesPage.open("/sources");
+	await sourcesPage.addSourceRole.click();
+	await sourcesPage.feedUrl.fill("https://example.com/feed.xml");
+	// Act
+	await sourcesPage.testFetch.click();
+	// Assert
+	await expect(sourcesPage.previewEntry).toBeVisible();
+});
+
+test("edits a Source", async ({ network, sourcesPage }) => {
+	// Arrange
+	network.use(...sourceScenario());
+	await sourcesPage.open("/sources");
+	await sourcesPage.actionsForNewsRole.click();
+	await sourcesPage.editSourceRole.click();
+	// Act
+	await sourcesPage.sourceNameField.fill("Updated News");
+	await sourcesPage.saveSourceRole.click();
+	// Assert
+	await expect(sourcesPage.updatedNewsRole).toBeVisible();
+});
+
+test("moves a Source between Active and Inactive", async ({
+	network,
+	sourcesPage,
 }) => {
 	// Arrange
 	network.use(...sourceScenario());
-	await page.goto("/sources");
-	await page.getByRole("button", { name: "Actions for News" }).click();
-	await page.getByRole("menuitem", { name: "Edit source" }).click();
+	await sourcesPage.open("/sources");
 	// Act
-	await page.getByLabel("Source name").fill("Updated News");
-	await page.getByRole("button", { name: "Save source" }).click();
-	await page.getByRole("button", { name: "Actions for Updated News" }).click();
-	await page.getByRole("menuitem", { name: "Deactivate source" }).click();
-	await page.getByRole("tab", { name: "Inactive" }).click();
-	await page.getByRole("button", { name: "Actions for Updated News" }).click();
-	await page.getByRole("menuitem", { name: "Activate source" }).click();
-	await page.getByRole("tab", { name: "Active", exact: true }).click();
+	await sourcesPage.actionsForNewsRole.click();
+	await sourcesPage.deactivateSourceRole.click();
+	await sourcesPage.inactiveRole.click();
+	await sourcesPage.actionsForNewsRole.click();
+	await sourcesPage.activateSourceRole.click();
+	await sourcesPage.activeRole.click();
 	// Assert
-	await expect(
-		page.getByRole("link", { name: "Updated News", exact: true }),
-	).toBeVisible();
+	await expect(sourcesPage.newsRole).toBeVisible();
 });
 
-test("previews and confirms Source deletion", async ({ page, network }) => {
+test("previews and confirms Source deletion", async ({
+	network,
+	sourcesPage,
+}) => {
 	// Arrange
 	network.use(...sourceScenario());
-	await page.goto("/sources");
-	await page.getByRole("button", { name: "Actions for News" }).click();
-	await page.getByRole("menuitem", { name: "Delete source" }).click();
-	await expect(
-		page.getByRole("link", { name: "1", exact: true }),
-	).toBeVisible();
+	await sourcesPage.open("/sources");
+	await sourcesPage.actionsForNewsRole.click();
+	await sourcesPage.deleteSourceRole2.click();
+	await expect(sourcesPage.locator1Role).toBeVisible();
 	// Act
-	await page.getByRole("button", { name: "Delete Source" }).click();
+	await sourcesPage.deleteSourceRole.click();
 	// Assert
-	await expect(page.getByRole("dialog")).toHaveCount(0);
-	await expect(page.getByRole("link", { name: "News" })).toHaveCount(0);
+	await expect(sourcesPage.dialogRole).toHaveCount(0);
+	await expect(sourcesPage.newsRole).toHaveCount(0);
 });
 
-test("opens Source actions from the mobile list", async ({ page, network }) => {
+test("opens Source actions from the mobile list", async ({
+	page,
+	network,
+	sourcesPage,
+}) => {
 	// Arrange
 	await page.setViewportSize({ width: 390, height: 844 });
 	network.use(...sourceScenario());
 	// Act
-	await page.goto("/sources");
-	await page.getByRole("button", { name: "Actions for News" }).click();
+	await sourcesPage.open("/sources");
+	await sourcesPage.actionsForNewsRole.click();
 	// Assert
-	await expect(
-		page.getByRole("menuitem", { name: "Edit source" }),
-	).toBeVisible();
+	await expect(sourcesPage.editSourceRole).toBeVisible();
+});
+
+test("searches Sources by name and type", async ({ network, sourcesPage }) => {
+	// Arrange
+	const queries: string[] = [];
+	network.use(...sourceScenario());
+	network.use(
+		http.get("*/api/v1/sources/", ({ request }) => {
+			const url = new URL(request.url);
+			queries.push(url.search);
+			return HttpResponse.json({
+				success: true,
+				data: [],
+				meta: { page: 1, pageSize: 10, total: 0, totalPages: 1 },
+			});
+		}),
+	);
+	await sourcesPage.open("/sources");
+	// Act
+	await sourcesPage.searchName.fill("News");
+	await sourcesPage.typeFilter.click();
+	await sourcesPage.rssOption.click();
+	await sourcesPage.search.click();
+	// Assert
+	await expect
+		.poll(() =>
+			queries.some(
+				(query) =>
+					query.includes("nameLike=News") && query.includes("typeEqual=rss"),
+			),
+		)
+		.toBe(true);
+});
+
+test("validates a Source before saving", async ({ network, sourcesPage }) => {
+	// Arrange
+	network.use(...sourceScenario());
+	await sourcesPage.open("/sources");
+	await sourcesPage.addSourceRole.click();
+	// Act
+	await sourcesPage.saveSourceRole.click();
+	// Assert
+	await expect(sourcesPage.missingName).toBeVisible();
 });

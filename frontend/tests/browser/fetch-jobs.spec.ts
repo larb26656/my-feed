@@ -18,8 +18,8 @@ const job = {
 };
 
 test("starts fetches for eligible Sources and shows history", async ({
-	page,
 	network,
+	fetchJobsPage,
 }) => {
 	// Arrange
 	let started = false;
@@ -42,19 +42,19 @@ test("starts fetches for eligible Sources and shows history", async ({
 			return HttpResponse.json({ success: true, data: job }, { status: 201 });
 		}),
 	);
-	await page.goto("/fetch-jobs");
-	await expect(page.getByText("Nothing is fetching right now")).toBeVisible();
+	await fetchJobsPage.open("/fetch-jobs");
+	await expect(fetchJobsPage.nothingIsFetchingRightNowText).toBeVisible();
 	// Act
-	await page.getByRole("button", { name: "Fetch now" }).click();
+	await fetchJobsPage.fetchNowRole.click();
 	// Assert
-	await expect(page.getByText("Started 1 fetch.")).toBeVisible();
-	await expect(page.getByText("4 new entries")).toBeVisible();
+	await expect(fetchJobsPage.started1FetchText).toBeVisible();
+	await expect(fetchJobsPage.locator4NewEntriesText).toBeVisible();
 	expect(requests).toEqual([{ sourceId: "rss-1" }]);
 });
 
 test("reports a Fetch Job that cannot be started", async ({
-	page,
 	network,
+	fetchJobsPage,
 }) => {
 	// Arrange
 	network.use(
@@ -71,12 +71,10 @@ test("reports a Fetch Job that cannot be started", async ({
 			),
 		),
 	);
-	await page.goto("/fetch-jobs");
-	await expect(page.getByText("Nothing is fetching right now")).toBeVisible();
+	await fetchJobsPage.open("/fetch-jobs");
+	await expect(fetchJobsPage.nothingIsFetchingRightNowText).toBeVisible();
 	// Act
-	await page.getByRole("button", { name: "Fetch now" }).click();
+	await fetchJobsPage.fetchNowRole.click();
 	// Assert
-	await expect(
-		page.getByText("Started 0; 1 could not be started."),
-	).toBeVisible();
+	await expect(fetchJobsPage.started01CouldNotBeStartedText).toBeVisible();
 });

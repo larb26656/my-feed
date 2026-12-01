@@ -2,9 +2,23 @@ import { defineNetworkFixture, type NetworkFixture } from "@msw/playwright";
 import { test as base, expect } from "@playwright/test";
 import { HttpResponse, http } from "msw";
 import { handlers } from "../mocks/handlers";
+import { EntriesPage } from "../pages/entries";
 import { FeedPage, SourceFeedPage } from "../pages/feed";
 
+import { FetchJobsPage } from "../pages/fetch-jobs";
+
+import { RecordLinkPage } from "../pages/record-link";
+
+import { SessionPage } from "../pages/session";
+
+import { SourcesPage } from "../pages/sources";
+
 export const test = base.extend<{
+	sourcesPage: SourcesPage;
+	sessionPage: SessionPage;
+	recordLinkPage: RecordLinkPage;
+	fetchJobsPage: FetchJobsPage;
+	entriesPage: EntriesPage;
 	authenticated: boolean;
 	feedPage: FeedPage;
 	sourceFeedPage: SourceFeedPage;
@@ -40,6 +54,21 @@ export const test = base.extend<{
 		},
 		{ auto: true },
 	],
+	entriesPage: async ({ page }, use) => {
+		await use(new EntriesPage(page));
+	},
+	fetchJobsPage: async ({ page }, use) => {
+		await use(new FetchJobsPage(page));
+	},
+	recordLinkPage: async ({ page }, use) => {
+		await use(new RecordLinkPage(page));
+	},
+	sessionPage: async ({ page }, use) => {
+		await use(new SessionPage(page));
+	},
+	sourcesPage: async ({ page }, use) => {
+		await use(new SourcesPage(page));
+	},
 	feedPage: async ({ page }, use) => {
 		await use(new FeedPage(page));
 	},

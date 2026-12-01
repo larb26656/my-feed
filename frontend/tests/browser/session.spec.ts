@@ -6,6 +6,7 @@ test.use({ authenticated: false });
 test("signs in and signs out of this browser Session", async ({
 	page,
 	network,
+	sessionPage,
 }) => {
 	// Arrange
 	let credentials: unknown;
@@ -28,23 +29,26 @@ test("signs in and signs out of this browser Session", async ({
 			return HttpResponse.json({ success: true, data: { ok: true } });
 		}),
 	);
-	await page.goto("/login");
+	await sessionPage.open("/login");
 	// Act
-	await page.getByLabel("Username").fill("reader");
-	await page.getByLabel("Password").fill("password");
-	await page.getByRole("button", { name: "Sign in" }).click();
-	await expect(page.getByRole("heading", { name: "My Feed" })).toBeAttached();
-	await page.goto("/settings");
-	await page.getByRole("button", { name: "Sign out" }).click();
+	await sessionPage.usernameField.fill("reader");
+	await sessionPage.passwordField.fill("password");
+	await sessionPage.signInRole.click();
+	await expect(sessionPage.myFeedRole).toBeAttached();
+	await sessionPage.open("/settings");
+	await sessionPage.signOutRole.click();
 	// Assert
-	await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+	await expect(sessionPage.signInRole2).toBeVisible();
 	expect(credentials).toEqual({ username: "reader", password: "password" });
 	expect(logout).toEqual({ refresh_token: "refresh" });
-	await page.goto("/saved");
+	await sessionPage.open("/saved");
 	await expect(page).toHaveURL(/\/login/);
 });
 
-test("shows validation and rejected credentials", async ({ page, network }) => {
+test("shows validation and rejected credentials", async ({
+	network,
+	sessionPage,
+}) => {
 	// Arrange
 	network.use(
 		http.post("*/api/v1/auth/login", () =>
@@ -54,14 +58,14 @@ test("shows validation and rejected credentials", async ({ page, network }) => {
 			),
 		),
 	);
-	await page.goto("/login");
+	await sessionPage.open("/login");
 	// Act
-	await page.getByRole("button", { name: "Sign in" }).click();
-	await expect(page.getByText("Please enter a username")).toBeVisible();
-	await expect(page.getByText("Please enter a password")).toBeVisible();
-	await page.getByLabel("Username").fill("reader");
-	await page.getByLabel("Password").fill("wrong");
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await sessionPage.signInRole.click();
+	await expect(sessionPage.pleaseEnterAUsernameText).toBeVisible();
+	await expect(sessionPage.pleaseEnterAPasswordText).toBeVisible();
+	await sessionPage.usernameField.fill("reader");
+	await sessionPage.passwordField.fill("wrong");
+	await sessionPage.signInRole.click();
 	// Assert
-	await expect(page.getByRole("alert")).toHaveText("Invalid credentials");
+	await expect(sessionPage.alertRole).toHaveText("Invalid credentials");
 });

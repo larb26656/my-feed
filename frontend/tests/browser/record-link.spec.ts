@@ -1,7 +1,10 @@
 import { HttpResponse, http } from "msw";
 import { expect, test } from "../fixtures/browser";
 
-test("records a link and reports success", async ({ page, network }) => {
+test("records a link and reports success", async ({
+	network,
+	recordLinkPage,
+}) => {
 	// Arrange
 	let submitted: unknown;
 	network.use(
@@ -13,29 +16,29 @@ test("records a link and reports success", async ({ page, network }) => {
 			);
 		}),
 	);
-	await page.goto("/record-link");
+	await recordLinkPage.open("/record-link");
 	// Act
-	await page.getByLabel("Entry title").fill("Useful article");
-	await page.getByLabel("Link (optional)").fill("https://example.com/article");
-	await page.getByRole("button", { name: "Save Link" }).click();
+	await recordLinkPage.entryTitleField.fill("Useful article");
+	await recordLinkPage.linkOptionalField.fill("https://example.com/article");
+	await recordLinkPage.saveLinkRole.click();
 	// Assert
-	await expect(page.getByText("Link saved")).toBeVisible();
+	await expect(recordLinkPage.linkSavedText).toBeVisible();
 	expect(submitted).toMatchObject({
 		title: "Useful article",
 		link: "https://example.com/article",
 	});
 });
 
-test("validates the title before submitting", async ({ page }) => {
+test("validates the title before submitting", async ({ recordLinkPage }) => {
 	// Arrange
-	await page.goto("/record-link");
+	await recordLinkPage.open("/record-link");
 	// Act
-	await page.getByRole("button", { name: "Save Link" }).click();
+	await recordLinkPage.saveLinkRole.click();
 	// Assert
-	await expect(page.getByText("Please enter an entry title")).toBeVisible();
+	await expect(recordLinkPage.pleaseEnterAnEntryTitleText).toBeVisible();
 });
 
-test("reports a failed submission", async ({ page, network }) => {
+test("reports a failed submission", async ({ network, recordLinkPage }) => {
 	// Arrange
 	network.use(
 		http.post("*/api/v1/entries/save-link", () =>
@@ -45,31 +48,34 @@ test("reports a failed submission", async ({ page, network }) => {
 			),
 		),
 	);
-	await page.goto("/record-link");
-	await page.getByLabel("Entry title").fill("Useful article");
+	await recordLinkPage.open("/record-link");
+	await recordLinkPage.entryTitleField.fill("Useful article");
 	// Act
-	await page.getByRole("button", { name: "Save Link" }).click();
+	await recordLinkPage.saveLinkRole.click();
 	// Assert
-	await expect(page.getByRole("alert")).toContainText("Could not save link");
+	await expect(recordLinkPage.alertRole).toContainText("Could not save link");
 });
 
-test("reports an existing link", async ({ page, network }) => {
+test("reports an existing link", async ({ network, recordLinkPage }) => {
 	// Arrange
 	network.use(
 		http.post("*/api/v1/entries/save-link", () =>
 			HttpResponse.json({ success: true, data: { id: "existing" } }),
 		),
 	);
-	await page.goto("/record-link");
-	await page.getByLabel("Entry title").fill("Article");
-	await page.getByLabel("Link (optional)").fill("https://example.com/article");
+	await recordLinkPage.open("/record-link");
+	await recordLinkPage.entryTitleField.fill("Article");
+	await recordLinkPage.linkOptionalField.fill("https://example.com/article");
 	// Act
-	await page.getByRole("button", { name: "Save Link" }).click();
+	await recordLinkPage.saveLinkRole.click();
 	// Assert
-	await expect(page.getByText("Link already exists")).toBeVisible();
+	await expect(recordLinkPage.linkAlreadyExistsText).toBeVisible();
 });
 
-test("adds a linkless Entry to a Push Source", async ({ page, network }) => {
+test("adds a linkless Entry to a Push Source", async ({
+	network,
+	recordLinkPage,
+}) => {
 	// Arrange
 	let submitted: unknown;
 	network.use(
@@ -90,15 +96,15 @@ test("adds a linkless Entry to a Push Source", async ({ page, network }) => {
 			);
 		}),
 	);
-	await page.goto("/record-link");
-	await page.getByRole("combobox", { name: "Source" }).click();
-	await page.getByRole("option", { name: "Briefings" }).click();
-	await page.getByLabel("Entry title").fill("Daily update");
-	await page.getByLabel("Content (Markdown)").fill("Summary");
+	await recordLinkPage.open("/record-link");
+	await recordLinkPage.sourceRole.click();
+	await recordLinkPage.briefingsRole.click();
+	await recordLinkPage.entryTitleField.fill("Daily update");
+	await recordLinkPage.contentMarkdownField.fill("Summary");
 	// Act
-	await page.getByRole("button", { name: "Add Entry" }).click();
+	await recordLinkPage.addEntryRole.click();
 	// Assert
-	await expect(page.getByText("Entry added")).toBeVisible();
+	await expect(recordLinkPage.entryAddedText).toBeVisible();
 	expect(submitted).toMatchObject({
 		sourceId: "push-1",
 		title: "Daily update",

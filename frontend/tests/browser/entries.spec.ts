@@ -12,7 +12,11 @@ const entry = {
 };
 const source = { id: "news", name: "News", type: "rss", active: true };
 
-test("saves an Entry and removes it from Saved", async ({ page, network }) => {
+test("saves an Entry and removes it from Saved", async ({
+	page,
+	network,
+	entriesPage,
+}) => {
 	// Arrange
 	let saved = false;
 	network.use(
@@ -47,23 +51,21 @@ test("saves an Entry and removes it from Saved", async ({ page, network }) => {
 			return HttpResponse.json({ success: true, data: entry });
 		}),
 	);
-	await page.goto("/");
+	await entriesPage.open("/");
 	// Act
-	await page.getByRole("button", { name: "Save A useful entry" }).click();
-	await expect(
-		page.getByRole("button", { name: "Remove A useful entry from Saved" }),
-	).toBeVisible();
-	await page.goto("/saved");
+	await entriesPage.saveAUsefulEntryRole.click();
+	await expect(entriesPage.removeAUsefulEntryFromSavedRole).toBeVisible();
+	await entriesPage.open("/saved");
 	await page
 		.getByRole("button", { name: "Remove A useful entry from Saved" })
 		.click();
 	// Assert
-	await expect(page.getByText("No saved entries yet")).toBeVisible();
+	await expect(entriesPage.noSavedEntriesYetText).toBeVisible();
 });
 
 test("opens an Entry in the reader and returns to Feed", async ({
-	page,
 	network,
+	entriesPage,
 }) => {
 	// Arrange
 	network.use(
@@ -78,20 +80,16 @@ test("opens an Entry in the reader and returns to Feed", async ({
 			HttpResponse.json({ success: true, data: entry }),
 		),
 	);
-	await page.goto("/");
+	await entriesPage.open("/");
 	// Act
-	await page.getByRole("link", { name: "A useful entry" }).click();
+	await entriesPage.aUsefulEntryRole.click();
 	// Assert
-	await expect(
-		page.getByRole("heading", { name: "Full content" }),
-	).toBeVisible();
-	await page.getByRole("button", { name: "Go back" }).click();
-	await expect(
-		page.getByRole("link", { name: "A useful entry" }),
-	).toBeVisible();
+	await expect(entriesPage.fullContentRole).toBeVisible();
+	await entriesPage.goBackRole.click();
+	await expect(entriesPage.aUsefulEntryRole).toBeVisible();
 });
 
-test("switches Feed modes", async ({ page, network }) => {
+test("switches Feed modes", async ({ network, entriesPage }) => {
 	// Arrange
 	const modes: string[] = [];
 	network.use(
@@ -105,26 +103,24 @@ test("switches Feed modes", async ({ page, network }) => {
 			});
 		}),
 	);
-	await page.goto("/");
-	await expect(
-		page.getByRole("link", { name: "balanced entry" }),
-	).toBeVisible();
+	await entriesPage.open("/");
+	await expect(entriesPage.balancedEntryRole).toBeVisible();
 	// Act
-	await page.getByRole("tab", { name: "Newest" }).click();
+	await entriesPage.newestRole.click();
 	// Assert
-	await expect(page.getByRole("link", { name: "newest entry" })).toBeVisible();
+	await expect(entriesPage.newestEntryRole).toBeVisible();
 	expect(modes).toContain("newest");
 });
 
-test("shows an empty Feed", async ({ page }) => {
+test("shows an empty Feed", async ({ entriesPage }) => {
 	// Arrange
 	// Act
-	await page.goto("/");
+	await entriesPage.open("/");
 	// Assert
-	await expect(page.getByText("Nothing to read yet")).toBeVisible();
+	await expect(entriesPage.nothingToReadYetText).toBeVisible();
 });
 
-test("shows a missing Entry", async ({ page, network }) => {
+test("shows a missing Entry", async ({ network, entriesPage }) => {
 	// Arrange
 	network.use(
 		http.get("*/api/v1/entries/missing", () =>
@@ -135,7 +131,105 @@ test("shows a missing Entry", async ({ page, network }) => {
 		),
 	);
 	// Act
-	await page.goto("/entries/missing");
+	await entriesPage.open("/entries/missing");
 	// Assert
-	await expect(page.getByText("Entry not found")).toBeVisible();
+	await expect(entriesPage.entryNotFoundText).toBeVisible();
+});
+
+test("loads the next Feed page", async ({ entriesPage, network }) => {
+	// Arrange
+	const cursors: (string | null)[] = [];
+	network.use(
+		http.get("*/api/v1/feed", ({ request }) => {
+			const cursor = new URL(request.url).searchParams.get("cursor");
+			cursors.push(cursor);
+			return HttpResponse.json({
+				success: true,
+				data: [
+					{
+						...entry,
+						id: cursor ? "entry-2" : "entry-1",
+						title: cursor ? "Second entry" : "First entry",
+					},
+				],
+				meta: { pageSize: 10, ...(cursor ? {} : { nextCursor: "next" }) },
+			});
+		}),
+	);
+	// Act
+	await entriesPage.open("/");
+	// Assert
+	await expect(entriesPage.secondEntry).toBeVisible();
+	expect(cursors).toEqual([null, "next"]);
+});
+
+test("retries a failed Feed load", async ({ entriesPage, network }) => {
+	// Arrange
+	let fail = true;
+	network.use(
+		http.get("*/api/v1/feed", () =>
+			fail
+				? HttpResponse.json(
+						{ success: false, error: { message: "Failed" } },
+						{ status: 500 },
+					)
+				: HttpResponse.json({
+						success: true,
+						data: [entry],
+						meta: { pageSize: 10 },
+					}),
+		),
+	);
+	await entriesPage.open("/");
+	await expect(entriesPage.loadError).toBeVisible({ timeout: 15000 });
+	fail = false;
+	// Act
+	await entriesPage.tryAgain.click();
+	// Assert
+	await expect(entriesPage.aUsefulEntryRole).toBeVisible();
+});
+
+test("navigates to Saved from the mobile menu", async ({
+	page,
+	entriesPage,
+	network,
+}) => {
+	// Arrange
+	await page.setViewportSize({ width: 390, height: 844 });
+	network.use(
+		http.get("*/api/v1/entries/", () =>
+			HttpResponse.json({ success: true, data: [], meta: { pageSize: 10 } }),
+		),
+	);
+	await entriesPage.open("/");
+	// Act
+	await entriesPage.menu.click();
+	await entriesPage.savedNavigation.click();
+	// Assert
+	await expect(entriesPage.noSavedEntriesYetText).toBeVisible();
+});
+
+test("reports a failure to save an Entry", async ({ entriesPage, network }) => {
+	// Arrange
+	network.use(
+		http.get("*/api/v1/feed", () =>
+			HttpResponse.json({
+				success: true,
+				data: [entry],
+				meta: { pageSize: 10 },
+			}),
+		),
+		http.post("*/api/v1/entries/entry-1/save", () =>
+			HttpResponse.json(
+				{ success: false, error: { message: "Failed" } },
+				{ status: 500 },
+			),
+		),
+	);
+	await entriesPage.open("/");
+	// Act
+	await entriesPage.saveAUsefulEntryRole.click();
+	// Assert
+	await expect(entriesPage.updateError).toBeVisible();
+	await expect(entriesPage.saveAUsefulEntryRole).toBeVisible();
 });
