@@ -7,6 +7,7 @@ import {
 	createRouter,
 	Outlet,
 	RouterProvider,
+	useParams,
 } from "@tanstack/react-router";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -86,8 +87,12 @@ function renderAt(path: string) {
 	const reader = createRoute({
 		getParentRoute: () => root,
 		path: "/entries/$entryId",
-		component: () => <EntryReaderPage entryId={reader.useParams().entryId} />,
+		component: Reader,
 	});
+	function Reader() {
+		const { entryId } = useParams({ strict: false });
+		return <EntryReaderPage entryId={entryId ?? ""} />;
+	}
 	const router = createRouter({
 		routeTree: root.addChildren([feed, reader]),
 		history: createMemoryHistory({ initialEntries: [path] }),
