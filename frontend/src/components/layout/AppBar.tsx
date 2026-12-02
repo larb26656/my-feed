@@ -38,7 +38,7 @@ export function AppBar({
 				persistent ? "sticky top-0" : "md:hidden",
 			)}
 		>
-			<div className="flex h-16 items-center gap-2 px-4">
+			<div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-2 px-4 sm:px-6">
 				{left}
 				{title && (
 					<h1 className="min-w-0 flex-1 truncate text-lg font-semibold">

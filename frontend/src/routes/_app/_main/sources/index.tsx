@@ -5,7 +5,7 @@ type SourcesSearchParams = {
 	sourceId?: string;
 };
 
-export const Route = createFileRoute("/_app/sources/")({
+export const Route = createFileRoute("/_app/_main/sources/")({
 	validateSearch: (search: Record<string, unknown>): SourcesSearchParams => ({
 		sourceId:
 			typeof search.sourceId === "string" && search.sourceId.length > 0

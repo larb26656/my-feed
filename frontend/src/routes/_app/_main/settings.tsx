@@ -6,7 +6,9 @@ import { PageContainer } from "#/components/layout/PageContainer";
 import { Button } from "#/components/ui/button";
 import { logout } from "#/lib/auth/session";
 
-export const Route = createFileRoute("/_app/settings")({ component: Settings });
+export const Route = createFileRoute("/_app/_main/settings")({
+	component: Settings,
+});
 
 function Settings() {
 	const navigate = useNavigate();
