@@ -121,6 +121,13 @@ test("shows main navigation on tab routes and hides it on full-screen routes", a
 	expect(screen.getByRole("button", { name: "Open menu" })).toBeTruthy();
 	expect(screen.getByRole("heading", { name: "Fetch Jobs" })).toBeTruthy();
 
+	await router.navigate({ to: "/settings" });
+	expect(await screen.findByRole("heading", { name: "Settings" })).toBeTruthy();
+	await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
+	expectSidebarWithoutDock();
+	setViewport("mobile");
+	expect(screen.getByRole("button", { name: "Open menu" })).toBeTruthy();
+
 	await router.navigate({ to: "/record-link" });
 	expect(
 		(await screen.findAllByRole("heading", { name: "Add Entry" })).length,

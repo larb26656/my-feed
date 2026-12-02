@@ -6,7 +6,7 @@ import { PageContainer } from "#/components/layout/PageContainer";
 import { Button } from "#/components/ui/button";
 import { logout } from "#/lib/auth/session";
 
-export const Route = createFileRoute("/_app/_shell/_main/settings")({
+export const Route = createFileRoute("/_app/_shell/settings")({
 	component: Settings,
 });
 
@@ -25,8 +25,8 @@ function Settings() {
 	};
 
 	return (
-		<>
-			<AppBar left={<AppMenuButton />} />
+		<div className="pb-[env(safe-area-inset-bottom,0px)]">
+			<AppBar className="sticky top-0" left={<AppMenuButton />} />
 			<PageContainer>
 				<section className="space-y-4">
 					<h1 className="text-xl font-semibold tracking-tight">Settings</h1>
@@ -38,6 +38,6 @@ function Settings() {
 					</Button>
 				</section>
 			</PageContainer>
-		</>
+		</div>
 	);
 }
