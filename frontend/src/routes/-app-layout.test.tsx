@@ -83,6 +83,15 @@ function expectNoShell() {
 	}
 }
 
+function expectSidebarWithoutDock() {
+	setViewport("mobile");
+	expect(mainNavigation()).toHaveLength(0);
+	expect(screen.queryByRole("complementary")).toBeNull();
+	setViewport("desktop");
+	expect(screen.getByRole("complementary")).toBeTruthy();
+	expect(mainNavigation()).toHaveLength(1);
+}
+
 test("shows main navigation on tab routes and hides it on full-screen routes", async () => {
 	const router = renderAt("/entries/x");
 
@@ -100,12 +109,17 @@ test("shows main navigation on tab routes and hides it on full-screen routes", a
 	await waitFor(() =>
 		expect(router.state.location.pathname).toBe("/sources/x"),
 	);
+	expectSidebarWithoutDock();
+
+	await router.navigate({ to: "/fetch-jobs" });
+	expect(await screen.findByRole("button", { name: "Fetch now" })).toBeTruthy();
+	await waitFor(() =>
+		expect(router.state.location.pathname).toBe("/fetch-jobs"),
+	);
+	expectSidebarWithoutDock();
 	setViewport("mobile");
-	expect(mainNavigation()).toHaveLength(0);
-	expect(screen.queryByRole("complementary")).toBeNull();
-	setViewport("desktop");
-	expect(screen.getByRole("complementary")).toBeTruthy();
-	expect(mainNavigation()).toHaveLength(1);
+	expect(screen.getByRole("button", { name: "Open menu" })).toBeTruthy();
+	expect(screen.getByRole("heading", { name: "Fetch Jobs" })).toBeTruthy();
 
 	await router.navigate({ to: "/record-link" });
 	expect(

@@ -25,17 +25,20 @@ export function AppBar({
 	left,
 	right,
 	persistent = false,
+	className,
 }: {
 	title?: string;
 	left?: ReactNode;
 	right?: ReactNode;
 	persistent?: boolean;
+	className?: string;
 }) {
 	return (
 		<header
 			className={cn(
 				"z-30 border-b bg-card pt-[env(safe-area-inset-top,0px)]",
 				persistent ? "sticky top-0" : "md:hidden",
+				className,
 			)}
 		>
 			<div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-2 px-4 sm:px-6">
