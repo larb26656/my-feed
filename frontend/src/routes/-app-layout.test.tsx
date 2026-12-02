@@ -15,6 +15,16 @@ import { routeTree } from "#/routeTree.gen";
 beforeEach(() => {
 	setTokens("access-token", "refresh-token");
 	vi.stubGlobal("scrollTo", vi.fn());
+	const style = document.createElement("style");
+	style.dataset.viewport = "layout";
+	// jsdom does not apply Tailwind breakpoints, so these rules stand in for
+	// `hidden md:block` (sidebar) and `md:hidden` (mobile dock).
+	style.textContent = `
+		html[data-viewport="mobile"] .hidden { display: none !important; }
+		html[data-viewport="desktop"] .hidden.md\\:block { display: block !important; }
+		html[data-viewport="desktop"] .md\\:hidden { display: none !important; }
+	`;
+	document.head.appendChild(style);
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string) => {
@@ -35,6 +45,8 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	clearTokens();
+	document.documentElement.removeAttribute("data-viewport");
+	document.querySelector("[data-viewport='layout']")?.remove();
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
@@ -55,8 +67,20 @@ function renderAt(path: string) {
 	return router;
 }
 
+function setViewport(viewport: "mobile" | "desktop") {
+	document.documentElement.dataset.viewport = viewport;
+}
+
 function mainNavigation() {
 	return screen.queryAllByRole("navigation", { name: "Main navigation" });
+}
+
+function expectNoShell() {
+	for (const viewport of ["mobile", "desktop"] as const) {
+		setViewport(viewport);
+		expect(screen.queryByRole("complementary")).toBeNull();
+		expect(mainNavigation()).toHaveLength(0);
+	}
 }
 
 test("shows main navigation on tab routes and hides it on full-screen routes", async () => {
@@ -66,7 +90,7 @@ test("shows main navigation on tab routes and hides it on full-screen routes", a
 	await waitFor(() =>
 		expect(router.state.location.pathname).toBe("/entries/x"),
 	);
-	expect(mainNavigation()).toHaveLength(0);
+	expectNoShell();
 
 	await router.navigate({
 		to: "/sources/$sourceId",
@@ -76,7 +100,12 @@ test("shows main navigation on tab routes and hides it on full-screen routes", a
 	await waitFor(() =>
 		expect(router.state.location.pathname).toBe("/sources/x"),
 	);
+	setViewport("mobile");
 	expect(mainNavigation()).toHaveLength(0);
+	expect(screen.queryByRole("complementary")).toBeNull();
+	setViewport("desktop");
+	expect(screen.getByRole("complementary")).toBeTruthy();
+	expect(mainNavigation()).toHaveLength(1);
 
 	await router.navigate({ to: "/record-link" });
 	expect(
@@ -85,17 +114,25 @@ test("shows main navigation on tab routes and hides it on full-screen routes", a
 	await waitFor(() =>
 		expect(router.state.location.pathname).toBe("/record-link"),
 	);
-	expect(mainNavigation()).toHaveLength(0);
+	expectNoShell();
 
 	await router.navigate({ to: "/" });
-	expect(
-		(await screen.findAllByRole("navigation", { name: "Main navigation" }))
-			.length,
-	).toBeGreaterThan(0);
+	expect(await screen.findByRole("heading", { name: "My Feed" })).toBeTruthy();
 	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+	setViewport("mobile");
+	expect(screen.queryByRole("complementary")).toBeNull();
+	expect(mainNavigation().length).toBeGreaterThan(0);
+	setViewport("desktop");
+	expect(screen.getByRole("complementary")).toBeTruthy();
+	expect(mainNavigation()).toHaveLength(1);
 
 	await router.navigate({ to: "/saved" });
 	expect(await screen.findByText("No saved entries yet")).toBeTruthy();
 	await waitFor(() => expect(router.state.location.pathname).toBe("/saved"));
+	setViewport("desktop");
+	expect(screen.getByRole("complementary")).toBeTruthy();
+	expect(mainNavigation()).toHaveLength(1);
+	setViewport("mobile");
+	expect(screen.queryByRole("complementary")).toBeNull();
 	expect(mainNavigation().length).toBeGreaterThan(0);
 });

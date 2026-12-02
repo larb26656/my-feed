@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SourceFeedPage } from "#/features/feed/SourceFeedPage";
-export const Route = createFileRoute("/_app/sources/$sourceId")({
+export const Route = createFileRoute("/_app/_shell/sources/$sourceId")({
 	component: Source,
 });
 function Source() {

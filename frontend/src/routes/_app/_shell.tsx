@@ -1,13 +1,12 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppSidebar } from "#/components/layout/AppSidebar";
-import { MobileNavigation } from "#/components/layout/MobileNavigation";
 
-export const Route = createFileRoute("/_app/_main")({
-	component: MainLayout,
+export const Route = createFileRoute("/_app/_shell")({
+	component: SidebarLayout,
 });
 
-function MainLayout() {
+function SidebarLayout() {
 	const [collapsed, setCollapsed] = useState(
 		() => localStorage.getItem("sidebar-collapsed") === "true",
 	);
@@ -24,10 +23,9 @@ function MainLayout() {
 			<div className="sticky top-0 hidden h-screen border-r md:block">
 				<AppSidebar collapsed={collapsed} onToggle={toggleSidebar} />
 			</div>
-			<main className="min-w-0 bg-muted/50 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-0 dark:bg-background">
+			<main className="min-w-0 bg-muted/50 dark:bg-background">
 				<Outlet />
 			</main>
-			<MobileNavigation />
 		</div>
 	);
 }

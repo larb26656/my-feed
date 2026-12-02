@@ -4,7 +4,7 @@ import { AppMenuButton } from "#/components/layout/AppMenuButton";
 import { PageContainer } from "#/components/layout/PageContainer";
 import { FetchJobsPage } from "#/features/fetch-jobs/FetchJobsPage";
 
-export const Route = createFileRoute("/_app/_main/fetch-jobs/")({
+export const Route = createFileRoute("/_app/_shell/_main/fetch-jobs/")({
 	component: () => (
 		<>
 			<AppBar title="Fetch Jobs" left={<AppMenuButton />} />
