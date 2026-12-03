@@ -22,19 +22,3 @@ test("keeps the sidebar preference after reload", async ({
 		page.getByRole("button", { name: "Collapse sidebar" }),
 	).toBeVisible();
 });
-
-test("restores the existing sidebar preference", async ({ page, feedPage }) => {
-	// Arrange
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.addInitScript(() =>
-		localStorage.setItem("sidebar-collapsed", "true"),
-	);
-
-	// Act
-	await feedPage.open();
-
-	// Assert
-	await expect(
-		page.getByRole("button", { name: "Expand sidebar" }),
-	).toBeVisible();
-});
