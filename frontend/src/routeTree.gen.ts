@@ -11,14 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppShellRouteImport } from './routes/_app/_shell'
 import { Route as AppRecordLinkRouteImport } from './routes/_app/record-link'
-import { Route as AppSavedRouteImport } from './routes/_app/saved'
-import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppShellMainRouteImport } from './routes/_app/_shell/_main'
+import { Route as AppShellSettingsRouteImport } from './routes/_app/_shell/settings'
 import { Route as AppEntriesEntryIdRouteImport } from './routes/_app/entries/$entryId'
-import { Route as AppFetchJobsIndexRouteImport } from './routes/_app/fetch-jobs/index'
-import { Route as AppSourcesIndexRouteImport } from './routes/_app/sources/index'
-import { Route as AppSourcesSourceIdRouteImport } from './routes/_app/sources/$sourceId'
+import { Route as AppShellMainIndexRouteImport } from './routes/_app/_shell/_main/index'
+import { Route as AppShellMainSavedRouteImport } from './routes/_app/_shell/_main/saved'
+import { Route as AppShellFetchJobsIndexRouteImport } from './routes/_app/_shell/fetch-jobs/index'
+import { Route as AppShellSourcesSourceIdRouteImport } from './routes/_app/_shell/sources/$sourceId'
+import { Route as AppShellMainSourcesIndexRouteImport } from './routes/_app/_shell/_main/sources/index'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -29,9 +31,8 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppIndexRoute = AppIndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AppShellRoute = AppShellRouteImport.update({
+  id: '/_shell',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRecordLinkRoute = AppRecordLinkRouteImport.update({
@@ -39,71 +40,83 @@ const AppRecordLinkRoute = AppRecordLinkRouteImport.update({
   path: '/record-link',
   getParentRoute: () => AppRoute,
 } as any)
-const AppSavedRoute = AppSavedRouteImport.update({
-  id: '/saved',
-  path: '/saved',
-  getParentRoute: () => AppRoute,
+const AppShellMainRoute = AppShellMainRouteImport.update({
+  id: '/_main',
+  getParentRoute: () => AppShellRoute,
 } as any)
-const AppSettingsRoute = AppSettingsRouteImport.update({
+const AppShellSettingsRoute = AppShellSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AppRoute,
+  getParentRoute: () => AppShellRoute,
 } as any)
 const AppEntriesEntryIdRoute = AppEntriesEntryIdRouteImport.update({
   id: '/entries/$entryId',
   path: '/entries/$entryId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppFetchJobsIndexRoute = AppFetchJobsIndexRouteImport.update({
+const AppShellMainIndexRoute = AppShellMainIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppShellMainRoute,
+} as any)
+const AppShellMainSavedRoute = AppShellMainSavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => AppShellMainRoute,
+} as any)
+const AppShellFetchJobsIndexRoute = AppShellFetchJobsIndexRouteImport.update({
   id: '/fetch-jobs/',
   path: '/fetch-jobs/',
-  getParentRoute: () => AppRoute,
+  getParentRoute: () => AppShellRoute,
 } as any)
-const AppSourcesIndexRoute = AppSourcesIndexRouteImport.update({
-  id: '/sources/',
-  path: '/sources/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSourcesSourceIdRoute = AppSourcesSourceIdRouteImport.update({
+const AppShellSourcesSourceIdRoute = AppShellSourcesSourceIdRouteImport.update({
   id: '/sources/$sourceId',
   path: '/sources/$sourceId',
-  getParentRoute: () => AppRoute,
+  getParentRoute: () => AppShellRoute,
 } as any)
+const AppShellMainSourcesIndexRoute =
+  AppShellMainSourcesIndexRouteImport.update({
+    id: '/sources/',
+    path: '/sources/',
+    getParentRoute: () => AppShellMainRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AppIndexRoute
+  '/': typeof AppShellMainIndexRoute
   '/login': typeof LoginRoute
   '/record-link': typeof AppRecordLinkRoute
-  '/saved': typeof AppSavedRoute
-  '/settings': typeof AppSettingsRoute
+  '/settings': typeof AppShellSettingsRoute
   '/entries/$entryId': typeof AppEntriesEntryIdRoute
-  '/sources/$sourceId': typeof AppSourcesSourceIdRoute
-  '/fetch-jobs/': typeof AppFetchJobsIndexRoute
-  '/sources/': typeof AppSourcesIndexRoute
+  '/saved': typeof AppShellMainSavedRoute
+  '/sources/$sourceId': typeof AppShellSourcesSourceIdRoute
+  '/fetch-jobs/': typeof AppShellFetchJobsIndexRoute
+  '/sources/': typeof AppShellMainSourcesIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof AppShellMainIndexRoute
   '/login': typeof LoginRoute
   '/record-link': typeof AppRecordLinkRoute
-  '/saved': typeof AppSavedRoute
-  '/settings': typeof AppSettingsRoute
-  '/': typeof AppIndexRoute
+  '/settings': typeof AppShellSettingsRoute
   '/entries/$entryId': typeof AppEntriesEntryIdRoute
-  '/sources/$sourceId': typeof AppSourcesSourceIdRoute
-  '/fetch-jobs': typeof AppFetchJobsIndexRoute
-  '/sources': typeof AppSourcesIndexRoute
+  '/saved': typeof AppShellMainSavedRoute
+  '/sources/$sourceId': typeof AppShellSourcesSourceIdRoute
+  '/fetch-jobs': typeof AppShellFetchJobsIndexRoute
+  '/sources': typeof AppShellMainSourcesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
+  '/_app/_shell': typeof AppShellRouteWithChildren
   '/_app/record-link': typeof AppRecordLinkRoute
-  '/_app/saved': typeof AppSavedRoute
-  '/_app/settings': typeof AppSettingsRoute
-  '/_app/': typeof AppIndexRoute
+  '/_app/_shell/_main': typeof AppShellMainRouteWithChildren
+  '/_app/_shell/settings': typeof AppShellSettingsRoute
   '/_app/entries/$entryId': typeof AppEntriesEntryIdRoute
-  '/_app/sources/$sourceId': typeof AppSourcesSourceIdRoute
-  '/_app/fetch-jobs/': typeof AppFetchJobsIndexRoute
-  '/_app/sources/': typeof AppSourcesIndexRoute
+  '/_app/_shell/_main/saved': typeof AppShellMainSavedRoute
+  '/_app/_shell/sources/$sourceId': typeof AppShellSourcesSourceIdRoute
+  '/_app/_shell/_main/': typeof AppShellMainIndexRoute
+  '/_app/_shell/fetch-jobs/': typeof AppShellFetchJobsIndexRoute
+  '/_app/_shell/_main/sources/': typeof AppShellMainSourcesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,20 +124,20 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/record-link'
-    | '/saved'
     | '/settings'
     | '/entries/$entryId'
+    | '/saved'
     | '/sources/$sourceId'
     | '/fetch-jobs/'
     | '/sources/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/login'
     | '/record-link'
-    | '/saved'
     | '/settings'
-    | '/'
     | '/entries/$entryId'
+    | '/saved'
     | '/sources/$sourceId'
     | '/fetch-jobs'
     | '/sources'
@@ -132,14 +145,16 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/login'
+    | '/_app/_shell'
     | '/_app/record-link'
-    | '/_app/saved'
-    | '/_app/settings'
-    | '/_app/'
+    | '/_app/_shell/_main'
+    | '/_app/_shell/settings'
     | '/_app/entries/$entryId'
-    | '/_app/sources/$sourceId'
-    | '/_app/fetch-jobs/'
-    | '/_app/sources/'
+    | '/_app/_shell/_main/saved'
+    | '/_app/_shell/sources/$sourceId'
+    | '/_app/_shell/_main/'
+    | '/_app/_shell/fetch-jobs/'
+    | '/_app/_shell/_main/sources/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -163,11 +178,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/': {
-      id: '/_app/'
-      path: '/'
+    '/_app/_shell': {
+      id: '/_app/_shell'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AppIndexRouteImport
+      preLoaderRoute: typeof AppShellRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/record-link': {
@@ -177,19 +192,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRecordLinkRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/saved': {
-      id: '/_app/saved'
-      path: '/saved'
-      fullPath: '/saved'
-      preLoaderRoute: typeof AppSavedRouteImport
-      parentRoute: typeof AppRoute
+    '/_app/_shell/_main': {
+      id: '/_app/_shell/_main'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppShellMainRouteImport
+      parentRoute: typeof AppShellRoute
     }
-    '/_app/settings': {
-      id: '/_app/settings'
+    '/_app/_shell/settings': {
+      id: '/_app/_shell/settings'
       path: '/settings'
       fullPath: '/settings'
-      preLoaderRoute: typeof AppSettingsRouteImport
-      parentRoute: typeof AppRoute
+      preLoaderRoute: typeof AppShellSettingsRouteImport
+      parentRoute: typeof AppShellRoute
     }
     '/_app/entries/$entryId': {
       id: '/_app/entries/$entryId'
@@ -198,50 +213,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEntriesEntryIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/fetch-jobs/': {
-      id: '/_app/fetch-jobs/'
+    '/_app/_shell/_main/': {
+      id: '/_app/_shell/_main/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AppShellMainIndexRouteImport
+      parentRoute: typeof AppShellMainRoute
+    }
+    '/_app/_shell/_main/saved': {
+      id: '/_app/_shell/_main/saved'
+      path: '/saved'
+      fullPath: '/saved'
+      preLoaderRoute: typeof AppShellMainSavedRouteImport
+      parentRoute: typeof AppShellMainRoute
+    }
+    '/_app/_shell/fetch-jobs/': {
+      id: '/_app/_shell/fetch-jobs/'
       path: '/fetch-jobs'
       fullPath: '/fetch-jobs/'
-      preLoaderRoute: typeof AppFetchJobsIndexRouteImport
-      parentRoute: typeof AppRoute
+      preLoaderRoute: typeof AppShellFetchJobsIndexRouteImport
+      parentRoute: typeof AppShellRoute
     }
-    '/_app/sources/': {
-      id: '/_app/sources/'
-      path: '/sources'
-      fullPath: '/sources/'
-      preLoaderRoute: typeof AppSourcesIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/sources/$sourceId': {
-      id: '/_app/sources/$sourceId'
+    '/_app/_shell/sources/$sourceId': {
+      id: '/_app/_shell/sources/$sourceId'
       path: '/sources/$sourceId'
       fullPath: '/sources/$sourceId'
-      preLoaderRoute: typeof AppSourcesSourceIdRouteImport
-      parentRoute: typeof AppRoute
+      preLoaderRoute: typeof AppShellSourcesSourceIdRouteImport
+      parentRoute: typeof AppShellRoute
+    }
+    '/_app/_shell/_main/sources/': {
+      id: '/_app/_shell/_main/sources/'
+      path: '/sources'
+      fullPath: '/sources/'
+      preLoaderRoute: typeof AppShellMainSourcesIndexRouteImport
+      parentRoute: typeof AppShellMainRoute
     }
   }
 }
 
+interface AppShellMainRouteChildren {
+  AppShellMainSavedRoute: typeof AppShellMainSavedRoute
+  AppShellMainIndexRoute: typeof AppShellMainIndexRoute
+  AppShellMainSourcesIndexRoute: typeof AppShellMainSourcesIndexRoute
+}
+
+const AppShellMainRouteChildren: AppShellMainRouteChildren = {
+  AppShellMainSavedRoute: AppShellMainSavedRoute,
+  AppShellMainIndexRoute: AppShellMainIndexRoute,
+  AppShellMainSourcesIndexRoute: AppShellMainSourcesIndexRoute,
+}
+
+const AppShellMainRouteWithChildren = AppShellMainRoute._addFileChildren(
+  AppShellMainRouteChildren,
+)
+
+interface AppShellRouteChildren {
+  AppShellMainRoute: typeof AppShellMainRouteWithChildren
+  AppShellSettingsRoute: typeof AppShellSettingsRoute
+  AppShellSourcesSourceIdRoute: typeof AppShellSourcesSourceIdRoute
+  AppShellFetchJobsIndexRoute: typeof AppShellFetchJobsIndexRoute
+}
+
+const AppShellRouteChildren: AppShellRouteChildren = {
+  AppShellMainRoute: AppShellMainRouteWithChildren,
+  AppShellSettingsRoute: AppShellSettingsRoute,
+  AppShellSourcesSourceIdRoute: AppShellSourcesSourceIdRoute,
+  AppShellFetchJobsIndexRoute: AppShellFetchJobsIndexRoute,
+}
+
+const AppShellRouteWithChildren = AppShellRoute._addFileChildren(
+  AppShellRouteChildren,
+)
+
 interface AppRouteChildren {
+  AppShellRoute: typeof AppShellRouteWithChildren
   AppRecordLinkRoute: typeof AppRecordLinkRoute
-  AppSavedRoute: typeof AppSavedRoute
-  AppSettingsRoute: typeof AppSettingsRoute
-  AppIndexRoute: typeof AppIndexRoute
   AppEntriesEntryIdRoute: typeof AppEntriesEntryIdRoute
-  AppSourcesSourceIdRoute: typeof AppSourcesSourceIdRoute
-  AppFetchJobsIndexRoute: typeof AppFetchJobsIndexRoute
-  AppSourcesIndexRoute: typeof AppSourcesIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppShellRoute: AppShellRouteWithChildren,
   AppRecordLinkRoute: AppRecordLinkRoute,
-  AppSavedRoute: AppSavedRoute,
-  AppSettingsRoute: AppSettingsRoute,
-  AppIndexRoute: AppIndexRoute,
   AppEntriesEntryIdRoute: AppEntriesEntryIdRoute,
-  AppSourcesSourceIdRoute: AppSourcesSourceIdRoute,
-  AppFetchJobsIndexRoute: AppFetchJobsIndexRoute,
-  AppSourcesIndexRoute: AppSourcesIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

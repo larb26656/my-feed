@@ -17,7 +17,7 @@ export function EntryReaderPage({ entryId }: { entryId: string }) {
 	const goBack = useBackNavigation("/");
 
 	return (
-		<div className="min-h-dvh bg-background text-foreground max-md:-mb-[calc(6rem+env(safe-area-inset-bottom,0px))] max-md:pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+		<div className="min-h-dvh bg-background pb-[env(safe-area-inset-bottom,0px)] text-foreground">
 			<AppBar
 				persistent
 				title={query.data?.title}

@@ -64,9 +64,9 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 		queryClient,
 	]);
 	return (
-		<>
-			<header className="z-30 border-b bg-card pt-[env(safe-area-inset-top,0px)]">
-				<div className="flex h-16 items-center gap-2 px-4">
+		<div className="pb-[env(safe-area-inset-bottom,0px)]">
+			<header className="sticky top-0 z-30 border-b bg-card pt-[env(safe-area-inset-top,0px)]">
+				<div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-2 px-4 sm:px-6">
 					<AppBarButton aria-label="Go back" onClick={goBack}>
 						<ArrowLeft />
 					</AppBarButton>
@@ -76,7 +76,7 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 				</div>
 			</header>
 			<PullToRefresh onRefresh={() => query.refetch()}>
-				<section className="mx-auto max-w-6xl md:px-5 md:py-7">
+				<section className="mx-auto w-full max-w-3xl md:px-6 md:py-7">
 					<SourceHeader
 						source={source}
 						loading={sourcesLoading}
@@ -99,6 +99,6 @@ export function SourceFeedPage({ sourceId }: { sourceId: string }) {
 					/>
 				</section>
 			</PullToRefresh>
-		</>
+		</div>
 	);
 }
