@@ -146,7 +146,8 @@ body {
     cursor: pointer;
   }
   body {
-    @apply bg-background text-foreground;
+    /* Relative positioning lets the drawer overlay cover the viewport on iOS. */
+    @apply relative bg-background text-foreground;
   }
   html {
     @apply font-sans;

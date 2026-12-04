@@ -8,7 +8,7 @@ import { FeedPage, SourceFeedPage } from "../pages/feed";
 import { FetchJobsPage } from "../pages/fetch-jobs";
 
 import { RecordLinkPage } from "../pages/record-link";
-
+import { SavedPage } from "../pages/saved";
 import { SessionPage } from "../pages/session";
 
 import { SourcesPage } from "../pages/sources";
@@ -22,6 +22,7 @@ export const test = base.extend<{
 	authenticated: boolean;
 	feedPage: FeedPage;
 	sourceFeedPage: SourceFeedPage;
+	savedPage: SavedPage;
 	network: NetworkFixture;
 }>({
 	authenticated: [true, { option: true }],
@@ -74,6 +75,9 @@ export const test = base.extend<{
 	},
 	sourceFeedPage: async ({ page }, use) => {
 		await use(new SourceFeedPage(page));
+	},
+	savedPage: async ({ page }, use) => {
+		await use(new SavedPage(page));
 	},
 });
 export { expect };
