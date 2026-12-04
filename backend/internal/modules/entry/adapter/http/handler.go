@@ -236,6 +236,7 @@ func (h *Handler) replaceEntryBody(c *gin.Context) {
 // @Param cursor query string false "Continuation cursor"
 // @Param pageSize query int false "Page size" minimum(1) maximum(100) default(10)
 // @Param sourceId query string false "Source ID" format(uuid)
+// @Param sourceType query string false "Source type" Enums(rss, youtube, medium, bluesky, devto, push, manual)
 // @Param unread query bool false "Only unread Entries"
 // @Param savedOnly query bool false "Only saved Entries"
 // @Param createdAtSort query string false "Sort by recorded time" Enums(asc, desc)

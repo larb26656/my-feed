@@ -19,6 +19,7 @@ export function useEntries(filters: EntryFilters, refetchOnMount = false) {
 			const params = new URLSearchParams({
 				[filters.sortField]: filters.sortDirection,
 			});
+			if (filters.sourceType) params.set("sourceType", filters.sourceType);
 			if (filters.sourceId) params.set("sourceId", filters.sourceId);
 			if (filters.savedOnly) params.set("savedOnly", "true");
 			if (filters.unread) params.set("unread", "true");

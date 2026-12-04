@@ -14,16 +14,14 @@ import { cn } from "#/lib/utils";
 export type SearchableSelectOption = {
 	value: string;
 	label: string;
+	/** Extra strings the search box matches in addition to the label. */
+	keywords?: string[];
+	/** Short secondary text shown on the row. The search box does not match it. */
+	detail?: string;
 	icon?: ReactNode;
 };
 
 const allValue = "__all__";
-
-function matchesQuery(label: string, search: string) {
-	const needle = search.trim().toLowerCase();
-	if (!needle) return true;
-	return label.toLowerCase().includes(needle);
-}
 
 export function SearchableSelect({
 	value,
@@ -78,9 +76,15 @@ export function SearchableSelect({
 					label={searchPlaceholder}
 					className="min-h-0 overflow-hidden rounded-lg border bg-transparent"
 					shouldFilter
-					filter={(_value, search, keywords) =>
-						matchesQuery(keywords?.[0] ?? "", search) ? 1 : 0
-					}
+					filter={(_value, search, keywords = []) => {
+						const needle = search.trim().toLowerCase();
+						if (!needle) return 1;
+						return keywords.some((keyword) =>
+							keyword.toLowerCase().includes(needle),
+						)
+							? 1
+							: 0;
+					}}
 				>
 					<CommandInput placeholder={searchPlaceholder} autoFocus />
 					<CommandList id={listId} className="max-h-[min(16rem,40dvh)]">
@@ -106,7 +110,7 @@ export function SearchableSelect({
 								<CommandItem
 									key={option.value}
 									value={option.value}
-									keywords={[option.label]}
+									keywords={[option.label, ...(option.keywords ?? [])]}
 									onSelect={() => choose(option.value)}
 								>
 									{option.icon ? (
@@ -114,7 +118,17 @@ export function SearchableSelect({
 											{option.icon}
 										</span>
 									) : null}
-									<span className="truncate">{option.label}</span>
+									<span className="min-w-0 flex-1 truncate">
+										{option.label}
+									</span>
+									{option.detail ? (
+										<span
+											aria-hidden="true"
+											className="shrink-0 text-xs text-muted-foreground"
+										>
+											{option.detail}
+										</span>
+									) : null}
 									<Check
 										aria-hidden="true"
 										className={cn(

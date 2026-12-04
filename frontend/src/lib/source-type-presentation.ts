@@ -22,10 +22,16 @@ const sourceTypePresentation: Record<string, SourceTypePresentation> = {
 	push: { label: "Push", icon: Inbox },
 };
 
+export const sourceTypes = Object.keys(sourceTypePresentation);
+
+export function isKnownSourceType(type: string): boolean {
+	return Object.hasOwn(sourceTypePresentation, type);
+}
+
 export function getSourceTypePresentation(
 	type: string,
 ): SourceTypePresentation {
-	return Object.hasOwn(sourceTypePresentation, type)
+	return isKnownSourceType(type)
 		? sourceTypePresentation[type]
 		: { label: type, icon: Layers3 };
 }
