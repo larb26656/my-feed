@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SavedPage } from "#/features/feed/SavedPage";
 import {
-	normalizeSavedFilters,
-	type SavedFilters,
-} from "#/features/feed/savedFilters";
+	normalizeSavedCriteria,
+	type SavedCriteria,
+} from "#/features/feed/savedCriteria";
 
 export const Route = createFileRoute("/_app/_shell/_main/saved")({
-	validateSearch: (search: Record<string, unknown>): SavedFilters =>
-		normalizeSavedFilters({
+	validateSearch: (search: Record<string, unknown>): SavedCriteria =>
+		normalizeSavedCriteria({
 			sourceId:
 				typeof search.sourceId === "string" ? search.sourceId : undefined,
 		}),

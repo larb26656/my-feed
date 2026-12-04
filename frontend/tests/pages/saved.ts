@@ -6,7 +6,7 @@ export class SavedPage {
 	readonly apply: Locator;
 	readonly cancel: Locator;
 	readonly clear: Locator;
-	readonly clearFilter: Locator;
+	readonly clearCriteria: Locator;
 	readonly noSavedEntries: Locator;
 	readonly filteredEmpty: Locator;
 	readonly sourceSelect: Locator;
@@ -21,7 +21,7 @@ export class SavedPage {
 		this.apply = page.getByRole("button", { name: "Apply", exact: true });
 		this.cancel = page.getByRole("button", { name: "Cancel", exact: true });
 		this.clear = page.getByRole("button", { name: "Clear", exact: true });
-		this.clearFilter = page.getByRole("button", {
+		this.clearCriteria = page.getByRole("button", {
 			name: "Clear filter",
 			exact: true,
 		});

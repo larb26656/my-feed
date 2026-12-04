@@ -12,45 +12,45 @@ import { FeedSort } from "./FeedSort";
 import { useFeedState } from "./FeedState";
 import { SourceSelect } from "./SourceSelect";
 import {
-	isEmptyFilters,
-	normalizeSavedFilters,
-	type SavedFilters,
-} from "./savedFilters";
+	isEmptyCriteria,
+	normalizeSavedCriteria,
+	type SavedCriteria,
+} from "./savedCriteria";
 import { useFeedSort } from "./useFeedSort";
 
 export function SavedPage() {
-	const urlFilters = useSearch({
+	const urlCriteria = useSearch({
 		from: "/_app/_shell/_main/saved",
 	});
 	const navigate = useNavigate();
 	const { allSources } = useFeedState();
 	const sort = useFeedSort("savedAtSort");
-	const applied = normalizeSavedFilters(
-		urlFilters,
+	const criteria = normalizeSavedCriteria(
+		urlCriteria,
 		allSources.map((source) => source.id),
 	);
-	const [draft, setDraft] = useState<SavedFilters>(applied);
+	const [draftCriteria, setDraftCriteria] = useState<SavedCriteria>(criteria);
 
-	function writeFilters(filters: SavedFilters) {
-		const next = normalizeSavedFilters(filters);
+	function writeCriteria(nextCriteria: SavedCriteria) {
+		const next = normalizeSavedCriteria(nextCriteria);
 		void navigate({
 			to: "/saved",
 			search: { sourceId: next.sourceId },
 		});
 	}
 
-	function clearFilter() {
-		setDraft({});
-		writeFilters({});
+	function clearCriteria() {
+		setDraftCriteria({});
+		writeCriteria({});
 	}
 
 	const query = useEntries({
 		savedOnly: true,
 		sortField: sort.sortField,
 		sortDirection: sort.sortDirection,
-		...applied,
+		...criteria,
 	});
-	const filtered = !isEmptyFilters(applied);
+	const filtered = !isEmptyCriteria(criteria);
 
 	return (
 		<>
@@ -63,18 +63,18 @@ export function SavedPage() {
 						<FilterButton
 							mode="apply"
 							active={filtered}
-							onClear={clearFilter}
-							onApply={() => writeFilters(draft)}
-							onCancel={() => setDraft(applied)}
+							onClear={clearCriteria}
+							onApply={() => writeCriteria(draftCriteria)}
+							onCancel={() => setDraftCriteria(criteria)}
 							onOpenChange={(open) => {
-								if (open) setDraft(applied);
+								if (open) setDraftCriteria(criteria);
 							}}
 						>
 							<SourceSelect
 								sources={allSources}
-								value={draft.sourceId}
+								value={draftCriteria.sourceId}
 								onChange={(sourceId) =>
-									setDraft(normalizeSavedFilters({ sourceId }))
+									setDraftCriteria(normalizeSavedCriteria({ sourceId }))
 								}
 							/>
 						</FilterButton>
@@ -87,7 +87,7 @@ export function SavedPage() {
 									illustration="search"
 									title="No saved entries from this source"
 									action={
-										<Button type="button" onClick={clearFilter}>
+										<Button type="button" onClick={clearCriteria}>
 											Clear filter
 										</Button>
 									}

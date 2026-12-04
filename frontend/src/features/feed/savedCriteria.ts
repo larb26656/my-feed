@@ -1,4 +1,4 @@
-export type SavedFilters = {
+export type SavedCriteria = {
 	sourceId?: string;
 };
 
@@ -7,16 +7,16 @@ function definedSourceId(sourceId: string | undefined) {
 	return trimmed ? trimmed : undefined;
 }
 
-export function normalizeSavedFilters(
-	filters: SavedFilters,
+export function normalizeSavedCriteria(
+	criteria: SavedCriteria,
 	sourceIds?: readonly string[],
-): SavedFilters {
-	const sourceId = definedSourceId(filters.sourceId);
+): SavedCriteria {
+	const sourceId = definedSourceId(criteria.sourceId);
 	if (!sourceId) return {};
 	if (sourceIds && !sourceIds.includes(sourceId)) return {};
 	return { sourceId };
 }
 
-export function isEmptyFilters(filters: SavedFilters): boolean {
-	return normalizeSavedFilters(filters).sourceId === undefined;
+export function isEmptyCriteria(criteria: SavedCriteria): boolean {
+	return normalizeSavedCriteria(criteria).sourceId === undefined;
 }
