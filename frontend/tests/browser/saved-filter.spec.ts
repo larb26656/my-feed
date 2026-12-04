@@ -16,6 +16,12 @@ const sources = [
 		type: "rss",
 		active: false,
 	},
+	...Array.from({ length: 30 }, (_, index) => ({
+		id: `channel-${index + 1}`,
+		name: `Channel ${String(index + 1).padStart(2, "0")}`,
+		type: "rss",
+		active: index % 4 !== 0,
+	})),
 ];
 
 const entries = [
@@ -53,9 +59,14 @@ const entries = [
 
 function savedFeed() {
 	return [
-		http.get("*/api/v1/sources/", () =>
-			HttpResponse.json({ success: true, data: sources }),
-		),
+		http.get("*/api/v1/sources/", ({ request }) => {
+			const url = new URL(request.url);
+			const data =
+				url.searchParams.get("activeEqual") === "true"
+					? sources.filter((source) => source.active).slice(0, 8)
+					: sources;
+			return HttpResponse.json({ success: true, data });
+		}),
 		http.get("*/api/v1/entries/", ({ request }) => {
 			const sourceId = new URL(request.url).searchParams.get("sourceId");
 			return HttpResponse.json({
@@ -86,17 +97,31 @@ test("filters Saved entries by one source", async ({
 	await expect(savedPage.entry("Morning headline")).toBeVisible();
 	await expect(savedPage.entry("Blog note")).toBeVisible();
 	await expect(savedPage.filter).toBeVisible();
-	await shot(page, "saved-filter-mobile-default");
 
 	// Act
 	await savedPage.filter.click();
-	await savedPage.sourceRow("Morning News").click();
+	await savedPage.sourceSelect.click();
+	await savedPage.sourceSearch.fill("morn");
+	await expect(savedPage.sourceOption("Morning News")).toBeVisible();
+	await expect(
+		savedPage.sourceOption("Morning News").locator("img"),
+	).toBeVisible();
+	await expect(savedPage.sourceOption("Quiet Blog")).toHaveCount(0);
 	await expect(savedPage.apply).toBeVisible();
 	await expect(savedPage.cancel).toBeVisible();
-	await expect(savedPage.sourceOption("Morning News")).toBeChecked();
 	await expect(savedPage.filterActive).toHaveCount(0);
+	await expect(page).not.toHaveURL(/sourceId=/);
 	await shot(page, "saved-filter-mobile-panel");
+
+	const filtered = page.waitForRequest(
+		(request) =>
+			request.url().includes("/entries/") &&
+			request.url().includes("sourceId=news") &&
+			request.url().includes("savedOnly=true"),
+	);
+	await savedPage.sourceOption("Morning News").click();
 	await savedPage.apply.click();
+	await filtered;
 
 	// Assert
 	await expect(savedPage.filterActive).toBeVisible();
@@ -104,6 +129,7 @@ test("filters Saved entries by one source", async ({
 	await expect(savedPage.entry("Second briefing")).toBeVisible();
 	await expect(savedPage.entry("Blog note")).toBeHidden();
 	await expect(page).toHaveURL(/sourceId=news/);
+	await expect(savedPage.apply).toBeHidden();
 	await shot(page, "saved-filter-mobile-applied");
 });
 
@@ -120,11 +146,16 @@ test("opens the source filter in a desktop popover", async ({
 
 	// Act
 	await savedPage.filter.click();
-	await savedPage.sourceRow("Quiet Blog").click();
+	await savedPage.sourceSelect.click();
+	await savedPage.sourceSearch.fill("ch");
 
 	// Assert
 	await expect(savedPage.apply).toBeVisible();
-	await expect(savedPage.sourceOption("Quiet Blog")).toBeChecked();
+	await expect(savedPage.sourceOption("Channel 02")).toBeVisible();
+	await expect(
+		savedPage.sourceOption("Channel 02").locator("img"),
+	).toBeVisible();
+	await expect(savedPage.sourceOption("Morning News")).toHaveCount(0);
 	await expect(page).not.toHaveURL(/sourceId=/);
 	await shot(page, "saved-filter-desktop-popover");
 });

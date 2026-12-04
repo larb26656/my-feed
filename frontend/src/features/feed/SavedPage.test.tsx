@@ -62,6 +62,16 @@ vi.mock("@tanstack/react-router", async () => {
 	};
 });
 
+class ResizeObserverStub {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+}
+
+globalThis.ResizeObserver ??=
+	ResizeObserverStub as unknown as typeof ResizeObserver;
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(() => {
 	cleanup();
 	searchStore.reset();
@@ -126,11 +136,18 @@ test("requests saved entries for the chosen source after Apply", async () => {
 	).toBeTruthy();
 
 	await user.click(filter);
+	await user.click(screen.getByRole("combobox", { name: "Source" }));
+	await user.type(
+		screen.getByRole("combobox", { name: "Search sources" }),
+		"old",
+	);
+	expect(screen.queryByRole("option", { name: "News" })).toBeNull();
+	expect(screen.queryByText("No source found")).toBeNull();
+	await user.click(screen.getByRole("option", { name: "Old Source" }));
 	expect(
-		screen.getByRole("radio", { name: "Old Source", checked: false }),
-	).toBeTruthy();
-	await user.click(screen.getByRole("radio", { name: "Old Source" }));
-	expect(calls.some((url) => url.includes("sourceId=old"))).toBe(false);
+		screen.getByRole("combobox", { name: "Source" }).textContent,
+	).toContain("Old Source");
+	expect(calls.some((url) => url.includes("sourceId="))).toBe(false);
 	await user.click(screen.getByRole("button", { name: "Apply" }));
 
 	await screen.findByRole("link", { name: "Old entry" });
@@ -143,6 +160,21 @@ test("requests saved entries for the chosen source after Apply", async () => {
 		).toBe(true),
 	);
 	expect(screen.getByRole("button", { name: "Filter (active)" })).toBeTruthy();
+});
+
+test("shows an empty message when no source name matches", async () => {
+	renderSaved(() => [savedEntry("news-entry", "news", "News entry")]);
+	const user = userEvent.setup();
+	expect(await screen.findByRole("link", { name: "News entry" })).toBeTruthy();
+	await user.click(screen.getByRole("button", { name: "Filter" }));
+	await user.click(screen.getByRole("combobox", { name: "Source" }));
+	await user.type(
+		screen.getByRole("combobox", { name: "Search sources" }),
+		"zzzz",
+	);
+	expect(await screen.findByText("No source found")).toBeTruthy();
+	expect(screen.queryByRole("option", { name: "News" })).toBeNull();
+	expect(screen.queryByRole("option", { name: "All sources" })).toBeNull();
 });
 
 test("clears the source filter from the panel", async () => {
@@ -189,7 +221,8 @@ test("shows a filtered empty state that clears the source", async () => {
 	const user = userEvent.setup();
 	expect(await screen.findByRole("link", { name: "News entry" })).toBeTruthy();
 	await user.click(screen.getByRole("button", { name: "Filter" }));
-	await user.click(screen.getByRole("radio", { name: "News" }));
+	await user.click(screen.getByRole("combobox", { name: "Source" }));
+	await user.click(screen.getByRole("option", { name: "News" }));
 	await user.click(screen.getByRole("button", { name: "Apply" }));
 	expect(
 		await screen.findByText("No saved entries from this source"),
@@ -202,4 +235,38 @@ test("shows a filtered empty state that clears the source", async () => {
 		const entries = calls.filter((url) => url.includes("/entries/"));
 		expect(entries.at(-1)).not.toContain("sourceId");
 	});
+});
+
+test("resets the draft source when the panel opens again", async () => {
+	searchStore.set({ sourceId: "news" });
+	const calls = renderSaved(() => [
+		savedEntry("news-entry", "news", "News entry"),
+	]);
+	const user = userEvent.setup();
+	await waitFor(() =>
+		expect(calls.some((url) => url.includes("sourceId=news"))).toBe(true),
+	);
+
+	await user.click(screen.getByRole("button", { name: "Filter (active)" }));
+	await user.click(screen.getByRole("combobox", { name: "Source" }));
+	await user.click(screen.getByRole("option", { name: "Old Source" }));
+	expect(
+		screen.getByRole("combobox", { name: "Source" }).textContent,
+	).toContain("Old Source");
+	await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+	await user.click(screen.getByRole("button", { name: "Filter (active)" }));
+	expect(
+		screen.getByRole("combobox", { name: "Source" }).textContent,
+	).toContain("News");
+	expect(
+		calls
+			.filter((url) => url.includes("/entries/"))
+			.every((url) => {
+				const sourceId = new URL(url, "http://localhost").searchParams.get(
+					"sourceId",
+				);
+				return sourceId === null || sourceId === "news";
+			}),
+	).toBe(true);
 });

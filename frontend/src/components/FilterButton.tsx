@@ -1,5 +1,6 @@
 import { Filter } from "lucide-react";
 import {
+	type CSSProperties,
 	createContext,
 	type ReactNode,
 	useContext,
@@ -76,6 +77,25 @@ function useCompactViewport() {
 	return compact;
 }
 
+function useViewportHeight() {
+	const [height, setHeight] = useState<number | null>(null);
+
+	useEffect(() => {
+		const viewport = window.visualViewport;
+		if (!viewport) return;
+		const update = () => setHeight(viewport.height);
+		update();
+		viewport.addEventListener("resize", update);
+		viewport.addEventListener("scroll", update);
+		return () => {
+			viewport.removeEventListener("resize", update);
+			viewport.removeEventListener("scroll", update);
+		};
+	}, []);
+
+	return height;
+}
+
 function filterTrigger(label: string, active: boolean) {
 	return (
 		<Button
@@ -129,7 +149,9 @@ function FilterPanelFrame({
 					</Button>
 				) : null}
 			</div>
-			<div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">{children}</div>
+			<div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 pb-3">
+				{children}
+			</div>
 			{mode === "apply" ? (
 				<div className="mt-auto flex shrink-0 gap-2 border-t p-3">
 					<Button
@@ -162,6 +184,7 @@ export function FilterButton({
 	children,
 }: FilterButtonProps) {
 	const compact = useCompactViewport();
+	const viewportHeight = useViewportHeight();
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
 	const isControlled = openProp !== undefined;
 	const open = isControlled ? openProp : uncontrolledOpen;
@@ -242,7 +265,16 @@ export function FilterButton({
 				<DrawerTrigger render={filterTrigger(label, active)}>
 					<FilterIcon active={active} />
 				</DrawerTrigger>
-				<DrawerContent className="max-h-[min(32rem,calc(100dvh-6rem))]">
+				<DrawerContent
+					className="overflow-hidden"
+					style={
+						viewportHeight
+							? ({
+									"--drawer-content-max-height": `min(32rem, ${Math.max(viewportHeight - 12, 220)}px)`,
+								} as CSSProperties)
+							: undefined
+					}
+				>
 					{frame}
 				</DrawerContent>
 			</Drawer>

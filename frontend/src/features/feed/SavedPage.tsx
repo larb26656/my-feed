@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FilterButton } from "#/components/FilterButton";
 import { AppBar } from "#/components/layout/AppBar";
 import { AppMenuButton } from "#/components/layout/AppMenuButton";
@@ -10,43 +10,47 @@ import { useEntries } from "#/hooks/queries";
 import { FeedEntries } from "./FeedEntries";
 import { FeedSort } from "./FeedSort";
 import { useFeedState } from "./FeedState";
-import { SourceFilterList } from "./SourceFilterList";
+import { SourceSelect } from "./SourceSelect";
+import {
+	isEmptyFilters,
+	normalizeSavedFilters,
+	type SavedFilters,
+} from "./savedFilters";
 import { useFeedSort } from "./useFeedSort";
 
 export function SavedPage() {
-	const { sourceId: urlSourceId } = useSearch({
+	const urlFilters = useSearch({
 		from: "/_app/_shell/_main/saved",
 	});
 	const navigate = useNavigate();
 	const { allSources } = useFeedState();
 	const sort = useFeedSort("savedAtSort");
-	const appliedSourceId = allSources.some((source) => source.id === urlSourceId)
-		? urlSourceId
-		: undefined;
-	const [draft, setDraft] = useState(appliedSourceId);
+	const applied = normalizeSavedFilters(
+		urlFilters,
+		allSources.map((source) => source.id),
+	);
+	const [draft, setDraft] = useState<SavedFilters>(applied);
 
-	useEffect(() => {
-		setDraft(appliedSourceId);
-	}, [appliedSourceId]);
-
-	function updateSource(sourceId: string | undefined) {
+	function writeFilters(filters: SavedFilters) {
+		const next = normalizeSavedFilters(filters);
 		void navigate({
 			to: "/saved",
-			search: { sourceId },
+			search: { sourceId: next.sourceId },
 		});
 	}
 
 	function clearFilter() {
-		setDraft(undefined);
-		updateSource(undefined);
+		setDraft({});
+		writeFilters({});
 	}
 
 	const query = useEntries({
 		savedOnly: true,
-		sourceId: appliedSourceId,
 		sortField: sort.sortField,
 		sortDirection: sort.sortDirection,
+		...applied,
 	});
+	const filtered = !isEmptyFilters(applied);
 
 	return (
 		<>
@@ -58,22 +62,27 @@ export function SavedPage() {
 						<FeedSort {...sort} />
 						<FilterButton
 							mode="apply"
-							active={Boolean(appliedSourceId)}
+							active={filtered}
 							onClear={clearFilter}
-							onApply={() => updateSource(draft)}
-							onCancel={() => setDraft(appliedSourceId)}
+							onApply={() => writeFilters(draft)}
+							onCancel={() => setDraft(applied)}
+							onOpenChange={(open) => {
+								if (open) setDraft(applied);
+							}}
 						>
-							<SourceFilterList
+							<SourceSelect
 								sources={allSources}
-								value={draft}
-								onChange={setDraft}
+								value={draft.sourceId}
+								onChange={(sourceId) =>
+									setDraft(normalizeSavedFilters({ sourceId }))
+								}
 							/>
 						</FilterButton>
 					</div>
 					<FeedEntries
 						query={query}
 						emptyState={
-							appliedSourceId ? (
+							filtered ? (
 								<NoDataState
 									illustration="search"
 									title="No saved entries from this source"

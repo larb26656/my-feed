@@ -38,6 +38,7 @@
     "ajv-errors": "^3.0.0",
     "ajv-formats": "^3.0.1",
     "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.73.0",
     "react": "^19.2.0",
