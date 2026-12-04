@@ -21,6 +21,8 @@ vi.mock("@tanstack/react-router", () => ({
 		history: { canGoBack: () => false, back: vi.fn() },
 		navigate: vi.fn(),
 	}),
+	useSearch: () => ({}),
+	useNavigate: () => () => {},
 	Link: ({
 		children,
 		to,
