@@ -16,6 +16,12 @@ const sources = [
 		type: "rss",
 		active: false,
 	},
+	{
+		id: "clips",
+		name: "Channel Clips",
+		type: "youtube",
+		active: true,
+	},
 	...Array.from({ length: 30 }, (_, index) => ({
 		id: `channel-${index + 1}`,
 		name: `Channel ${String(index + 1).padStart(2, "0")}`,
@@ -101,6 +107,23 @@ test("filters Saved entries by one source", async ({
 	// Act
 	await savedPage.filter.click();
 	await savedPage.sourceSelect.click();
+	await expect(savedPage.sourceSearch).toBeFocused();
+	await expect
+		.poll(async () =>
+			savedPage.sourceSearch.evaluate((input) =>
+				Number.parseFloat(getComputedStyle(input).fontSize),
+			),
+		)
+		.toBeGreaterThanOrEqual(16);
+	await shot(page, "saved-source-search-focused");
+	await savedPage.sourceSearch.fill("youtube");
+	await expect(savedPage.sourceOption("Channel Clips")).toBeVisible();
+	await expect(savedPage.sourceOption("Channel Clips")).toContainText(
+		"YouTube",
+	);
+	await expect(savedPage.sourceOption("Morning News")).toHaveCount(0);
+	await expect(page).not.toHaveURL(/sourceId=/);
+	await shot(page, "saved-source-search-type");
 	await savedPage.sourceSearch.fill("morn");
 	await expect(savedPage.sourceOption("Morning News")).toBeVisible();
 	await expect(

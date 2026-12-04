@@ -34,7 +34,10 @@ export class SavedPage {
 	}
 
 	sourceOption(name: string) {
-		return this.page.getByRole("option", { name, exact: true });
+		return this.page.getByRole("option", {
+			name,
+			exact: false,
+		});
 	}
 
 	entry(title: string) {

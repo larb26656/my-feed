@@ -1,5 +1,6 @@
 import { SearchableSelect } from "#/components/SearchableSelect";
 import { SourceAvatar } from "#/components/SourceAvatar";
+import { getSourceTypePresentation } from "#/lib/source-type-presentation";
 import type { Source } from "./types";
 
 export function SourceSelect({
@@ -22,18 +23,23 @@ export function SourceSelect({
 			searchPlaceholder="Search sources"
 			value={selected}
 			onValueChange={onChange}
-			options={sources.map((source) => ({
-				value: source.id,
-				label: source.name,
-				icon: (
-					<SourceAvatar
-						name={source.name}
-						imageId={source.profileImageId}
-						sourceId={source.id}
-						size={28}
-					/>
-				),
-			}))}
+			options={sources.map((source) => {
+				const typeLabel = getSourceTypePresentation(source.type).label;
+				return {
+					value: source.id,
+					label: source.name,
+					detail: typeLabel,
+					keywords: [source.type, typeLabel],
+					icon: (
+						<SourceAvatar
+							name={source.name}
+							imageId={source.profileImageId}
+							sourceId={source.id}
+							size={28}
+						/>
+					),
+				};
+			})}
 		/>
 	);
 }

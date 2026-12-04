@@ -81,6 +81,7 @@ afterEach(() => {
 const sources = [
 	{ id: "news", name: "News", type: "rss", active: true },
 	{ id: "old", name: "Old Source", type: "rss", active: false },
+	{ id: "yt", name: "Desk", type: "youtube", active: true },
 ];
 
 function renderSaved(entriesFor: (sourceId: string | null) => unknown[]) {
@@ -137,10 +138,9 @@ test("requests saved entries for the chosen source after Apply", async () => {
 
 	await user.click(filter);
 	await user.click(screen.getByRole("combobox", { name: "Source" }));
-	await user.type(
-		screen.getByRole("combobox", { name: "Search sources" }),
-		"old",
-	);
+	const search = screen.getByRole("combobox", { name: "Search sources" });
+	expect(search.className).toContain("text-base");
+	await user.type(search, "old");
 	expect(screen.queryByRole("option", { name: "News" })).toBeNull();
 	expect(screen.queryByText("No source found")).toBeNull();
 	await user.click(screen.getByRole("option", { name: "Old Source" }));
@@ -160,6 +160,36 @@ test("requests saved entries for the chosen source after Apply", async () => {
 		).toBe(true),
 	);
 	expect(screen.getByRole("button", { name: "Filter (active)" })).toBeTruthy();
+});
+
+test("filters sources by type and requests that source only after Apply", async () => {
+	const calls = renderSaved((sourceId) =>
+		sourceId === "yt" ? [savedEntry("yt-entry", "yt", "Desk entry")] : [],
+	);
+	const user = userEvent.setup();
+	await user.click(await screen.findByRole("button", { name: "Filter" }));
+	await user.click(screen.getByRole("combobox", { name: "Source" }));
+	const desk = await screen.findByRole("option", { name: "Desk" });
+	expect(desk.textContent).toContain("YouTube");
+	await user.type(
+		screen.getByRole("combobox", { name: "Search sources" }),
+		"youtube",
+	);
+	expect(screen.getByRole("option", { name: "Desk" })).toBeTruthy();
+	expect(screen.queryByRole("option", { name: "News" })).toBeNull();
+	expect(screen.queryByRole("option", { name: "Old Source" })).toBeNull();
+	expect(screen.queryByRole("option", { name: "All sources" })).toBeNull();
+	expect(calls.some((url) => url.includes("sourceId="))).toBe(false);
+	await user.click(screen.getByRole("option", { name: "Desk" }));
+	await user.click(screen.getByRole("button", { name: "Apply" }));
+	await screen.findByRole("link", { name: "Desk entry" });
+	await waitFor(() =>
+		expect(
+			calls.some(
+				(url) => url.includes("sourceId=yt") && url.includes("savedOnly=true"),
+			),
+		).toBe(true),
+	);
 });
 
 test("shows an empty message when no source name matches", async () => {
