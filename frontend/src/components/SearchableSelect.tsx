@@ -14,9 +14,9 @@ import { cn } from "#/lib/utils";
 export type SearchableSelectOption = {
 	value: string;
 	label: string;
-	/** Extra strings matched by the search box, such as a source type. */
+	/** Extra strings the search box matches in addition to the label. */
 	keywords?: string[];
-	/** Short secondary text, such as the source type, shown on the row. */
+	/** Short secondary text shown on the row. The search box does not match it. */
 	detail?: string;
 	icon?: ReactNode;
 };

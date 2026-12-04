@@ -874,6 +874,23 @@
                         }
                     },
                     {
+                        "description": "Source type",
+                        "in": "query",
+                        "name": "sourceType",
+                        "schema": {
+                            "enum": [
+                                "rss",
+                                "youtube",
+                                "medium",
+                                "bluesky",
+                                "devto",
+                                "push",
+                                "manual"
+                            ],
+                            "type": "string"
+                        }
+                    },
+                    {
                         "description": "Only unread Entries",
                         "in": "query",
                         "name": "unread",

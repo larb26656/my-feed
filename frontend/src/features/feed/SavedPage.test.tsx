@@ -7,12 +7,21 @@ import { okJson } from "#/lib/api/test-helpers";
 import { FeedProvider } from "./FeedState";
 import { SavedPage } from "./SavedPage";
 
+type SavedSearch = { sourceId?: string; sourceType?: string };
+
+function appliedSearch(next: SavedSearch): SavedSearch {
+	const search: SavedSearch = {};
+	if (next.sourceType) search.sourceType = next.sourceType;
+	if (next.sourceId) search.sourceId = next.sourceId;
+	return search;
+}
+
 const searchStore = vi.hoisted(() => {
-	let snapshot: { sourceId?: string } = {};
+	let snapshot: SavedSearch = {};
 	const listeners = new Set<() => void>();
 	return {
 		get: () => snapshot,
-		set: (next: { sourceId?: string }) => {
+		set: (next: SavedSearch) => {
 			snapshot = next;
 			for (const listener of listeners) listener();
 		},
@@ -42,15 +51,13 @@ vi.mock("@tanstack/react-router", async () => {
 		useNavigate:
 			() =>
 			(opts: {
-				search?:
-					| { sourceId?: string }
-					| ((prev: { sourceId?: string }) => { sourceId?: string });
+				search?: SavedSearch | ((prev: SavedSearch) => SavedSearch);
 			}) => {
 				if (!opts.search) return;
 				const prev = searchStore.get();
 				const next =
 					typeof opts.search === "function" ? opts.search(prev) : opts.search;
-				searchStore.set(next.sourceId ? { sourceId: next.sourceId } : {});
+				searchStore.set(appliedSearch(next));
 			},
 		Link: ({
 			children,
@@ -84,7 +91,9 @@ const sources = [
 	{ id: "yt", name: "Desk", type: "youtube", active: true },
 ];
 
-function renderSaved(entriesFor: (sourceId: string | null) => unknown[]) {
+function renderSaved(
+	entriesFor: (sourceId: string | null, sourceType: string | null) => unknown[],
+) {
 	const calls: string[] = [];
 	vi.stubGlobal(
 		"fetch",
@@ -92,10 +101,11 @@ function renderSaved(entriesFor: (sourceId: string | null) => unknown[]) {
 			calls.push(url);
 			if (url.includes("/sources/")) return okJson(sources);
 			if (url.endsWith("/entries/saved-count")) return okJson({ count: 0 });
-			const sourceId = new URL(url, "http://localhost").searchParams.get(
-				"sourceId",
+			const params = new URL(url, "http://localhost").searchParams;
+			return okJson(
+				entriesFor(params.get("sourceId"), params.get("sourceType")),
+				{ pageSize: 10 },
 			);
-			return okJson(entriesFor(sourceId), { pageSize: 10 });
 		}),
 	);
 	const client = new QueryClient({
@@ -143,6 +153,9 @@ test("requests saved entries for the chosen source after Apply", async () => {
 	await user.type(search, "old");
 	expect(screen.queryByRole("option", { name: "News" })).toBeNull();
 	expect(screen.queryByText("No source found")).toBeNull();
+	expect(
+		screen.getByRole("option", { name: "Old Source" }).textContent,
+	).toContain("RSS");
 	await user.click(screen.getByRole("option", { name: "Old Source" }));
 	expect(
 		screen.getByRole("combobox", { name: "Source" }).textContent,
@@ -162,31 +175,51 @@ test("requests saved entries for the chosen source after Apply", async () => {
 	expect(screen.getByRole("button", { name: "Filter (active)" })).toBeTruthy();
 });
 
-test("filters sources by type and requests that source only after Apply", async () => {
-	const calls = renderSaved((sourceId) =>
-		sourceId === "yt" ? [savedEntry("yt-entry", "yt", "Desk entry")] : [],
-	);
+test("a source type narrows the source list and filters saved entries after Apply", async () => {
+	const calls = renderSaved((sourceId, sourceType) => {
+		const entries = [
+			savedEntry("news-entry", "news", "News entry"),
+			savedEntry("yt-entry", "yt", "Desk entry"),
+		];
+		return entries.filter((entry) => {
+			if (sourceId && entry.sourceId !== sourceId) return false;
+			if (sourceType === "youtube") return entry.sourceId === "yt";
+			return true;
+		});
+	});
 	const user = userEvent.setup();
 	await user.click(await screen.findByRole("button", { name: "Filter" }));
 	await user.click(screen.getByRole("combobox", { name: "Source" }));
-	const desk = await screen.findByRole("option", { name: "Desk" });
+	await user.click(screen.getByRole("option", { name: "News" }));
+	await user.selectOptions(
+		screen.getByRole("combobox", { name: "Source type" }),
+		"youtube",
+	);
+	expect(
+		screen.getByRole("combobox", { name: "Source" }).textContent,
+	).toContain("All sources");
+	await user.click(screen.getByRole("combobox", { name: "Source" }));
+	const desk = screen.getByRole("option", { name: "Desk" });
 	expect(desk.textContent).toContain("YouTube");
+	expect(screen.queryByRole("option", { name: "News" })).toBeNull();
+	expect(screen.queryByRole("option", { name: "Old Source" })).toBeNull();
+	expect(screen.getByRole("option", { name: "All sources" })).toBeTruthy();
 	await user.type(
 		screen.getByRole("combobox", { name: "Search sources" }),
 		"youtube",
 	);
-	expect(screen.getByRole("option", { name: "Desk" })).toBeTruthy();
-	expect(screen.queryByRole("option", { name: "News" })).toBeNull();
-	expect(screen.queryByRole("option", { name: "Old Source" })).toBeNull();
-	expect(screen.queryByRole("option", { name: "All sources" })).toBeNull();
-	expect(calls.some((url) => url.includes("sourceId="))).toBe(false);
-	await user.click(screen.getByRole("option", { name: "Desk" }));
+	expect(screen.queryByRole("option", { name: "Desk" })).toBeNull();
+	expect(calls.some((url) => url.includes("sourceType="))).toBe(false);
 	await user.click(screen.getByRole("button", { name: "Apply" }));
 	await screen.findByRole("link", { name: "Desk entry" });
+	expect(screen.queryByRole("link", { name: "News entry" })).toBeNull();
 	await waitFor(() =>
 		expect(
 			calls.some(
-				(url) => url.includes("sourceId=yt") && url.includes("savedOnly=true"),
+				(url) =>
+					url.includes("sourceType=youtube") &&
+					url.includes("savedOnly=true") &&
+					!url.includes("sourceId="),
 			),
 		).toBe(true),
 	);
@@ -236,7 +269,7 @@ test("ignores a source id that is not in the source list", async () => {
 		savedEntry("news-entry", "news", "News entry"),
 	]);
 	expect(await screen.findByRole("link", { name: "News entry" })).toBeTruthy();
-	expect(screen.queryByText("No saved entries from this source")).toBeNull();
+	expect(screen.queryByText("No saved entries match this filter")).toBeNull();
 	expect(screen.getByRole("button", { name: "Filter" })).toBeTruthy();
 	await waitFor(() =>
 		expect(calls.some((url) => url.includes("/entries/"))).toBe(true),
@@ -255,12 +288,12 @@ test("shows a filtered empty state that clears the source", async () => {
 	await user.click(screen.getByRole("option", { name: "News" }));
 	await user.click(screen.getByRole("button", { name: "Apply" }));
 	expect(
-		await screen.findByText("No saved entries from this source"),
+		await screen.findByText("No saved entries match this filter"),
 	).toBeTruthy();
 	expect(screen.getByRole("button", { name: "Clear filter" })).toBeTruthy();
 	await user.click(screen.getByRole("button", { name: "Clear filter" }));
 	expect(await screen.findByRole("link", { name: "News entry" })).toBeTruthy();
-	expect(screen.queryByText("No saved entries from this source")).toBeNull();
+	expect(screen.queryByText("No saved entries match this filter")).toBeNull();
 	await waitFor(() => {
 		const entries = calls.filter((url) => url.includes("/entries/"));
 		expect(entries.at(-1)).not.toContain("sourceId");

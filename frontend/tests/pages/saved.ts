@@ -9,6 +9,7 @@ export class SavedPage {
 	readonly clearCriteria: Locator;
 	readonly noSavedEntries: Locator;
 	readonly filteredEmpty: Locator;
+	readonly sourceTypeSelect: Locator;
 	readonly sourceSelect: Locator;
 	readonly sourceSearch: Locator;
 
@@ -26,10 +27,18 @@ export class SavedPage {
 			exact: true,
 		});
 		this.noSavedEntries = page.getByText("No saved entries yet");
-		this.filteredEmpty = page.getByText("No saved entries from this source");
-		this.sourceSelect = page.getByRole("combobox", { name: "Source" });
+		this.filteredEmpty = page.getByText("No saved entries match this filter");
+		this.sourceTypeSelect = page.getByRole("combobox", {
+			name: "Source type",
+			exact: true,
+		});
+		this.sourceSelect = page.getByRole("combobox", {
+			name: "Source",
+			exact: true,
+		});
 		this.sourceSearch = page.getByRole("combobox", {
 			name: "Search sources",
+			exact: true,
 		});
 	}
 

@@ -198,6 +198,8 @@ export interface paths {
                     pageSize?: number;
                     /** @description Source ID */
                     sourceId?: string;
+                    /** @description Source type */
+                    sourceType?: "rss" | "youtube" | "medium" | "bluesky" | "devto" | "push" | "manual";
                     /** @description Only unread Entries */
                     unread?: boolean;
                     /** @description Only saved Entries */

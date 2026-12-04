@@ -29,7 +29,6 @@ export function SourceSelect({
 					value: source.id,
 					label: source.name,
 					detail: typeLabel,
-					keywords: [source.type, typeLabel],
 					icon: (
 						<SourceAvatar
 							name={source.name}
