@@ -19,7 +19,7 @@ import (
 func TestEnsuringSavedLinksRepeatedlyKeepsOneSystemSource(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	svc := service.New(sourcesqlite.NewRepository(pool))
+	svc := service.New(sourcesqlite.NewRepository(pool), pool)
 	first, err := svc.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
 
@@ -49,7 +49,7 @@ func TestEnsuringSavedLinksUsesTheSourceCreatedByAnotherWriter(t *testing.T) {
 	)
 
 	// Act: ensure the system source.
-	got, err := service.New(repo).EnsureSavedLinks(context.Background())
+	got, err := service.New(repo, nil).EnsureSavedLinks(context.Background())
 
 	// Assert
 	require.NoError(t, err)
@@ -80,7 +80,7 @@ func TestEnsuringSavedLinksPropagatesStorageFailures(t *testing.T) {
 			}
 
 			// Act: ensure the system source.
-			got, err := service.New(repo).EnsureSavedLinks(context.Background())
+			got, err := service.New(repo, nil).EnsureSavedLinks(context.Background())
 
 			// Assert
 			require.ErrorIs(t, err, failure)
@@ -91,7 +91,7 @@ func TestEnsuringSavedLinksPropagatesStorageFailures(t *testing.T) {
 
 func TestListSourcesPageRejectsInvalidSortWithoutHTTP(t *testing.T) {
 	// Arrange
-	svc := service.New(nil)
+	svc := service.New(nil, nil)
 
 	// Act
 	_, _, err := svc.ListSourcesPage(context.Background(), service.ListSourcesPageInput{

@@ -6,7 +6,7 @@ import {
 	type SourceSort,
 	sourcesEmptyMessage,
 } from "#/features/sources/source.api";
-import { sourceColumns } from "./SourceColumns";
+import { SourceActionsContext, sourceColumns } from "./SourceColumns";
 import { useSourceTable } from "./useSourceTable";
 
 export function SourceTableView({
@@ -29,41 +29,43 @@ export function SourceTableView({
 
 	return (
 		<div className="mt-4">
-			<DataTable
-				columns={sourceColumns(actions)}
-				data={sources}
-				isLoading={table.query.isFetching}
-				error={
-					table.query.isError
-						? {
-								error: table.query.error ?? "Sources unavailable",
-								message: "Could not load sources. Please try again",
-								action: (
-									<Button onClick={() => void table.query.refetch()}>
-										Try again
-									</Button>
-								),
-							}
-						: undefined
-				}
-				getRowId={(source) => source.id}
-				ariaLabel={`${label} sources`}
-				sorting={{
-					value: table.sorting,
-					onChange: table.onSortingChange,
-				}}
-				emptyMessage={sourcesEmptyMessage(active, filters)}
-				pagination={{
-					mode: "page",
-					pageIndex: table.pageIndex,
-					pageCount: totalPages,
-					pageSize: table.pageSize,
-					pageSizeOptions: [...table.pageSizeOptions],
-					isLoading: table.query.isFetching,
-					onPageChange: table.setPageIndex,
-					onPageSizeChange: table.onPageSizeChange,
-				}}
-			/>
+			<SourceActionsContext.Provider value={actions}>
+				<DataTable
+					columns={sourceColumns()}
+					data={sources}
+					isLoading={table.query.isFetching}
+					error={
+						table.query.isError
+							? {
+									error: table.query.error ?? "Sources unavailable",
+									message: "Could not load sources. Please try again",
+									action: (
+										<Button onClick={() => void table.query.refetch()}>
+											Try again
+										</Button>
+									),
+								}
+							: undefined
+					}
+					getRowId={(source) => source.id}
+					ariaLabel={`${label} sources`}
+					sorting={{
+						value: table.sorting,
+						onChange: table.onSortingChange,
+					}}
+					emptyMessage={sourcesEmptyMessage(active, filters)}
+					pagination={{
+						mode: "page",
+						pageIndex: table.pageIndex,
+						pageCount: totalPages,
+						pageSize: table.pageSize,
+						pageSizeOptions: [...table.pageSizeOptions],
+						isLoading: table.query.isFetching,
+						onPageChange: table.setPageIndex,
+						onPageSizeChange: table.onPageSizeChange,
+					}}
+				/>
+			</SourceActionsContext.Provider>
 		</div>
 	);
 }
