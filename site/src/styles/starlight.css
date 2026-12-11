@@ -1,0 +1,54 @@
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+:root,
+:root[data-theme="light"],
+[data-theme="light"] ::backdrop {
+	color-scheme: dark;
+	--sl-font: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+	--sl-font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+	--sl-color-white: #ffffff;
+	--sl-color-gray-1: #f4f4f5;
+	--sl-color-gray-2: #d4d4d8;
+	--sl-color-gray-3: #a1a1aa;
+	--sl-color-gray-4: #71717a;
+	--sl-color-gray-5: #3f3f46;
+	--sl-color-gray-6: #18181b;
+	--sl-color-gray-7: #111113;
+	--sl-color-black: #09090b;
+
+	--sl-color-accent-low: #1e3a8a;
+	--sl-color-accent: #2563eb;
+	--sl-color-accent-high: #dbeafe;
+
+	--sl-color-text: #d4d4d8;
+	--sl-color-text-accent: #bfdbfe;
+	--sl-color-text-invert: #eff6ff;
+	--sl-color-bg: #09090b;
+	--sl-color-bg-nav: rgba(9, 9, 11, 0.92);
+	--sl-color-bg-sidebar: #111113;
+	--sl-color-bg-inline-code: #18181b;
+	--sl-color-bg-accent: #1d4ed8;
+	--sl-color-hairline-light: rgba(255, 255, 255, 0.08);
+	--sl-color-hairline: rgba(255, 255, 255, 0.08);
+	--sl-color-hairline-shade: rgba(255, 255, 255, 0.12);
+	--sl-color-backdrop-overlay: rgba(9, 9, 11, 0.72);
+}
+
+a.site-title {
+	color: #ffffff;
+	letter-spacing: -0.03em;
+}
+
+.home-link {
+	color: var(--sl-color-gray-2);
+	font-size: var(--sl-text-sm);
+	font-weight: 500;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.home-link:hover {
+	color: #ffffff;
+}

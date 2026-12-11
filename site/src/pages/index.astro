@@ -1,0 +1,430 @@
+---
+import BrowserFrame from "../components/BrowserFrame.astro";
+import ModePanel from "../components/ModePanel.astro";
+import SavedPanel from "../components/SavedPanel.astro";
+import SourceMark from "../components/SourceMark.astro";
+import SourcesPanel from "../components/SourcesPanel.astro";
+import logo from "../assets/logo.png";
+import "../styles/landing.css";
+
+const github = "https://github.com/larb26656/my-feed";
+const dockerDocs = "/docs/getting-started/docker/";
+const quickstart = `docker compose up -d --build`;
+
+const sources = [
+	{ name: "RSS/Atom", icon: "rss" },
+	{ name: "YouTube", icon: "play" },
+	{ name: "Bluesky", icon: "sky" },
+	{ name: "Medium", icon: "m" },
+	{ name: "DEV.to", icon: "dev" },
+	{ name: "Push Sources", icon: "push" },
+	{ name: "Saved links", icon: "bookmark" },
+];
+
+const tools = [
+	"save_link",
+	"bookmark_link",
+	"list_push_sources",
+	"submit_to_push_source",
+	"replace_entry_body",
+];
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>My Feed — All your feeds. One calm place.</title>
+		<meta
+			name="description"
+			content="A self-hosted reader for RSS, YouTube, Bluesky, Medium, DEV.to and the links you save — readable by you and your AI agents."
+		/>
+		<link rel="icon" href="/favicon.png" />
+		<link rel="preload" as="image" href="/images/my-feed.png" />
+	</head>
+	<body>
+		<a
+			href="#main"
+			class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:text-ink"
+			>Skip to content</a
+		>
+		<header
+			data-nav
+			class="sticky top-0 z-40 border-b border-transparent transition-colors"
+		>
+			<div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5">
+				<a href="/" class="flex min-w-0 items-center gap-2.5">
+					<img
+						src={logo.src}
+						width="28"
+						height="28"
+						alt=""
+						class="size-7 shrink-0"
+					/>
+					<span class="text-[15px] font-semibold tracking-[-0.03em]"
+						>My Feed</span
+					>
+				</a>
+				<nav class="ml-6 hidden items-center gap-6 text-sm text-muted md:flex" aria-label="Primary">
+					<a class="hover:text-white" href="#features">Features</a>
+					<a class="hover:text-white" href="#mcp">MCP</a>
+					<a class="hover:text-white" href="/docs/">Docs</a>
+					<a class="hover:text-white" href={github}>GitHub</a>
+				</nav>
+				<div class="ml-auto flex items-center gap-2">
+					<a
+						href={dockerDocs}
+						class="rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-ink hover:bg-zinc-200"
+						>Get started</a
+					>
+					<details class="relative md:hidden">
+						<summary
+							class="cursor-pointer rounded-full border border-white/15 px-3 py-1.5 text-sm text-white"
+							>Menu</summary
+						>
+						<nav
+							class="surface absolute right-0 mt-2 w-48 rounded-2xl p-2 text-sm"
+							aria-label="Mobile"
+						>
+							<a class="block rounded-xl px-3 py-2 text-muted hover:bg-white/5 hover:text-white" href="#features">Features</a>
+							<a class="block rounded-xl px-3 py-2 text-muted hover:bg-white/5 hover:text-white" href="#mcp">MCP</a>
+							<a class="block rounded-xl px-3 py-2 text-muted hover:bg-white/5 hover:text-white" href="/docs/">Docs</a>
+							<a class="block rounded-xl px-3 py-2 text-muted hover:bg-white/5 hover:text-white" href={github}>GitHub</a>
+						</nav>
+					</details>
+				</div>
+			</div>
+		</header>
+
+		<main id="main">
+			<section class="relative overflow-hidden">
+				<div
+					class="pointer-events-none absolute inset-x-0 top-0 h-[640px] bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.22),transparent_58%)]"
+					aria-hidden="true"
+				>
+				</div>
+				<div class="relative mx-auto max-w-6xl px-5 pt-16 pb-20 md:pt-24 md:pb-28">
+					<div class="mx-auto max-w-3xl text-center">
+						<p
+							class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium tracking-wide text-zinc-300"
+						>
+							<span class="size-1.5 rounded-full bg-accent"></span>
+							Self-hosted · Single Docker image · MCP built in
+						</p>
+						<h1
+							class="mt-6 text-[2.6rem] leading-[1.05] font-semibold tracking-[-0.045em] text-balance sm:text-6xl md:text-7xl"
+						>
+							All your feeds.<br />One calm place.
+						</h1>
+						<p class="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
+							A self-hosted reader for RSS, YouTube, Bluesky, Medium, DEV.to and the links you save — readable by you and your AI agents.
+						</p>
+						<div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+							<a
+								href={dockerDocs}
+								class="inline-flex h-11 items-center justify-center rounded-full bg-white px-5 text-sm font-medium text-ink hover:bg-zinc-200"
+								>Self-host with Docker</a
+							>
+							<a
+								href="/docs/"
+								class="inline-flex h-11 items-center justify-center rounded-full border border-white/15 px-5 text-sm font-medium text-white hover:bg-white/5"
+								>Read the docs</a
+							>
+						</div>
+					</div>
+					<div class="mt-14 md:mt-16">
+						<BrowserFrame
+							src="/images/my-feed.png"
+							alt="My Feed home stream: Sources in the sidebar and Entries in the reading list, captured from the running app."
+						/>
+					</div>
+				</div>
+			</section>
+
+			<section class="border-y border-white/8 py-14" aria-labelledby="sources-heading">
+				<div class="mx-auto max-w-6xl px-5">
+					<h2 id="sources-heading" class="text-center text-sm font-medium text-muted">
+						Follow what you read, wherever it's published.
+					</h2>
+					<ul class="mt-6 flex flex-wrap items-center justify-center gap-2">
+						{
+							sources.map((source) => (
+								<li class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/4 px-3 py-1.5 text-sm text-zinc-300">
+									<SourceMark name={source.icon} />
+									{source.name}
+								</li>
+							))
+						}
+					</ul>
+				</div>
+			</section>
+
+			<section id="features" class="mx-auto max-w-6xl scroll-mt-20 px-5 py-20 md:py-28">
+				<div class="grid items-center gap-10 md:grid-cols-2 md:gap-16">
+					<div>
+						<p class="text-sm font-medium text-accent">Balanced Feed</p>
+						<h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-4xl">
+							Every source, balanced.
+						</h2>
+						<p class="mt-4 text-base leading-relaxed text-muted">
+							The home Feed defaults to Balanced, so a busy Source does not crowd out everything else. Newest and Oldest keep publication order, with Entries that have no publication time last. Deactivated Sources stay in the stream.
+						</p>
+						<ul class="mt-6 space-y-3 text-sm text-zinc-300">
+							<li class="flex gap-3"><span class="mt-1 size-1.5 shrink-0 rounded-full bg-accent"></span>Balanced is the default home tab.</li>
+							<li class="flex gap-3"><span class="mt-1 size-1.5 shrink-0 rounded-full bg-white/40"></span>Newest and Oldest follow publication time.</li>
+							<li class="flex gap-3"><span class="mt-1 size-1.5 shrink-0 rounded-full bg-white/40"></span>Saved links and retained Entries are included.</li>
+						</ul>
+					</div>
+					<ModePanel />
+				</div>
+
+				<div class="mt-20 grid items-center gap-10 md:mt-28 md:grid-cols-2 md:gap-16">
+					<div class="md:order-2">
+						<p class="text-sm font-medium text-accent">Saved &amp; Save Link</p>
+						<h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-4xl">
+							Keep the good stuff.
+						</h2>
+						<p class="mt-4 text-base leading-relaxed text-muted">
+							Save Link records a URL on the built-in Saved links Source. Saved is a bookmark on an Entry you already have. Filter Saved by Source with a searchable source list.
+						</p>
+					</div>
+					<div class="md:order-1">
+						<SavedPanel />
+					</div>
+				</div>
+
+				<div class="mt-20 grid items-center gap-10 md:mt-28 md:grid-cols-2 md:gap-16">
+					<div>
+						<p class="text-sm font-medium text-accent">Sources &amp; Fetch Jobs</p>
+						<h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-4xl">
+							Your sources, under control.
+						</h2>
+						<p class="mt-4 text-base leading-relaxed text-muted">
+							Add, edit, deactivate, and reactivate fetchable Sources and Push Sources. Entries stay when a Source is deactivated. Fetch Jobs run on a 15-minute schedule or on demand, and retry on the same job.
+						</p>
+					</div>
+					<SourcesPanel />
+				</div>
+			</section>
+
+			<section id="built" class="border-t border-white/8 py-20 md:py-28" aria-labelledby="bento-heading">
+				<div class="mx-auto max-w-6xl px-5">
+					<h2 id="bento-heading" class="max-w-2xl text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+						Built for reading. Ready for agents.
+					</h2>
+					<div class="mt-10 grid gap-4 md:grid-cols-2">
+						<article class="surface rounded-2xl p-6">
+							<h3 class="text-lg font-semibold tracking-[-0.03em]">Balanced Feed</h3>
+							<p class="mt-2 text-sm leading-relaxed text-muted">
+								Three home modes share one Feed. Balanced gives recent Entries from each Source a place near the top. Switch to Newest or Oldest when you want a straight timeline.
+							</p>
+							<div class="mt-6 flex gap-2 text-xs">
+								<span class="rounded-full bg-accent px-2.5 py-1 font-medium text-white">Balanced</span>
+								<span class="rounded-full border border-white/10 px-2.5 py-1 text-muted">Newest</span>
+								<span class="rounded-full border border-white/10 px-2.5 py-1 text-muted">Oldest</span>
+							</div>
+						</article>
+						<article class="surface rounded-2xl p-6">
+							<h3 class="text-lg font-semibold tracking-[-0.03em]">Native MCP</h3>
+							<p class="mt-2 text-sm leading-relaxed text-muted">
+								Streamable HTTP at <code class="font-mono text-zinc-200">/mcp</code>. Point Codex at your deployment and keep the bearer token in the environment.
+							</p>
+							<pre class="mt-4 overflow-x-auto rounded-xl border border-white/8 bg-ink p-4 font-mono text-[12px] leading-relaxed text-zinc-300"><code>[mcp_servers.my-feed]
+url = "https://your-host.example/mcp"
+bearer_token_env_var = "MY_FEED_API_KEY"</code></pre>
+							<ul class="mt-4 flex flex-wrap gap-1.5">
+								{tools.map((tool) => (
+									<li class="rounded-full border border-white/10 px-2 py-0.5 font-mono text-[11px] text-zinc-300">{tool}</li>
+								))}
+							</ul>
+						</article>
+						<article class="surface rounded-2xl p-6">
+							<h3 class="text-lg font-semibold tracking-[-0.03em]">Save Link</h3>
+							<p class="mt-2 text-sm leading-relaxed text-muted">
+								Record a page on Saved links, or bookmark it with <code class="font-mono text-zinc-200">bookmark_link</code>. This repository does not ship a browser extension, so nothing is injected into pages you visit.
+							</p>
+							<a class="mt-5 inline-flex text-sm font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white" href="/docs/extension/">How saving a page works</a>
+						</article>
+						<article class="surface rounded-2xl p-6">
+							<h3 class="text-lg font-semibold tracking-[-0.03em]">Self-host</h3>
+							<p class="mt-2 text-sm leading-relaxed text-muted">
+								One image serves the React app and the Go API. SQLite stays on the host. No separate worker and no message broker.
+							</p>
+							<pre class="mt-4 overflow-x-auto rounded-xl border border-white/8 bg-ink p-4 font-mono text-[13px] text-zinc-200"><code>docker compose up -d --build</code></pre>
+							<ul class="mt-4 flex flex-wrap gap-1.5 text-xs text-zinc-300">
+								<li class="rounded-full border border-white/10 px-2.5 py-1">Go</li>
+								<li class="rounded-full border border-white/10 px-2.5 py-1">SQLite</li>
+								<li class="rounded-full border border-white/10 px-2.5 py-1">Docker</li>
+							</ul>
+						</article>
+					</div>
+				</div>
+			</section>
+
+			<section id="mcp" class="scroll-mt-20 border-t border-white/8 py-20 md:py-28" aria-labelledby="mcp-heading">
+				<div class="mx-auto grid max-w-6xl items-start gap-10 px-5 md:grid-cols-2 md:gap-16">
+					<div>
+						<p class="text-sm font-medium text-accent">MCP &amp; Agent API</p>
+						<h2 id="mcp-heading" class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+							Let your agents read and write your feed.
+						</h2>
+						<p class="mt-4 text-base leading-relaxed text-muted">
+							<code class="font-mono text-zinc-200">/mcp</code> is a Streamable HTTP endpoint on the same server as the reader. Authenticate with <code class="font-mono text-zinc-200">MY_FEED_API_KEY</code>, or with an access JWT from login. The key also authorizes <code class="font-mono text-zinc-200">/api/v1</code>.
+						</p>
+						<ul class="mt-6 space-y-2 font-mono text-sm text-zinc-300">
+							{tools.map((tool) => (
+								<li class="rounded-xl border border-white/8 bg-card px-3 py-2">{tool}</li>
+							))}
+						</ul>
+						<a class="mt-6 inline-flex text-sm font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white" href="/docs/mcp/">Read the MCP guide</a>
+					</div>
+					<div class="surface rounded-2xl p-5 md:p-6">
+						<p class="text-xs font-medium tracking-wide text-muted uppercase">Codex config.toml</p>
+						<pre class="mt-4 overflow-x-auto font-mono text-[13px] leading-6 text-zinc-200"><code>[mcp_servers.my-feed]
+url = "https://your-host.example/mcp"
+bearer_token_env_var = "MY_FEED_API_KEY"</code></pre>
+						<p class="mt-4 text-sm leading-relaxed text-muted">
+							Export <code class="font-mono text-zinc-300">MY_FEED_API_KEY</code> in the environment that starts the client. The server's <code class="font-mono text-zinc-300">.env</code> is not loaded for you. Locally the URL is <code class="font-mono text-zinc-300">http://localhost:8080/mcp</code>.
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<section class="border-t border-white/8 py-20 md:py-28" aria-labelledby="save-heading">
+				<div class="mx-auto grid max-w-6xl items-center gap-10 px-5 md:grid-cols-2 md:gap-16">
+					<div>
+						<p class="text-sm font-medium text-accent">From the reader or an agent</p>
+						<h2 id="save-heading" class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+							Bookmark any page.
+						</h2>
+						<p class="mt-4 text-base leading-relaxed text-muted">
+							Paste a URL into Save Link, or call <code class="font-mono text-zinc-200">bookmark_link</code> and <code class="font-mono text-zinc-200">POST /api/v1/entries/bookmark-link</code>. My Feed fetches the Open Graph or HTML title when the page is HTML, records the Entry, and marks it Saved.
+						</p>
+						<p class="mt-4 text-base leading-relaxed text-muted">
+							There is no browser extension in this repository: no context menu, no popup, and no page injection. A link that already belongs to another Source stays there and is only marked Saved.
+						</p>
+						<a class="mt-6 inline-flex text-sm font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white" href="/docs/extension/">Saving a page</a>
+					</div>
+					<div class="surface rounded-2xl p-5">
+						<p class="text-xs font-medium tracking-wide text-muted uppercase">bookmark_link</p>
+						<pre class="mt-4 overflow-x-auto font-mono text-[13px] leading-6 text-zinc-200"><code>{`{
+  "link": "https://example.com/story"
+}`}</code></pre>
+						<dl class="mt-5 space-y-3 text-sm">
+							<div class="flex justify-between gap-4 border-b border-white/8 pb-3">
+								<dt class="text-muted">New Entry</dt>
+								<dd class="font-mono text-zinc-200">created: true</dd>
+							</div>
+							<div class="flex justify-between gap-4 border-b border-white/8 pb-3">
+								<dt class="text-muted">Already in the reader</dt>
+								<dd class="font-mono text-zinc-200">created: false</dd>
+							</div>
+							<div class="flex justify-between gap-4">
+								<dt class="text-muted">Fetch fails or is not HTML</dt>
+								<dd class="text-right text-zinc-200">Saved, title is the link</dd>
+							</div>
+						</dl>
+					</div>
+				</div>
+			</section>
+
+			<section id="quickstart" class="scroll-mt-20 border-t border-white/8 py-20 md:py-28" aria-labelledby="quickstart-heading">
+				<div class="mx-auto grid max-w-6xl items-center gap-10 px-5 md:grid-cols-2 md:gap-16">
+					<div>
+						<p class="text-sm font-medium text-accent">Self-host</p>
+						<h2 id="quickstart-heading" class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+							Running in one command.
+						</h2>
+						<p class="mt-4 text-base leading-relaxed text-muted">
+							Put <code class="font-mono text-zinc-200">MY_FEED_PASSWORD</code> and <code class="font-mono text-zinc-200">MY_FEED_JWT_SECRET</code> in a root <code class="font-mono text-zinc-200">.env</code>, then start Compose from the repository root. The app listens on port 8080.
+						</p>
+						<a class="mt-6 inline-flex text-sm font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white" href={dockerDocs}>Full Docker guide</a>
+					</div>
+					<div class="surface overflow-hidden rounded-2xl">
+						<div class="flex items-center justify-between border-b border-white/8 px-4 py-3">
+							<p class="font-mono text-xs text-muted">repository root</p>
+							<button
+								type="button"
+								data-copy
+								class="rounded-full border border-white/10 px-3 py-1 text-xs font-medium text-white hover:bg-white/5"
+							>
+								Copy
+							</button>
+						</div>
+						<pre class="overflow-x-auto p-4 font-mono text-[13px] leading-6 text-zinc-200"><code id="quickstart-command">{quickstart}</code></pre>
+					</div>
+				</div>
+			</section>
+
+			<section class="border-t border-white/8 py-20 md:py-28" aria-labelledby="cta-heading">
+				<div class="mx-auto max-w-6xl px-5 text-center">
+					<h2 id="cta-heading" class="text-4xl font-semibold tracking-[-0.045em] text-balance sm:text-6xl">
+						Own your reading.
+					</h2>
+					<div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+						<a
+							href={dockerDocs}
+							class="inline-flex h-11 items-center justify-center rounded-full bg-white px-5 text-sm font-medium text-ink hover:bg-zinc-200"
+							>Self-host with Docker</a
+						>
+						<a
+							href={github}
+							class="inline-flex h-11 items-center justify-center rounded-full border border-white/15 px-5 text-sm font-medium text-white hover:bg-white/5"
+							>View on GitHub</a
+						>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<footer class="border-t border-white/8 py-10">
+			<div class="mx-auto flex max-w-6xl flex-col gap-6 px-5 md:flex-row md:items-center md:justify-between">
+				<a href="/" class="flex items-center gap-2.5">
+					<img src={logo.src} width="24" height="24" alt="" class="size-6" />
+					<span class="text-sm font-semibold tracking-[-0.03em]">My Feed</span>
+				</a>
+				<nav class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted" aria-label="Footer">
+					<a class="hover:text-white" href="/docs/">Docs</a>
+					<a class="hover:text-white" href={dockerDocs}>Docker Quick Start</a>
+					<a class="hover:text-white" href="/docs/mcp/">MCP</a>
+					<a class="hover:text-white" href="/docs/extension/">Extension</a>
+					<a class="hover:text-white" href={github}>GitHub</a>
+				</nav>
+			</div>
+		</footer>
+
+		<style is:global>
+			[data-nav][data-scrolled="true"] {
+				background: rgba(9, 9, 11, 0.72);
+				border-bottom-color: rgba(255, 255, 255, 0.08);
+				backdrop-filter: blur(16px);
+			}
+		</style>
+		<script>
+			const nav = document.querySelector("[data-nav]");
+			const onScroll = () => {
+				if (!(nav instanceof HTMLElement)) return;
+				nav.dataset.scrolled = window.scrollY > 8 ? "true" : "false";
+			};
+			onScroll();
+			window.addEventListener("scroll", onScroll, { passive: true });
+
+			const copyButton = document.querySelector("[data-copy]");
+			copyButton?.addEventListener("click", async () => {
+				const command = document.querySelector("#quickstart-command")?.textContent ?? "";
+				try {
+					await navigator.clipboard.writeText(command.trim());
+					if (copyButton instanceof HTMLButtonElement) {
+						const previous = copyButton.textContent;
+						copyButton.textContent = "Copied";
+						window.setTimeout(() => {
+							copyButton.textContent = previous;
+						}, 1600);
+					}
+				} catch {
+					if (copyButton instanceof HTMLButtonElement) copyButton.textContent = "Copy failed";
+				}
+			});
+		</script>
+	</body>
+</html>
