@@ -83,28 +83,6 @@ input:focus-visible {
 	flex: none;
 }
 
-.section {
-	margin-top: 14px;
-}
-
-.section h2 {
-	margin: 0 0 6px;
-	font-size: 13px;
-	font-weight: 650;
-}
-
-.url-preview {
-	margin: 0 0 8px;
-	padding: 8px 10px;
-	border: 1px solid var(--border);
-	border-radius: 8px;
-	background: #f8fafc;
-	color: var(--muted);
-	font-size: 12px;
-	line-height: 1.4;
-	word-break: break-all;
-}
-
 .callout {
 	margin-bottom: 4px;
 	padding: 12px;
@@ -144,6 +122,66 @@ input[type="password"] {
 	border-radius: 8px;
 	background: #fff;
 	color: var(--text);
+}
+
+.url-field {
+	position: relative;
+	display: block;
+}
+
+.url-field input {
+	padding-right: 36px;
+}
+
+.url-clear {
+	position: absolute;
+	top: 50%;
+	right: 4px;
+	display: grid;
+	width: 28px;
+	height: 28px;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--muted);
+	font-size: 18px;
+	line-height: 1;
+	cursor: pointer;
+	transform: translateY(-50%);
+}
+
+.url-clear:hover:not(:disabled) {
+	background: #f1f5f9;
+	color: var(--text);
+}
+
+.url-clear:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
+.text-button {
+	align-self: flex-start;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+	color: var(--primary);
+	text-decoration: underline;
+}
+
+.text-button:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
 }
 
 .secret-row {

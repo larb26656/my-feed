@@ -57,8 +57,7 @@ Popup and the context menu do not prompt. If the origin is not allowed yet, they
 
 ## Save a link
 
-- **Popup → Save current page** saves the active tab when its URL is `http:` or `https:`.
-- **Popup → Paste a URL** saves any `http:` or `https:` URL, including a link copied from another site.
+- **Popup** has one link field and **Save to My Feed**. On an `http:` or `https:` tab the field starts with that page, so one click saves it. On other tabs, such as `chrome://` or a new tab, the field starts empty for a pasted URL. **×** clears the field. **Use current page** puts the tab URL back after you clear or edit it.
 - **Right-click a link → Save to My Feed** saves `linkUrl`.
 - **Right-click a page → Save to My Feed** saves `pageUrl`, or the tab URL when the page URL is missing.
 

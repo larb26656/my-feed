@@ -1,5 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
+import {
+	httpTabUrl,
+	initialLinkDraft,
+	shouldOfferCurrentPage,
+} from "../../lib/popup-draft";
 import {
 	loadExtensionConfig,
 	requestSaveLink,
@@ -11,15 +16,14 @@ import { BrandMark } from "../../ui/BrandMark";
 import { StatusBanner, type StatusTone } from "../../ui/StatusBanner";
 
 type Status = { tone: StatusTone; message: string } | null;
-type Pending = "page" | "paste" | null;
 
 export function App() {
 	const [config, setConfig] = useState<FeedConfig | null>(null);
 	const [tabUrl, setTabUrl] = useState<string | null>(null);
-	const [tabReady, setTabReady] = useState(false);
-	const [paste, setPaste] = useState("");
-	const [pending, setPending] = useState<Pending>(null);
+	const [draft, setDraft] = useState("");
+	const [saving, setSaving] = useState(false);
 	const [status, setStatus] = useState<Status>(null);
+	const edited = useRef(false);
 
 	useEffect(() => {
 		let active = true;
@@ -31,11 +35,12 @@ export function App() {
 			.then((tabs) => {
 				if (!active) return;
 				const url = tabs[0]?.url;
-				setTabUrl(typeof url === "string" ? url : null);
-				setTabReady(true);
+				const nextTab = typeof url === "string" ? url : null;
+				setTabUrl(nextTab);
+				if (!edited.current) setDraft(initialLinkDraft(nextTab));
 			})
 			.catch(() => {
-				if (active) setTabReady(true);
+				if (active) setTabUrl(null);
 			});
 		return () => {
 			active = false;
@@ -43,17 +48,24 @@ export function App() {
 	}, []);
 
 	const configured = config ? isConfigured(config) : false;
-	const page = tabUrl ? validateLinkUrl(tabUrl) : null;
-	const loadingConfig = config === null;
+	const link = validateLinkUrl(draft);
+	const pageUrl = httpTabUrl(tabUrl);
+	const offerCurrentPage = shouldOfferCurrentPage(draft, tabUrl);
 
-	async function save(url: string, action: Exclude<Pending, null>) {
-		setPending(action);
+	function editDraft(value: string) {
+		edited.current = true;
+		setDraft(value);
+	}
+
+	async function onSubmit(event: { preventDefault(): void }) {
+		event.preventDefault();
+		if (!link.ok || saving) return;
+		setSaving(true);
 		setStatus({ tone: "info", message: "Saving…" });
-		const result = await requestSaveLink(url);
-		setPending(null);
+		const result = await requestSaveLink(link.url);
+		setSaving(false);
 		if (result.ok) {
 			setStatus({ tone: "success", message: saveSummary(result) });
-			if (action === "paste") setPaste("");
 			return;
 		}
 		setStatus({ tone: "error", message: result.message });
@@ -80,7 +92,7 @@ export function App() {
 				</button>
 			</header>
 
-			{!loadingConfig && !configured ? (
+			{config !== null && !configured ? (
 				<div className="callout">
 					<p>Add your My Feed base URL and API key before saving links.</p>
 					<button
@@ -95,58 +107,52 @@ export function App() {
 				</div>
 			) : null}
 
-			<section className="section" aria-labelledby="current-page-heading">
-				<h2 id="current-page-heading">Current page</h2>
-				{!tabReady ? (
-					<p className="hint">Looking up this tab…</p>
-				) : page?.ok ? (
-					<p className="url-preview">{page.url}</p>
-				) : (
-					<p className="hint">Open an http or https page to save it.</p>
-				)}
-				<button
-					type="button"
-					className="button"
-					disabled={pending !== null || !configured || !page?.ok}
-					onClick={() => {
-						if (page?.ok) void save(page.url, "page");
-					}}
-				>
-					{pending === "page" ? "Saving…" : "Save current page"}
-				</button>
-			</section>
-
-			<form
-				className="section"
-				onSubmit={(event) => {
-					event.preventDefault();
-					const link = validateLinkUrl(paste);
-					if (!link.ok) {
-						setStatus({ tone: "error", message: link.message });
-						return;
-					}
-					void save(link.url, "paste");
-				}}
-			>
-				<label className="field" htmlFor="paste-url">
-					<span className="field-label">Paste a URL</span>
-					<input
-						id="paste-url"
-						type="url"
-						inputMode="url"
-						placeholder="https://example.com/post"
-						value={paste}
-						onChange={(event) => setPaste(event.target.value)}
-						autoComplete="off"
-						spellCheck={false}
-					/>
-				</label>
+			<form onSubmit={(event) => void onSubmit(event)}>
+				<div className="field">
+					<label className="field-label" htmlFor="link-url">
+						Link to save
+					</label>
+					<div className="url-field">
+						<input
+							id="link-url"
+							type="url"
+							inputMode="url"
+							placeholder="https://example.com/post"
+							value={draft}
+							onChange={(event) => editDraft(event.target.value)}
+							autoComplete="off"
+							spellCheck={false}
+							disabled={saving}
+						/>
+						{draft.length > 0 ? (
+							<button
+								type="button"
+								className="url-clear"
+								aria-label="Clear"
+								disabled={saving}
+								onClick={() => editDraft("")}
+							>
+								×
+							</button>
+						) : null}
+					</div>
+					{offerCurrentPage && pageUrl ? (
+						<button
+							type="button"
+							className="text-button"
+							disabled={saving}
+							onClick={() => editDraft(pageUrl)}
+						>
+							Use current page
+						</button>
+					) : null}
+				</div>
 				<button
 					type="submit"
 					className="button"
-					disabled={pending !== null || !configured || paste.trim() === ""}
+					disabled={saving || !configured || !link.ok}
 				>
-					{pending === "paste" ? "Saving…" : "Save URL"}
+					{saving ? "Saving…" : "Save to My Feed"}
 				</button>
 			</form>
 
