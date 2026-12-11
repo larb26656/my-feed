@@ -32,6 +32,14 @@ func (req saveLinkRequest) input() service.SaveLinkInput {
 	}
 }
 
+type bookmarkLinkRequest struct {
+	Link normalizedLink `json:"link" binding:"required,url"`
+}
+
+func (req bookmarkLinkRequest) input() service.BookmarkLinkInput {
+	return service.BookmarkLinkInput{Link: string(req.Link)}
+}
+
 type ingestEntryRequest struct {
 	SourceID    uuid.UUID  `json:"sourceId" binding:"required"`
 	Title       string     `json:"title" binding:"required"`

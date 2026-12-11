@@ -17,6 +17,11 @@ type SaveLinkInput struct {
 	PublishedAt *time.Time
 }
 
+// BookmarkLinkInput is a link to fetch, record on Saved links when new, and mark Saved.
+type BookmarkLinkInput struct {
+	Link string
+}
+
 // SubmitToPushSourceInput is an Entry submission to an active Push Source.
 // At least one of Body or Link is required. Linkless submissions always create a new Entry.
 type SubmitToPushSourceInput struct {

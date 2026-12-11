@@ -22,6 +22,7 @@ func NewHandler(svc *service.Service) *Handler {
 
 func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.POST("/save-link", h.saveLink)
+	r.POST("/bookmark-link", h.bookmarkLink)
 	r.POST("/push", h.submitPushEntry)
 	r.POST("/", h.ingestEntry)
 	r.POST("", h.ingestEntry)
@@ -107,6 +108,35 @@ func (h *Handler) saveLink(c *gin.Context) {
 		return
 	}
 	result, err := h.svc.SaveLink(c.Request.Context(), req.input())
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	status := http.StatusCreated
+	if !result.Created {
+		status = http.StatusOK
+	}
+	c.JSON(status, httpx.Success(toEntryResponse(result.Entry)))
+}
+
+// @Summary Bookmark link
+// @Tags Entries
+// @Produce json
+// @Accept json
+// @Param request body bookmarkLinkRequest true "Request body"
+// @Success 201 {object} httpx.SuccessResponse[entryResponse]
+// @Success 200 {object} httpx.SuccessResponse[entryResponse]
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 409 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Router /api/v1/entries/bookmark-link [post]
+func (h *Handler) bookmarkLink(c *gin.Context) {
+	var req bookmarkLinkRequest
+	if !httpx.BindJSON(c, &req) {
+		return
+	}
+	result, err := h.svc.BookmarkLink(c.Request.Context(), req.input())
 	if err != nil {
 		_ = c.Error(err)
 		return

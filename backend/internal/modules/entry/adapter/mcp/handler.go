@@ -34,6 +34,17 @@ type saveLinkOutput struct {
 	Created bool    `json:"created" jsonschema:"True when a new Entry was created; false when metadata was refreshed"`
 }
 
+type bookmarkLinkInput struct {
+	Link string `json:"link" jsonschema:"required,HTTP or HTTPS URL to bookmark"`
+}
+
+type bookmarkLinkOutput struct {
+	ID      string `json:"id" jsonschema:"Stable Entry id"`
+	Title   string `json:"title" jsonschema:"Entry title"`
+	Link    string `json:"link" jsonschema:"Bookmarked URL"`
+	Created bool   `json:"created" jsonschema:"True when a new Entry was created; false when an existing Entry was marked Saved"`
+}
+
 type submitToPushSourceInput struct {
 	SourceID    string `json:"sourceId" jsonschema:"required,Destination Push Source id"`
 	Title       string `json:"title" jsonschema:"required,Title of the Entry"`
@@ -96,6 +107,17 @@ func RegisterTools(server *mcp.Server, entries *service.Service) {
 			},
 		},
 	}, h.saveLink)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "bookmark_link",
+		Description: "Bookmark an http(s) URL. Fetches the page title, description, and thumbnail, creates an Entry on the manual Saved links Source when the link is new, and marks the Entry Saved. Fetch failures still save the Entry using the link as its title. A link owned by another Source stays there and is marked Saved without metadata changes. A link already on Saved links is refreshed when the page is fetched.",
+		InputSchema: &jsonschema.Schema{
+			Type:     "object",
+			Required: []string{"link"},
+			Properties: map[string]*jsonschema.Schema{
+				"link": {Type: "string", Description: "HTTP or HTTPS URL to bookmark"},
+			},
+		},
+	}, h.bookmarkLink)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "submit_to_push_source",
 		Description: "Submit an Entry to an active Push Source. Require title and at least body or link. Duplicate non-empty URLs return already_exists without changing the owning Entry.",
@@ -216,6 +238,19 @@ func (h *entryTools) saveLink(ctx context.Context, _ *mcp.CallToolRequest, in sa
 		ID:      result.Entry.ID.String(),
 		Title:   result.Entry.Title,
 		Link:    link,
+		Created: result.Created,
+	}, nil
+}
+
+func (h *entryTools) bookmarkLink(ctx context.Context, _ *mcp.CallToolRequest, in bookmarkLinkInput) (*mcp.CallToolResult, bookmarkLinkOutput, error) {
+	result, err := h.svc.BookmarkLink(ctx, service.BookmarkLinkInput{Link: in.Link})
+	if err != nil {
+		return nil, bookmarkLinkOutput{}, err
+	}
+	return nil, bookmarkLinkOutput{
+		ID:      result.Entry.ID.String(),
+		Title:   result.Entry.Title,
+		Link:    result.Entry.Link,
 		Created: result.Created,
 	}, nil
 }

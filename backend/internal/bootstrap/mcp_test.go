@@ -22,6 +22,7 @@ func TestMCPListsAllRegisteredTools(t *testing.T) {
 	// Assert: combined registration exposes every tool (module MCP fixtures mount subsets).
 	require.ElementsMatch(t, []string{
 		"save_link",
+		"bookmark_link",
 		"list_push_sources",
 		"submit_to_push_source",
 		"replace_entry_body",

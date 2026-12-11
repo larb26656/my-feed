@@ -23,11 +23,18 @@ import (
 type Service struct {
 	repo    repository.Repository
 	sources sourceapi.EntryReader
+	pages   PageMetadataReader
 	tx      database.Transactor
 }
 
 func New(repo repository.Repository, sources sourceapi.EntryReader, tx database.Transactor) *Service {
 	return &Service{repo: repo, sources: sources, tx: tx}
+}
+
+// SetPageMetadata configures bookmark page fetches. Bootstrap passes a reader
+// backed by an SSRF-guarded HTTP client.
+func (s *Service) SetPageMetadata(reader PageMetadataReader) {
+	s.pages = reader
 }
 
 var _ entryapi.Deletion = (*Service)(nil)

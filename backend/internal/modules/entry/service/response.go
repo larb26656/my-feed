@@ -16,6 +16,13 @@ type SaveLinkResult struct {
 	Created bool
 }
 
+// BookmarkLinkResult is the outcome of bookmarking a link.
+// Created is true only when a new Entry was written.
+type BookmarkLinkResult struct {
+	Entry   *domain.Entry
+	Created bool
+}
+
 // IngestEntryResult is the outcome of recording an Entry through ingest.
 // Created is true only when a new Entry was written; metadata refresh is false.
 type IngestEntryResult struct {

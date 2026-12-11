@@ -1,0 +1,21 @@
+meta {
+  name: Bookmark link
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/entries/bookmark-link
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "link": "https://example.com/article"
+  }
+}
