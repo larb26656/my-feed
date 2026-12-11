@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	entryhttp "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/http"
+	"github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/pagemeta"
 	entrysqlite "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/sqlite"
 	entrysvc "github.com/larb26656/my-feed/backend/internal/modules/entry/service"
 	fetchhttp "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/http"
@@ -33,6 +34,7 @@ import (
 	typesvc "github.com/larb26656/my-feed/backend/internal/modules/sourcetype/service"
 	"github.com/larb26656/my-feed/backend/internal/platform/database"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
+	"github.com/larb26656/my-feed/backend/internal/platform/outbound"
 	"github.com/larb26656/my-feed/backend/internal/testkit"
 	"github.com/stretchr/testify/require"
 )
@@ -63,16 +65,23 @@ func NewWithDefinitions(t testing.TB, uploads string, extra ...typeapi.Definitio
 
 func NewWithPool(t testing.TB, uploads string, pool *database.Pool) *gin.Engine {
 	t.Helper()
-	engine, _ := newEngineWithPool(t, uploads, pool)
+	engine, _ := newEngineWithPool(t, uploads, pool, nil)
+	return engine
+}
+
+// NewWithPageMetadata mounts production routes with a bookmark metadata reader.
+func NewWithPageMetadata(t testing.TB, reader entrysvc.PageMetadataReader) *gin.Engine {
+	t.Helper()
+	engine, _ := newEngineWithPool(t, t.TempDir(), testkit.NewDatabase(t), reader)
 	return engine
 }
 
 func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.Engine, *sql.DB) {
 	t.Helper()
-	return newEngineWithPool(t, uploads, testkit.NewDatabase(t), extra...)
+	return newEngineWithPool(t, uploads, testkit.NewDatabase(t), nil, extra...)
 }
 
-func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra ...typeapi.Definition) (*gin.Engine, *sql.DB) {
+func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, reader entrysvc.PageMetadataReader, extra ...typeapi.Definition) (*gin.Engine, *sql.DB) {
 	t.Helper()
 	sourceRepo := sourcesqlite.NewRepository(pool)
 	sources := sourcesvc.New(sourceRepo)
@@ -80,6 +89,10 @@ func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, extra 
 	_, err := sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)
 	entries := entrysvc.New(entrysqlite.NewRepository(pool), sources, pool)
+	if reader == nil {
+		reader = pagemeta.New(outbound.NewClient(&http.Client{Timeout: 15 * time.Second}))
+	}
+	entries.SetPageMetadata(reader)
 	router := httpx.NewRouter()
 	filehttp.RegisterRoutes(router.Group("/media"), uploads)
 	fetch := fetchsvc.New(fetchsqlite.NewRepository(pool), sources, nil, nil, nil, time.Minute, time.Minute)

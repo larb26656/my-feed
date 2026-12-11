@@ -20,6 +20,7 @@ import (
 	authsvc "github.com/larb26656/my-feed/backend/internal/modules/auth/service"
 	entryhttp "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/http"
 	entrymcp "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/mcp"
+	"github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/pagemeta"
 	entrysqlite "github.com/larb26656/my-feed/backend/internal/modules/entry/adapter/sqlite"
 	entrysvc "github.com/larb26656/my-feed/backend/internal/modules/entry/service"
 	fetchhttp "github.com/larb26656/my-feed/backend/internal/modules/fetch/adapter/http"
@@ -97,6 +98,7 @@ func NewWithConfig(ctx context.Context, cfg Config) (*App, error) {
 
 	entryRepo := entrysqlite.NewRepository(pool)
 	entryService := entrysvc.New(entryRepo, sourceService, pool)
+	entryService.SetPageMetadata(pagemeta.New(outbound.NewClient(&http.Client{Timeout: 15 * time.Second})))
 
 	obtainRegistry := typeRegistry
 	sourceService.SetObtainer(obtainRegistry)
