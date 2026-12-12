@@ -19,6 +19,9 @@ _Avoid_: subscription, channel, soft delete
 **Source Deletion**:
 The permanent removal of an active or deactivated fetchable Source or Push Source and all its Entries, including Saved Entries. The manual Source is permanent.
 
+**Pinned Source**:
+A Source the reader explicitly chooses as an ordered navigation shortcut, with at most ten selected at once, including Saved links. The selection and order are shared across the reader's devices; pinning does not affect fetching or the Entries included in My Feed.
+
 **Source Type**:
 The kind of Source, which determines how Entries arrive and what configuration it needs (`rss`, `manual`, `youtube`, `bluesky`, `medium`, `devto`, or `push`). A `youtube` Source follows one YouTube channel, and a `bluesky` Source follows one public Bluesky profile. The `rss` type accepts both RSS and Atom documents from a URL; the document format does not define a separate Source Type. The type is fixed when the Source is created.
 _Avoid_: source kind, provider, connector

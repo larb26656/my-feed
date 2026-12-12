@@ -101,6 +101,8 @@ test("creates an RSS Source and shows it in management after success", async () 
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.includes("/source-types")) return sourceTypesResponse();
 			if (init?.method === "POST" && isSourcesList(url, { method: "GET" })) {
 				const input = JSON.parse(String(init.body));
@@ -151,6 +153,8 @@ test("edits the supported Source fields and refreshes management", async () => {
 		active: true,
 	};
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "PATCH") {
 			source = { ...source, ...JSON.parse(String(init.body)) };
 			return okJson(source);
@@ -225,6 +229,8 @@ test("moves Sources between Active and Inactive tabs", async () => {
 		{ id: "manual-1", name: "Saved links", type: "manual", active: true },
 	];
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST") {
 			const action = url.endsWith("/deactivate") ? "deactivate" : "reactivate";
 			const active = action === "reactivate";
@@ -284,7 +290,7 @@ test("moves Sources between Active and Inactive tabs", async () => {
 	).toBe(true);
 	expect(
 		screen.queryByRole("button", { name: "Actions for Saved links" }),
-	).toBeNull();
+	).toBeTruthy();
 });
 
 test("paginates Active Sources with the shared DataTable controls", async () => {
@@ -298,6 +304,8 @@ test("paginates Active Sources with the shared DataTable controls", async () => 
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (isSourcesList(url, init)) {
 				const page = filterSources(url, sources);
 				return okJson(page.data, page.meta);
@@ -327,6 +335,8 @@ test("shows an activation failure without changing a Source", async () => {
 		active: true,
 	};
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST") return failJson(503);
 		if (isSourcesList(url, init)) {
 			const page = filterSources(url, [source]);
@@ -355,6 +365,8 @@ test("shows an activation failure without changing a Source", async () => {
 
 test("sends search criteria and resets the page", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (isSourcesList(url, init)) return okJson([], listMeta(20));
 		return okJson([]);
 	});
@@ -409,6 +421,8 @@ test("opens management focused on one Source", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (isSourcesList(url, init)) {
 				const page = filterSources(url, sources);
 				return okJson(page.data, page.meta);
@@ -439,7 +453,7 @@ test("opens management focused on one Source", async () => {
 test("closes the source dialog with Escape and restores focus", async () => {
 	vi.stubGlobal(
 		"fetch",
-		vi.fn(async () => okJson([], listMeta(0))),
+		withSourceTypes(vi.fn(async () => okJson([], listMeta(0)))),
 	);
 	renderPage();
 	const user = userEvent.setup();
@@ -465,6 +479,8 @@ test("opens a read-only deletion preview", async () => {
 		"fetch",
 		withSourceTypes(
 			vi.fn(async (url: string) => {
+				if (url.endsWith("/sources/pins"))
+					return okJson({ sources: [], revision: 0 });
 				if (url.includes("deletion-preview"))
 					return okJson({ entryCount: 100 });
 				if (isSourcesList(url)) {
@@ -505,6 +521,8 @@ test("retries a failed preview and shows zero without a link", async () => {
 		"fetch",
 		withSourceTypes(
 			vi.fn(async (url: string) => {
+				if (url.endsWith("/sources/pins"))
+					return okJson({ sources: [], revision: 0 });
 				if (url.includes("deletion-preview"))
 					return ++attempts === 1
 						? failJson(500, {
@@ -550,6 +568,8 @@ test("confirms deletion, offers a retry after a running job, and refreshes sourc
 		"fetch",
 		withSourceTypes(
 			vi.fn(async (url: string, init?: RequestInit) => {
+				if (url.endsWith("/sources/pins"))
+					return okJson({ sources: [], revision: 0 });
 				if (url.includes("deletion-preview")) return okJson({ entryCount: 1 });
 				if (init?.method === "DELETE") {
 					deletes++;
@@ -607,6 +627,8 @@ test("requires a fresh preview after reopening the deletion dialog", async () =>
 		"fetch",
 		withSourceTypes(
 			vi.fn(async (url: string) => {
+				if (url.endsWith("/sources/pins"))
+					return okJson({ sources: [], revision: 0 });
 				if (url.includes("deletion-preview")) {
 					if (++attempts === 1) return okJson({ entryCount: 1 });
 					return new Promise<ReturnType<typeof okJson>>((resolve) => {
@@ -685,6 +707,8 @@ test("offers deletion for YouTube, Push, and inactive sources but not the manual
 		"fetch",
 		withSourceTypes(
 			vi.fn(async (url: string) => {
+				if (url.endsWith("/sources/pins"))
+					return okJson({ sources: [], revision: 0 });
 				if (isSourcesList(url)) {
 					const result = filterSources(url, sources);
 					return okJson(result.data, result.meta);
@@ -710,7 +734,7 @@ test("offers deletion for YouTube, Push, and inactive sources but not the manual
 	).toBeTruthy();
 	expect(
 		screen.queryByRole("button", { name: "Actions for Saved links" }),
-	).toBeNull();
+	).toBeTruthy();
 	await user.keyboard("{Escape}");
 	await user.click(screen.getByRole("tab", { name: "Inactive" }));
 	await user.click(
@@ -745,6 +769,8 @@ test("prevents duplicate confirmation and refreshes affected views after deletio
 		"fetch",
 		withSourceTypes(
 			vi.fn(async (url: string, init?: RequestInit) => {
+				if (url.endsWith("/sources/pins"))
+					return okJson({ sources: [], revision: 0 });
 				if (url.includes("deletion-preview")) return okJson({ entryCount: 1 });
 				if (init?.method === "DELETE") {
 					deletes++;
@@ -810,4 +836,39 @@ test("prevents duplicate confirmation and refreshes affected views after deletio
 	await screen.findByText("Jobs: after");
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	expect(screen.queryByRole("button", { name: "Actions for News" })).toBeNull();
+});
+
+test("keeps the open Source menu when pin status finishes loading", async () => {
+	let resolvePins: (response: ReturnType<typeof okJson>) => void = () =>
+		undefined;
+	const pendingPins = new Promise<ReturnType<typeof okJson>>((resolve) => {
+		resolvePins = resolve;
+	});
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async (url: string) => {
+			if (url.endsWith("/sources/pins")) return pendingPins;
+			if (url.includes("/source-types")) return sourceTypesResponse();
+			return okJson(
+				[{ id: "rss", name: "Blog", type: "rss", active: true }],
+				listMeta(1),
+			);
+		}),
+	);
+	renderPage();
+	const user = userEvent.setup();
+	await user.click(
+		await screen.findByRole("button", { name: "Actions for Blog" }),
+	);
+	await screen.findByRole("menuitem", { name: "Edit source" });
+	resolvePins(okJson({ sources: [], revision: 0 }));
+	await waitFor(() =>
+		expect(
+			screen
+				.getByRole("menuitem", { name: "Pin source" })
+				.getAttribute("aria-disabled"),
+		).not.toBe("true"),
+	);
+	await user.click(screen.getByRole("menuitem", { name: "Edit source" }));
+	expect(screen.getByRole("heading", { name: "Edit source" })).toBeTruthy();
 });

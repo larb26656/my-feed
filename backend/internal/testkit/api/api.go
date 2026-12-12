@@ -84,7 +84,7 @@ func newEngine(t testing.TB, uploads string, extra ...typeapi.Definition) (*gin.
 func newEngineWithPool(t testing.TB, uploads string, pool *database.Pool, reader entrysvc.PageMetadataReader, extra ...typeapi.Definition) (*gin.Engine, *sql.DB) {
 	t.Helper()
 	sourceRepo := sourcesqlite.NewRepository(pool)
-	sources := sourcesvc.New(sourceRepo)
+	sources := sourcesvc.New(sourceRepo, pool)
 	sources.SetFileStorage(filestorage.New(uploads))
 	_, err := sources.EnsureSavedLinks(context.Background())
 	require.NoError(t, err)

@@ -29,7 +29,7 @@ func TestFetchJobObtainsMediumEntriesFromStoredConfig(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), pool)
 
 	var requested []string
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -79,7 +79,7 @@ func TestFetchJobObtainsMediumPublicationEntriesFromStoredConfig(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), pool)
 
 	var requested []string
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -128,7 +128,7 @@ func TestFetchJobRejectsMediumCustomDomainRedirect(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), pool)
 
 	var requested []string
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -181,7 +181,7 @@ func TestMediumAndRSSSameFeedURLHaveSeparateEntryIdentity(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), pool)
 
 	const feedURL = "https://medium.com/feed/alice"
 	const article = "https://medium.com/alice/story"

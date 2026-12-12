@@ -452,7 +452,7 @@ func TestReplaceEntryBodyToolRejectsMissingAndInvalidEntryIDs(t *testing.T) {
 func newEntryService(t *testing.T) (*entrysvc.Service, *sourcesvc.Service, *database.Pool) {
 	t.Helper()
 	pool := testkit.NewDatabase(t)
-	sources := sourcesvc.New(sourcesqlite.NewRepository(pool))
+	sources := sourcesvc.New(sourcesqlite.NewRepository(pool), pool)
 	registry, err := typesvc.New(rss.Definition(nil), push.Definition())
 	require.NoError(t, err)
 	sources.SetSourceTypes(registry)

@@ -39,6 +39,8 @@ function isSourcesList(url: string, init?: RequestInit) {
 
 test("edits only the name of a YouTube Source", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.includes("source-types"))
 			return okJson({
 				types: [
@@ -107,6 +109,8 @@ test("edits only the name of a YouTube Source", async () => {
 
 test("deactivates a YouTube Source through its action menu", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST") {
 			return okJson({ ...youtubeSource, active: false });
 		}

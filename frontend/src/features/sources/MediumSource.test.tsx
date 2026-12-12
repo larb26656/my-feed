@@ -115,6 +115,8 @@ function emptyList(url: string, init?: RequestInit) {
 function withMediumTypes<T extends (...args: never[]) => unknown>(mock: T): T {
 	return new Proxy(mock, {
 		apply(target, receiver, args) {
+			if (String(args[0]).endsWith("/sources/pins"))
+				return Promise.resolve(okJson({ sources: [], revision: 0 }));
 			if (String(args[0]).includes("/source-types"))
 				return mediumTypesResponse();
 			return Reflect.apply(target, receiver, args);
@@ -141,6 +143,8 @@ async function openMediumAdd(user: ReturnType<typeof userEvent.setup>) {
 
 test("adds a Medium Profile Source from a username", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST") {
 			return okJson({
 				id: "md",
@@ -184,6 +188,8 @@ test("adds a Medium Profile Source from a username", async () => {
 
 test("adds a Medium Publication Source from a slug", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST") {
 			return okJson({
 				id: "md-pub",
@@ -266,6 +272,8 @@ test("rejects a Medium Publication leading @ before save", async () => {
 
 test("previews a Medium Profile and clears on identifier edit", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.endsWith("/sources/preview"))
 			return okJson({
 				entry: {
@@ -300,6 +308,8 @@ test("previews a Medium Profile and clears on identifier edit", async () => {
 
 test("previews a Medium Publication using current kind and identifier", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.endsWith("/sources/preview"))
 			return okJson({
 				entry: {
@@ -336,6 +346,8 @@ test.each([
 ] as const)("shows Medium preview %s with retry", async (outcome) => {
 	let attempts = 0;
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.endsWith("/sources/preview")) {
 			attempts++;
 			if (attempts === 1)
@@ -380,6 +392,8 @@ test("edits only the name of a Medium Profile and keeps the target fixed", async
 		active: true,
 	};
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.includes("/source-types")) return mediumTypesResponse();
 		if (init?.method === "PATCH") {
 			return okJson({ ...mediumSource, name: "Renamed" });
@@ -435,6 +449,8 @@ test("edits only the name of a Medium Publication and keeps the target fixed", a
 		active: true,
 	};
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.includes("/source-types")) return mediumTypesResponse();
 		if (init?.method === "PATCH") {
 			return okJson({ ...mediumSource, name: "Renamed Pub" });
