@@ -263,6 +263,9 @@ func (s *Service) ListEntries(ctx context.Context, in ListEntriesInput) (*ListEn
 }
 
 func (s *Service) listEntries(ctx context.Context, in ListEntriesInput, feedMode string) (*ListEntriesResult, error) {
+	if in.Criteria.SourceType != nil && !sourceapi.SourceType(*in.Criteria.SourceType).Known() {
+		return nil, apperr.InvalidInput.New("invalid source type")
+	}
 	sort := &in.Sort
 	if *sort == (repository.EntryListSort{}) {
 		sort.PublishedAtSort = sortoption.Desc
@@ -330,7 +333,7 @@ func decodeEntryCursor(token string, criteria repository.EntryListCriteria, sort
 		return nil, apperr.InvalidInput.New("invalid cursor")
 	}
 	stored := payload.Criteria
-	if stored.Sort != sort || (stored.SourceID == nil) != (criteria.SourceID == nil) || (stored.SourceID != nil && *stored.SourceID != *criteria.SourceID) || stored.Unread != criteria.Unread || stored.SavedOnly != criteria.SavedOnly {
+	if stored.Sort != sort || (stored.SourceID == nil) != (criteria.SourceID == nil) || (stored.SourceID != nil && *stored.SourceID != *criteria.SourceID) || (stored.SourceType == nil) != (criteria.SourceType == nil) || (stored.SourceType != nil && *stored.SourceType != *criteria.SourceType) || stored.Unread != criteria.Unread || stored.SavedOnly != criteria.SavedOnly {
 		return nil, apperr.InvalidInput.New("cursor does not match criteria")
 	}
 	return &payload.Position, nil

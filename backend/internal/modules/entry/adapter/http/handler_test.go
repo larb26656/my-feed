@@ -31,6 +31,14 @@ func rssSource(t *testing.T, router http.Handler) string {
 	return testkit.DecodeSuccess[struct{ ID string }](t, response).ID
 }
 
+func youtubeSource(t *testing.T, router http.Handler) string {
+	t.Helper()
+	response := testkit.Request(t, router, "POST", "/api/v1/sources/", map[string]any{
+		"name": "Channel", "type": "youtube", "config": map[string]any{"channelId": "UC1234567890123456789012"},
+	}, 201)
+	return testkit.DecodeSuccess[struct{ ID string }](t, response).ID
+}
+
 func TestIngestingANewArticleReturnsItsIdentityAndMetadata(t *testing.T) {
 	// Arrange
 	router := api.New(t)
@@ -361,6 +369,7 @@ func TestInvalidEntryRequestsReturnUsefulBusinessErrors(t *testing.T) {
 		{"invalid unread filter", "GET", "/api/v1/entries/?unread=yes", "", 400, "VALIDATION", "Invalid query parameters"},
 		{"invalid saved filter", "GET", "/api/v1/entries/?savedOnly=yes", "", 400, "VALIDATION", "Invalid query parameters"},
 		{"invalid source filter", "GET", "/api/v1/entries/?sourceId=bad", "", 400, "VALIDATION", "Invalid query parameters"},
+		{"invalid source type", "GET", "/api/v1/entries/?sourceType=nope", "", 400, "VALIDATION", "invalid source type"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			// Arrange
@@ -482,6 +491,39 @@ func TestPausingASourceDoesNotHideItsExistingArticles(t *testing.T) {
 	// Assert
 	require.Len(t, page.Data, 1)
 	require.Equal(t, article.ID, page.Data[0].ID)
+}
+
+func TestSourceTypeFilterPagesSavedEntriesOfThatType(t *testing.T) {
+	// Arrange
+	router := api.New(t)
+	rssID := rssSource(t, router)
+	youtubeID := youtubeSource(t, router)
+	rss := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": rssID, "title": "News", "link": "https://example.test/rss"}, 201))
+	first := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": youtubeID, "title": "Clip", "link": "https://example.test/clip-1"}, 201))
+	second := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": youtubeID, "title": "Clip", "link": "https://example.test/clip-2"}, 201))
+	unsaved := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/", map[string]string{"sourceId": youtubeID, "title": "Draft", "link": "https://example.test/draft"}, 201))
+	manual := testkit.DecodeSuccess[entry](t, testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Bookmark", "link": "https://example.test/manual"}, 201))
+	for _, article := range []entry{rss, first, second, manual} {
+		testkit.Request(t, router, "POST", "/api/v1/entries/"+article.ID+"/save", nil, 200)
+	}
+	query := "/api/v1/entries/?sourceType=youtube&savedOnly=true&savedAtSort=desc&pageSize=1"
+
+	// Act
+	page := decodePage(t, testkit.Request(t, router, "GET", query, nil, 200))
+	require.NotEmpty(t, page.Meta.NextCursor)
+	next := decodePage(t, testkit.Request(t, router, "GET", query+"&cursor="+url.QueryEscape(page.Meta.NextCursor), nil, 200))
+	failure := testkit.DecodeFailure(t, testkit.Request(t, router, "GET", "/api/v1/entries/?savedOnly=true&savedAtSort=desc&pageSize=1&cursor="+url.QueryEscape(page.Meta.NextCursor), nil, 400))
+	empty := decodePage(t, testkit.Request(t, router, "GET", "/api/v1/entries/?sourceType=medium&savedOnly=true", nil, 200))
+
+	// Assert
+	require.Len(t, page.Data, 1)
+	require.Len(t, next.Data, 1)
+	require.Empty(t, next.Meta.NextCursor)
+	require.ElementsMatch(t, []string{first.ID, second.ID}, []string{page.Data[0].ID, next.Data[0].ID})
+	require.NotContains(t, []string{page.Data[0].ID, next.Data[0].ID}, unsaved.ID)
+	require.Equal(t, "VALIDATION", failure.Code)
+	require.Equal(t, "cursor does not match criteria", failure.Message)
+	require.Empty(t, empty.Data)
 }
 
 func TestSourceFilterReturnsOnlyArticlesFromThatSource(t *testing.T) {
