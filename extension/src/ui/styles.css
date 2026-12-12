@@ -1,0 +1,393 @@
+@import "@fontsource/ibm-plex-sans-thai/latin-400.css";
+@import "@fontsource/ibm-plex-sans-thai/latin-500.css";
+@import "@fontsource/ibm-plex-sans-thai/latin-700.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-400.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-500.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-700.css";
+
+:root {
+	color-scheme: light;
+	--brand: #1d4ed8;
+	--background: oklch(1 0 0);
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0 0);
+	--primary: #2563eb;
+	--primary-foreground: #ffffff;
+	--secondary: #dbeafe;
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.97 0 0);
+	--muted-foreground: oklch(0.556 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	--border: oklch(0.922 0 0);
+	--input: oklch(0.922 0 0);
+	--ring: oklch(0.708 0 0);
+	--radius: 0.625rem;
+	--control: 2.5rem;
+	--success: oklch(0.45 0.11 155);
+	--success-bg: color-mix(in oklch, var(--success) 12%, var(--background));
+	--danger: var(--destructive);
+	--danger-bg: color-mix(in oklch, var(--destructive) 12%, var(--background));
+	font-family: "IBM Plex Sans Thai", sans-serif;
+}
+
+.logo-dark {
+	display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		color-scheme: dark;
+		--brand: #93c5fd;
+		--background: oklch(0.145 0 0);
+		--foreground: oklch(0.985 0 0);
+		--card: oklch(0.205 0 0);
+		--card-foreground: oklch(0.985 0 0);
+		--primary: #93c5fd;
+		--primary-foreground: #172554;
+		--secondary: #172554;
+		--secondary-foreground: oklch(0.985 0 0);
+		--muted: oklch(0.269 0 0);
+		--muted-foreground: oklch(0.708 0 0);
+		--destructive: oklch(0.704 0.191 22.216);
+		--border: oklch(1 0 0 / 10%);
+		--input: oklch(1 0 0 / 15%);
+		--ring: oklch(0.556 0 0);
+		--success: oklch(0.82 0.12 155);
+		--success-bg: color-mix(in oklch, var(--success) 16%, var(--background));
+		--danger: var(--destructive);
+		--danger-bg: color-mix(in oklch, var(--destructive) 18%, var(--background));
+	}
+
+	.logo-light {
+		display: none;
+	}
+
+	.logo-dark {
+		display: block;
+	}
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--background);
+	color: var(--foreground);
+	font-size: 0.875rem;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+button,
+input {
+	font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+}
+
+.popup {
+	width: 360px;
+	padding: 1rem 1rem 1.125rem;
+	background: var(--background);
+	color: var(--foreground);
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin-bottom: 1rem;
+}
+
+.brand {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.brand h1,
+.options-card h1 {
+	margin: 0;
+	color: var(--foreground);
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1.1;
+	letter-spacing: -0.025em;
+}
+
+.brand p,
+.lede {
+	margin: 0.125rem 0 0;
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	font-weight: 400;
+	line-height: 1.5;
+}
+
+.brand-mark {
+	display: grid;
+	width: 2.25rem;
+	height: 2.25rem;
+	flex: none;
+}
+
+.brand-mark img {
+	width: 2.25rem;
+	height: 2.25rem;
+	grid-area: 1 / 1;
+	object-fit: contain;
+}
+
+.callout {
+	margin-bottom: 1rem;
+	padding: 0.75rem;
+	border-radius: var(--radius);
+	background: var(--secondary);
+	color: var(--secondary-foreground);
+}
+
+.callout p {
+	margin: 0 0 0.625rem;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	margin-bottom: 0.875rem;
+}
+
+.field-label {
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.5;
+}
+
+.hint {
+	color: var(--muted-foreground);
+	font-size: 0.75rem;
+	line-height: 1.5;
+}
+
+input[type="url"],
+input[type="text"],
+input[type="password"] {
+	width: 100%;
+	height: var(--control);
+	padding: 0.25rem 0.625rem;
+	border: 1px solid var(--input);
+	border-radius: var(--radius);
+	background: transparent;
+	color: var(--foreground);
+}
+
+input::placeholder {
+	color: var(--muted-foreground);
+}
+
+input:focus-visible {
+	border-color: var(--ring);
+}
+
+input:disabled {
+	cursor: not-allowed;
+	background: color-mix(in oklch, var(--input) 50%, transparent);
+	opacity: 0.5;
+}
+
+.url-field {
+	position: relative;
+	display: block;
+}
+
+.url-field input {
+	padding-right: 2.25rem;
+}
+
+.url-clear {
+	position: absolute;
+	top: 50%;
+	right: 0.25rem;
+	display: grid;
+	width: 1.75rem;
+	height: 1.75rem;
+	place-items: center;
+	padding: 0;
+	border: 0;
+	border-radius: calc(var(--radius) * 0.6);
+	background: transparent;
+	color: var(--muted-foreground);
+	font-size: 1.125rem;
+	line-height: 1;
+	cursor: pointer;
+	transform: translateY(-50%);
+}
+
+.url-clear:hover:not(:disabled) {
+	background: var(--muted);
+	color: var(--foreground);
+}
+
+.url-clear:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.text-button {
+	align-self: flex-start;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--primary);
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+.text-button:hover:not(:disabled) {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.text-button:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.secret-row {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.secret-row input {
+	flex: 1;
+	min-width: 0;
+}
+
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: var(--control);
+	padding: 0 0.625rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	background: var(--primary);
+	color: var(--primary-foreground);
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.5;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--primary) 80%, transparent);
+}
+
+.button:disabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.button.secondary {
+	width: auto;
+	border-color: var(--border);
+	background: var(--background);
+	color: var(--foreground);
+}
+
+.button.secondary:hover:not(:disabled) {
+	background: var(--muted);
+}
+
+.button.compact {
+	flex: none;
+	width: auto;
+	height: var(--control);
+	padding-inline: 0.75rem;
+	background: var(--secondary);
+	color: var(--secondary-foreground);
+}
+
+.button.compact:hover:not(:disabled) {
+	background: color-mix(in oklch, var(--secondary), var(--foreground) 5%);
+}
+
+.actions {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.actions .button {
+	width: auto;
+}
+
+.actions .button.secondary {
+	flex: none;
+}
+
+.actions .button:not(.secondary) {
+	flex: 1;
+}
+
+output.status {
+	display: block;
+	margin-top: 0.75rem;
+	padding: 0.5rem 0.625rem;
+	border-radius: calc(var(--radius) * 0.8);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+
+.status[data-tone="success"] {
+	background: var(--success-bg);
+	color: var(--success);
+}
+
+.status[data-tone="error"] {
+	background: var(--danger-bg);
+	color: var(--danger);
+}
+
+.status[data-tone="info"] {
+	background: var(--secondary);
+	color: var(--secondary-foreground);
+}
+
+.options-page {
+	display: flex;
+	justify-content: center;
+	min-height: 100vh;
+	padding: 3rem 1rem;
+	background: var(--background);
+}
+
+.options-card {
+	width: min(440px, 100%);
+	height: fit-content;
+	padding: 1.5rem;
+	border: 1px solid var(--border);
+	border-radius: calc(var(--radius) * 1.4);
+	background: var(--card);
+	color: var(--card-foreground);
+}
+
+.options-heading {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	margin-bottom: 1.125rem;
+}

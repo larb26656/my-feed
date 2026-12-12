@@ -30,6 +30,9 @@ frontend/node_modules/
 frontend/dist/
 frontend/build/
 frontend/.vite/
+extension/node_modules/
+extension/.output/
+extension/.wxt/
 *.log
 npm-debug.log*
 yarn-debug.log*

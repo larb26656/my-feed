@@ -15,6 +15,7 @@ A self-hosted reader that brings RSS Sources and links you collect into one plac
 - **One reading stream** — browse Entries newest first, filter unread Entries, or open a single Source.
 - **Read and Saved state** — mark Entries as read and bookmark them in Saved.
 - **Save Link** — record a URL in the built-in Saved links Source.
+- **Browser extension** — save the current page, a link, or a pasted URL from Chrome. See [extension/README.md](extension/README.md).
 - **Source management** — add RSS Sources, edit their configuration, deactivate them, and reactivate them later. Existing Entries remain available.
 - **Fetch Jobs** — fetch automatically on a fixed interval or trigger a Source manually; inspect active work and job history.
 - **Local persistence** — keep Entries, Sources, and Fetch Jobs in a SQLite database.
@@ -164,7 +165,7 @@ Available tools:
 
 ## Development
 
-To enable the repository's Git hooks, install [Lefthook](https://lefthook.dev/install/) and run `make hooks` from the repository root. Install frontend dependencies with `cd frontend && pnpm install` before committing frontend changes. When matching files are staged, the pre-commit hook checks backend formatting, lint, architecture, and OpenAPI consistency, and runs Biome on the matching frontend files. These checks read the working tree, including unstaged changes.
+To enable the repository's Git hooks, install [Lefthook](https://lefthook.dev/install/) and run `make hooks` from the repository root. Install frontend dependencies with `cd frontend && pnpm install` before committing frontend changes, and extension dependencies with `cd extension && pnpm install` before committing extension changes. When matching files are staged, the pre-commit hook checks backend formatting, lint, architecture, and OpenAPI consistency, and runs Biome and unit tests on the matching frontend and extension files. These checks read the working tree, including unstaged changes.
 
 | Task | Command |
 | --- | --- |
@@ -178,14 +179,19 @@ To enable the repository's Git hooks, install [Lefthook](https://lefthook.dev/in
 | Build frontend | `cd frontend && pnpm build` |
 | Run frontend tests | `cd frontend && pnpm test` |
 | Check frontend lint and formatting | `cd frontend && pnpm check` |
+| Run the browser extension in Chrome | `make extension` |
+| Build the browser extension | `make extension-build` |
+| Run extension tests | `make extension-test` |
+| Check extension lint and formatting | `make extension-check` |
 
-`make backend:build` writes `backend/bin/server`. The frontend build writes `frontend/dist`. The release image serves it with SPA route fallback from the Go server.
+`make backend:build` writes `backend/bin/server`. The frontend build writes `frontend/dist`. The release image serves it with SPA route fallback from the Go server. `make extension-build` writes an unpacked Chrome extension to `extension/.output/chrome-mv3`. Load that folder from `chrome://extensions`. Setup, permissions, and the save flow are documented in [extension/README.md](extension/README.md).
 
 ## Architecture
 
 ```text
 my-feed/
 ├── frontend/          # React + TypeScript, Vite, TanStack Router/Query, Tailwind CSS
+├── extension/         # Chrome MV3 extension, WXT + TypeScript
 ├── backend/           # Go modular monolith with hexagonal ports and adapters
 │   ├── cmd/api/       # HTTP API and in-process Fetch Job scheduler/executor
 │   ├── internal/      # Source, Entry, Fetch Job modules and platform code
