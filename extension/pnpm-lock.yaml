@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@fontsource/ibm-plex-sans-thai':
+        specifier: ^5.3.1
+        version: 5.3.1
       react:
         specifier: ^19.2.0
         version: 19.3.1
@@ -302,6 +305,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource/ibm-plex-sans-thai@5.3.1':
+    resolution: {integrity: sha512-mQhlrTl6FC1YYZQ/IpT2Kxk5s0qSW34wms3v+0bAz8WH5t2V/7QZadU1pgAKglJaAuejHMvpqvfOBBOkRsxZoA==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2107,6 +2113,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.27.7':
     optional: true
+
+  '@fontsource/ibm-plex-sans-thai@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

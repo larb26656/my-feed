@@ -15,6 +15,7 @@
 		"verify-manifest": "node scripts/verify-manifest.mjs"
 	},
 	"dependencies": {
+		"@fontsource/ibm-plex-sans-thai": "^5.3.1",
 		"react": "^19.2.0",
 		"react-dom": "^19.2.0"
 	},

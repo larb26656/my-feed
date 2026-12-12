@@ -40,7 +40,7 @@ pnpm build
 2. Turn on **Developer mode**.
 3. Choose **Load unpacked** and select `extension/.output/chrome-mv3`.
 
-The toolbar icon is a blue rounded square with a white feed mark. The right-click item is **Save to My Feed**. It appears on links and pages.
+The toolbar icon is the My Feed logo. The right-click item is **Save to My Feed**. It appears on links and pages. Popup and Settings follow the web app’s colors, IBM Plex Sans Thai, and corner radius, and switch to the dark tokens when the system theme is dark.
 
 ## Configure
 
