@@ -136,7 +136,12 @@ func (h *Handler) bookmarkLink(c *gin.Context) {
 	if !httpx.BindJSON(c, &req) {
 		return
 	}
-	result, err := h.svc.BookmarkLink(c.Request.Context(), req.input())
+	in, err := req.input()
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	result, err := h.svc.BookmarkLink(c.Request.Context(), in)
 	if err != nil {
 		_ = c.Error(err)
 		return

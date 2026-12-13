@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/domain"
+	sourceapi "github.com/larb26656/my-feed/backend/internal/modules/source/api"
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
@@ -50,31 +51,38 @@ func NormalizeBookmarkLink(raw string) (string, error) {
 	return link, nil
 }
 
-// BookmarkLink fetches metadata for a link, records it on the manual Saved links
-// Source when the link is new, and marks the Entry Saved.
+// BookmarkLink fetches metadata for a link, records it on the target Source when
+// the link is new, and marks the Entry Saved.
+// The target is the manual Saved links Source, or an active Push Source when SourceID is set.
 // A link owned by another Source stays on that Source. Its metadata is left
 // unchanged and the Entry is marked Saved. The page is not fetched in that case.
-// A link already on Saved links is refreshed when the page is fetched, then marked Saved.
-// Fetch failures still create or mark the Entry Saved, using the link as the title
-// when a new Entry is written and leaving existing Saved links metadata unchanged.
+// A link already on the target Source is refreshed when the page is fetched, then marked Saved.
+// A non-empty Title or Description replaces the fetched value, including when the fetch fails.
+// Fetch failures still create or mark the Entry Saved. A new Entry uses the link as its title
+// when no title override is supplied. An existing target Entry keeps its metadata when the
+// fetch fails and no override is supplied.
 func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*BookmarkLinkResult, error) {
 	link, err := NormalizeBookmarkLink(in.Link)
+	if err != nil {
+		return nil, err
+	}
+	overrides, err := normalizeBookmarkOverrides(in.Title, in.Description)
 	if err != nil {
 		return nil, err
 	}
 	if s.pages == nil {
 		return nil, fmt.Errorf("bookmark page metadata reader is not configured")
 	}
-	manual, err := s.sources.GetManual(ctx)
+	target, err := s.resolveBookmarkSource(ctx, in.SourceID)
 	if err != nil {
-		return nil, fmt.Errorf("load Saved links source: %w", err)
+		return nil, err
 	}
 
 	existing, err := s.repo.GetEntryByLink(ctx, link)
 	if err != nil && !isNotFound(err) {
 		return nil, fmt.Errorf("look up entry by link: %w", err)
 	}
-	if err == nil && existing.SourceID != manual.ID {
+	if err == nil && existing.SourceID != target.ID {
 		saved, err := s.markBookmarked(ctx, existing)
 		if err != nil {
 			return nil, err
@@ -86,15 +94,16 @@ func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*Book
 	if err != nil {
 		return nil, err
 	}
+	meta = applyBookmarkOverrides(meta, overrides)
 	if existing != nil {
-		saved, err := s.refreshBookmarked(ctx, existing, meta)
+		saved, err := s.refreshBookmarked(ctx, existing, meta, overrides)
 		if err != nil {
 			return nil, err
 		}
 		return &BookmarkLinkResult{Entry: saved, Created: false}, nil
 	}
 
-	created, err := s.insertBookmark(ctx, manual.ID, link, meta)
+	created, err := s.insertBookmark(ctx, target.ID, link, meta)
 	if err == nil {
 		return &BookmarkLinkResult{Entry: created, Created: true}, nil
 	}
@@ -106,18 +115,66 @@ func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*Book
 	if err != nil {
 		return nil, fmt.Errorf("look up entry by link after conflict: %w", err)
 	}
-	if winner.SourceID != manual.ID {
+	if winner.SourceID != target.ID {
 		saved, err := s.markBookmarked(ctx, winner)
 		if err != nil {
 			return nil, err
 		}
 		return &BookmarkLinkResult{Entry: saved, Created: false}, nil
 	}
-	saved, err := s.refreshBookmarked(ctx, winner, meta)
+	saved, err := s.refreshBookmarked(ctx, winner, meta, overrides)
 	if err != nil {
 		return nil, err
 	}
 	return &BookmarkLinkResult{Entry: saved, Created: false}, nil
+}
+
+func (s *Service) resolveBookmarkSource(ctx context.Context, id uuid.UUID) (*sourceapi.SourceRef, error) {
+	if id == uuid.Nil {
+		manual, err := s.sources.GetManual(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("load Saved links source: %w", err)
+		}
+		return manual, nil
+	}
+	return s.requireActivePushSource(ctx, id)
+}
+
+type bookmarkOverrides struct {
+	title          string
+	description    string
+	hasTitle       bool
+	hasDescription bool
+}
+
+func normalizeBookmarkOverrides(title, description string) (bookmarkOverrides, error) {
+	title = strings.TrimSpace(title)
+	description = strings.TrimSpace(description)
+	if title != "" {
+		runes := utf8.RuneCountInString(title)
+		if runes < minBookmarkTitleRunes || runes > maxBookmarkTitleRunes {
+			return bookmarkOverrides{}, apperr.InvalidInput.New("title must be between 3 and 255 characters")
+		}
+	}
+	if utf8.RuneCountInString(description) > maxBookmarkDescriptionRunes {
+		return bookmarkOverrides{}, apperr.InvalidInput.New("description must be at most 1000 characters")
+	}
+	return bookmarkOverrides{
+		title:          title,
+		description:    description,
+		hasTitle:       title != "",
+		hasDescription: description != "",
+	}, nil
+}
+
+func applyBookmarkOverrides(meta PageMetadata, overrides bookmarkOverrides) PageMetadata {
+	if overrides.hasTitle {
+		meta.Title = overrides.title
+	}
+	if overrides.hasDescription {
+		meta.Description = overrides.description
+	}
+	return meta
 }
 
 func (s *Service) readBookmarkMetadata(ctx context.Context, link string) (PageMetadata, error) {
@@ -150,9 +207,22 @@ func (s *Service) insertBookmark(ctx context.Context, sourceID uuid.UUID, link s
 	return created, nil
 }
 
-func (s *Service) refreshBookmarked(ctx context.Context, entry *domain.Entry, meta PageMetadata) (*domain.Entry, error) {
-	if meta.Resolved {
-		if err := entry.RefreshMetadata(bookmarkEntryMetadata(entry.Link, meta)); err != nil {
+func (s *Service) refreshBookmarked(ctx context.Context, entry *domain.Entry, meta PageMetadata, overrides bookmarkOverrides) (*domain.Entry, error) {
+	if meta.Resolved || overrides.hasTitle || overrides.hasDescription {
+		md := bookmarkEntryMetadata(entry.Link, meta)
+		if !meta.Resolved {
+			md.Title = entry.Title
+			md.Description = entry.Description
+			md.Thumbnail = entry.Thumbnail
+			md.PublishedAt = entry.PublishedAt
+		}
+		if overrides.hasTitle {
+			md.Title = overrides.title
+		}
+		if overrides.hasDescription {
+			md.Description = overrides.description
+		}
+		if err := entry.RefreshMetadata(md); err != nil {
 			return nil, err
 		}
 	}

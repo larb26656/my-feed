@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -247,6 +248,440 @@ func TestBookmarkLinkMarksTheWinningEntrySavedWhenCreateLosesTheRace(t *testing.
 	require.Equal(t, "Owned elsewhere", result.Entry.Description)
 	require.NotNil(t, result.Entry.SavedAt)
 	require.Equal(t, 1, pages.calls)
+}
+
+func TestBookmarkLinkUsesACallerTitleAndKeepsTheFetchedDescription(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID := uuid.New()
+	thumbnail := "https://cdn.example.test/cover.png"
+	published := time.Date(2024, 5, 6, 7, 8, 9, 0, time.UTC)
+	link := "https://example.test/article"
+	pages := &pageStub{meta: service.PageMetadata{
+		Title: "Fetched headline", Description: "Fetched summary", Thumbnail: &thumbnail, PublishedAt: &published, Resolved: true,
+	}}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, "Caller title", e.Title)
+		require.Equal(t, "Fetched summary", e.Description)
+		require.Equal(t, thumbnail, *e.Thumbnail)
+		require.Equal(t, published, *e.PublishedAt)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{Link: link, Title: "  Caller title  "})
+
+	// Assert
+	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Equal(t, "Caller title", result.Entry.Title)
+	require.Equal(t, "Fetched summary", result.Entry.Description)
+	require.Equal(t, 1, pages.calls)
+}
+
+func TestBookmarkLinkUsesACallerDescriptionAndKeepsTheFetchedTitle(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID := uuid.New()
+	link := "https://example.test/article"
+	pages := &pageStub{meta: service.PageMetadata{Title: "Fetched headline", Description: "Fetched summary", Resolved: true}}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, "Fetched headline", e.Title)
+		require.Equal(t, "Caller summary", e.Description)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{Link: link, Description: " Caller summary "})
+
+	// Assert
+	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Equal(t, "Fetched headline", result.Entry.Title)
+	require.Equal(t, "Caller summary", result.Entry.Description)
+}
+
+func TestBookmarkLinkUsesCallerTitleAndDescriptionTogether(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID := uuid.New()
+	thumbnail := "https://cdn.example.test/cover.png"
+	link := "https://example.test/article"
+	pages := &pageStub{meta: service.PageMetadata{Title: "Fetched headline", Description: "Fetched summary", Thumbnail: &thumbnail, Resolved: true}}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, "Caller title", e.Title)
+		require.Equal(t, "Caller summary", e.Description)
+		require.Equal(t, thumbnail, *e.Thumbnail)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+		Link: link, Title: "Caller title", Description: "Caller summary",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Equal(t, "Caller title", result.Entry.Title)
+	require.Equal(t, "Caller summary", result.Entry.Description)
+	require.Equal(t, thumbnail, *result.Entry.Thumbnail)
+}
+
+func TestBookmarkLinkTreatsABlankOverrideAsOmitted(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID := uuid.New()
+	link := "https://example.test/article"
+	pages := &pageStub{meta: service.PageMetadata{Title: "Fetched headline", Description: "Fetched summary", Resolved: true}}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{Link: link, Title: "   ", Description: "  "})
+
+	// Assert
+	require.NoError(t, err)
+	require.Equal(t, "Fetched headline", result.Entry.Title)
+	require.Equal(t, "Fetched summary", result.Entry.Description)
+}
+
+func TestBookmarkLinkKeepsCallerTextWhenTheFetchFails(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID := uuid.New()
+	link := "https://example.test/down"
+	pages := &pageStub{err: errors.New("timeout")}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, "Caller title", e.Title)
+		require.Equal(t, "Caller summary", e.Description)
+		require.Nil(t, e.Thumbnail)
+		require.Nil(t, e.PublishedAt)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+		Link: link, Title: "Caller title", Description: "Caller summary",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Equal(t, "Caller title", result.Entry.Title)
+	require.Equal(t, "Caller summary", result.Entry.Description)
+}
+
+func TestBookmarkLinkUsesTheLinkAsTitleWhenOnlyTheDescriptionIsOverriddenAndTheFetchFails(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID := uuid.New()
+	link := "https://example.test/down"
+	pages := &pageStub{err: errors.New("timeout")}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, link, e.Title)
+		require.Equal(t, "Caller summary", e.Description)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{Link: link, Description: "Caller summary"})
+
+	// Assert
+	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Equal(t, link, result.Entry.Title)
+	require.Equal(t, "Caller summary", result.Entry.Description)
+}
+
+func TestBookmarkLinkAppliesOverridesWhenRefreshingSavedLinksFailsToFetch(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID := uuid.New()
+	link := "https://example.test/article"
+	thumbnail := "https://cdn.example.test/keep.png"
+	published := time.Date(2024, 1, 2, 0, 0, 0, 0, time.UTC)
+	existing, err := domain.NewEntry(manualID, domain.EntryMetadata{
+		Title: "Original", Link: link, Description: "Keep me", Thumbnail: &thumbnail, PublishedAt: &published,
+	})
+	require.NoError(t, err)
+	pages := &pageStub{err: errors.New("timeout")}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(existing, nil)
+	repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{Link: link, Title: "Caller title"})
+
+	// Assert
+	require.NoError(t, err)
+	require.False(t, result.Created)
+	require.Equal(t, "Caller title", result.Entry.Title)
+	require.Equal(t, "Keep me", result.Entry.Description)
+	require.Equal(t, thumbnail, *result.Entry.Thumbnail)
+	require.Equal(t, published, *result.Entry.PublishedAt)
+	require.NotNil(t, result.Entry.SavedAt)
+}
+
+func TestBookmarkLinkIgnoresOverridesWhenAnotherSourceOwnsTheLink(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	manualID, ownerID := uuid.New(), uuid.New()
+	link := "https://example.test/shared"
+	existing, err := domain.NewEntry(ownerID, domain.EntryMetadata{Title: "Original", Link: link, Description: "From the feed"})
+	require.NoError(t, err)
+	pages := &pageStub{err: errors.New("should not fetch")}
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(manualID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(existing, nil)
+	repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, "Original", e.Title)
+		require.Equal(t, "From the feed", e.Description)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+		Link: link, Title: "Caller title", Description: "Caller summary",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.False(t, result.Created)
+	require.Equal(t, ownerID, result.Entry.SourceID)
+	require.Equal(t, "Original", result.Entry.Title)
+	require.Equal(t, "From the feed", result.Entry.Description)
+	require.Zero(t, pages.calls)
+}
+
+func TestBookmarkLinkRejectsOverridesOutsideTheEntryLimits(t *testing.T) {
+	cases := []struct {
+		name        string
+		title       string
+		description string
+		message     string
+	}{
+		{name: "short title", title: "ab", message: "between 3 and 255"},
+		{name: "long title", title: strings.Repeat("a", 256), message: "between 3 and 255"},
+		{name: "long description", description: strings.Repeat("a", 1001), message: "at most 1000"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			ctrl := gomock.NewController(t)
+			repo := entryrepomocks.NewMockRepository(ctrl)
+			sources := sourceapimocks.NewMockEntryReader(ctrl)
+			pages := &pageStub{err: errors.New("should not fetch")}
+			svc := service.New(repo, sources, nil)
+			svc.SetPageMetadata(pages)
+
+			// Act
+			result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+				Link: "https://example.test/a", Title: tc.title, Description: tc.description,
+			})
+
+			// Assert
+			require.Nil(t, result)
+			var appErr *apperr.AppError
+			require.ErrorAs(t, err, &appErr)
+			require.Equal(t, "VALIDATION", appErr.Code)
+			require.Contains(t, appErr.Message, tc.message)
+			require.Zero(t, pages.calls)
+		})
+	}
+}
+
+func TestBookmarkLinkRecordsANewEntryOnTheRequestedPushSource(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	pushID := uuid.New()
+	link := "https://example.test/briefing"
+	pages := &pageStub{meta: service.PageMetadata{Title: "Fetched headline", Description: "Fetched summary", Resolved: true}}
+	sources.EXPECT().Get(gomock.Any(), pushID).Return(pushSource(pushID, true), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("entry not found"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, pushID, e.SourceID)
+		require.Equal(t, "Caller title", e.Title)
+		require.Equal(t, "Fetched summary", e.Description)
+		require.NotNil(t, e.SavedAt)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+		SourceID: pushID, Link: link, Title: "Caller title",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Equal(t, pushID, result.Entry.SourceID)
+	require.Equal(t, "Caller title", result.Entry.Title)
+	require.Equal(t, "Fetched summary", result.Entry.Description)
+}
+
+func TestBookmarkLinkRefreshesAnEntryAlreadyOnTheTargetPushSource(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	pushID := uuid.New()
+	link := "https://example.test/briefing"
+	existing, err := domain.NewEntry(pushID, domain.EntryMetadata{Title: "Original", Link: link, Description: "Old"})
+	require.NoError(t, err)
+	pages := &pageStub{err: errors.New("timeout")}
+	sources.EXPECT().Get(gomock.Any(), pushID).Return(pushSource(pushID, true), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(existing, nil)
+	repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+		SourceID: pushID, Link: link, Description: "Caller summary",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.False(t, result.Created)
+	require.Equal(t, pushID, result.Entry.SourceID)
+	require.Equal(t, "Original", result.Entry.Title)
+	require.Equal(t, "Caller summary", result.Entry.Description)
+	require.NotNil(t, result.Entry.SavedAt)
+}
+
+func TestBookmarkLinkLeavesAnotherSourceUntouchedWhenAPushSourceIsRequested(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	pushID, ownerID := uuid.New(), uuid.New()
+	link := "https://example.test/shared"
+	existing, err := domain.NewEntry(ownerID, domain.EntryMetadata{Title: "Original", Link: link, Description: "From the feed"})
+	require.NoError(t, err)
+	pages := &pageStub{err: errors.New("should not fetch")}
+	sources.EXPECT().Get(gomock.Any(), pushID).Return(pushSource(pushID, true), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(existing, nil)
+	repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+		require.Equal(t, ownerID, e.SourceID)
+		require.Equal(t, "Original", e.Title)
+		return e, nil
+	})
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(pages)
+
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+		SourceID: pushID, Link: link, Title: "Caller title",
+	})
+
+	// Assert
+	require.NoError(t, err)
+	require.False(t, result.Created)
+	require.Equal(t, ownerID, result.Entry.SourceID)
+	require.Equal(t, "Original", result.Entry.Title)
+	require.NotNil(t, result.Entry.SavedAt)
+	require.Zero(t, pages.calls)
+}
+
+func TestBookmarkLinkRejectsASourceThatCannotAcceptABookmark(t *testing.T) {
+	pushID := uuid.New()
+	missingID := uuid.New()
+	cases := []struct {
+		name    string
+		id      uuid.UUID
+		src     *sourceapi.SourceRef
+		lookup  error
+		code    string
+		message string
+	}{
+		{name: "missing", id: missingID, lookup: apperr.ResourceNotFound.New("source not found"), code: "NOT_FOUND", message: "not found"},
+		{name: "inactive push", id: pushID, src: pushSource(pushID, false), code: "SOURCE_DEACTIVATED", message: "deactivated"},
+		{name: "rss", id: uuid.New(), src: &sourceapi.SourceRef{ID: uuid.New(), Type: sourceapi.SourceTypeRSS, Active: true}, code: "VALIDATION", message: "Push Source"},
+		{name: "manual", id: uuid.New(), src: manualSource(uuid.New()), code: "VALIDATION", message: "Push Source"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			ctrl := gomock.NewController(t)
+			repo := entryrepomocks.NewMockRepository(ctrl)
+			sources := sourceapimocks.NewMockEntryReader(ctrl)
+			pages := &pageStub{err: errors.New("should not fetch")}
+			if tc.lookup != nil {
+				sources.EXPECT().Get(gomock.Any(), tc.id).Return(nil, tc.lookup)
+			} else {
+				tc.src.ID = tc.id
+				sources.EXPECT().Get(gomock.Any(), tc.id).Return(tc.src, nil)
+			}
+			svc := service.New(repo, sources, nil)
+			svc.SetPageMetadata(pages)
+
+			// Act
+			result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{
+				SourceID: tc.id, Link: "https://example.test/" + tc.name,
+			})
+
+			// Assert
+			require.Nil(t, result)
+			var appErr *apperr.AppError
+			require.ErrorAs(t, err, &appErr)
+			require.Equal(t, tc.code, appErr.Code)
+			require.Contains(t, appErr.Message, tc.message)
+			require.Zero(t, pages.calls)
+		})
+	}
 }
 
 func manualSource(id uuid.UUID) *sourceapi.SourceRef {

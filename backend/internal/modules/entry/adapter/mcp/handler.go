@@ -35,7 +35,10 @@ type saveLinkOutput struct {
 }
 
 type bookmarkLinkInput struct {
-	Link string `json:"link" jsonschema:"required,HTTP or HTTPS URL to bookmark"`
+	Link        string `json:"link" jsonschema:"required,HTTP or HTTPS URL to bookmark"`
+	Title       string `json:"title,omitempty" jsonschema:"Optional title. When non-empty, overrides the title fetched from the page"`
+	Description string `json:"description,omitempty" jsonschema:"Optional description. When non-empty, overrides the description fetched from the page"`
+	SourceID    string `json:"sourceId,omitempty" jsonschema:"Optional active Push Source id. When omitted, the Entry is recorded on Saved links"`
 }
 
 type bookmarkLinkOutput struct {
@@ -109,12 +112,15 @@ func RegisterTools(server *mcp.Server, entries *service.Service) {
 	}, h.saveLink)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "bookmark_link",
-		Description: "Bookmark an http(s) URL. Fetches the page title, description, and thumbnail, creates an Entry on the manual Saved links Source when the link is new, and marks the Entry Saved. Fetch failures still save the Entry using the link as its title. A link owned by another Source stays there and is marked Saved without metadata changes. A link already on Saved links is refreshed when the page is fetched.",
+		Description: "Bookmark an http(s) URL. Fetches the page title, description, and thumbnail, creates an Entry on the manual Saved links Source when the link is new, and marks the Entry Saved. Optional title and description override the fetched page metadata. Optional sourceId records a new Entry on an active Push Source instead of Saved links. Fetch failures still save the Entry, using the link as its title unless a title override is supplied. A link owned by another Source stays there and is marked Saved without metadata changes. A link already on the target Source is refreshed when the page is fetched.",
 		InputSchema: &jsonschema.Schema{
 			Type:     "object",
 			Required: []string{"link"},
 			Properties: map[string]*jsonschema.Schema{
-				"link": {Type: "string", Description: "HTTP or HTTPS URL to bookmark"},
+				"link":        {Type: "string", Description: "HTTP or HTTPS URL to bookmark"},
+				"title":       {Type: "string", Description: "Optional title. When non-empty, overrides the title fetched from the page"},
+				"description": {Type: "string", Description: "Optional description. When non-empty, overrides the description fetched from the page"},
+				"sourceId":    {Type: "string", Description: "Optional active Push Source id. When omitted, the Entry is recorded on Saved links"},
 			},
 		},
 	}, h.bookmarkLink)
@@ -243,7 +249,20 @@ func (h *entryTools) saveLink(ctx context.Context, _ *mcp.CallToolRequest, in sa
 }
 
 func (h *entryTools) bookmarkLink(ctx context.Context, _ *mcp.CallToolRequest, in bookmarkLinkInput) (*mcp.CallToolResult, bookmarkLinkOutput, error) {
-	result, err := h.svc.BookmarkLink(ctx, service.BookmarkLinkInput{Link: in.Link})
+	var sourceID uuid.UUID
+	if raw := strings.TrimSpace(in.SourceID); raw != "" {
+		parsed, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, bookmarkLinkOutput{}, apperr.InvalidInput.New("sourceId must be a UUID")
+		}
+		sourceID = parsed
+	}
+	result, err := h.svc.BookmarkLink(ctx, service.BookmarkLinkInput{
+		SourceID:    sourceID,
+		Title:       in.Title,
+		Link:        in.Link,
+		Description: in.Description,
+	})
 	if err != nil {
 		return nil, bookmarkLinkOutput{}, err
 	}

@@ -16,6 +16,15 @@ headers {
 
 body:json {
   {
-    "link": "https://example.com/article"
+    "link": "https://example.com/article",
+    "title": "Optional title override",
+    "description": "Optional description override",
+    "sourceId": ""
   }
+}
+
+docs {
+  title and description are optional. A non-empty value overrides the fetched page metadata.
+  sourceId is optional. Set it to an active Push Source id to record a new Entry there.
+  Leave sourceId empty to use the manual Saved links Source.
 }

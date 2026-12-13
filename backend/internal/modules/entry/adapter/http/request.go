@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/larb26656/my-feed/backend/internal/modules/entry/service"
+	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 	httpx "github.com/larb26656/my-feed/backend/internal/platform/http"
 )
 
@@ -34,10 +35,29 @@ func (req saveLinkRequest) input() service.SaveLinkInput {
 
 type bookmarkLinkRequest struct {
 	Link normalizedLink `json:"link" binding:"required,url"`
+	// Overrides the fetched page title. Omitted or blank uses the fetched title.
+	Title trimmedString `json:"title" binding:"omitempty,min=3,max=255"`
+	// Overrides the fetched page description. Omitted or blank uses the fetched description.
+	Description trimmedString `json:"description" binding:"omitempty,max=1000"`
+	// Optional active Push Source id. Omitted uses the Saved links Source.
+	SourceID trimmedString `json:"sourceId" binding:"omitempty,uuid"`
 }
 
-func (req bookmarkLinkRequest) input() service.BookmarkLinkInput {
-	return service.BookmarkLinkInput{Link: string(req.Link)}
+func (req bookmarkLinkRequest) input() (service.BookmarkLinkInput, error) {
+	in := service.BookmarkLinkInput{
+		Title:       string(req.Title),
+		Link:        string(req.Link),
+		Description: string(req.Description),
+	}
+	if req.SourceID == "" {
+		return in, nil
+	}
+	sourceID, err := uuid.Parse(string(req.SourceID))
+	if err != nil {
+		return service.BookmarkLinkInput{}, apperr.InvalidInput.New("sourceId must be a UUID")
+	}
+	in.SourceID = sourceID
+	return in, nil
 }
 
 type ingestEntryRequest struct {
@@ -136,12 +156,33 @@ func (req listEntriesQuery) input() service.ListEntriesInput {
 type normalizedLink string
 
 func (l *normalizedLink) UnmarshalJSON(data []byte) error {
-	var value *string
-	if err := json.Unmarshal(data, &value); err != nil {
+	trimmed, err := trimJSONString(data)
+	if err != nil || trimmed == nil {
 		return err
 	}
-	if value != nil {
-		*l = normalizedLink(strings.TrimSpace(*value))
-	}
+	*l = normalizedLink(*trimmed)
 	return nil
+}
+
+type trimmedString string
+
+func (s *trimmedString) UnmarshalJSON(data []byte) error {
+	trimmed, err := trimJSONString(data)
+	if err != nil || trimmed == nil {
+		return err
+	}
+	*s = trimmedString(*trimmed)
+	return nil
+}
+
+func trimJSONString(data []byte) (*string, error) {
+	if string(data) == "null" {
+		return nil, nil
+	}
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return nil, err
+	}
+	trimmed := strings.TrimSpace(value)
+	return &trimmed, nil
 }

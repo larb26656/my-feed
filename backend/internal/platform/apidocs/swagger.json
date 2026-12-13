@@ -288,7 +288,22 @@
             },
             "internal_modules_entry_adapter_http.bookmarkLinkRequest": {
                 "properties": {
+                    "description": {
+                        "description": "Overrides the fetched page description. Omitted or blank uses the fetched description.",
+                        "maxLength": 1000,
+                        "type": "string"
+                    },
                     "link": {
+                        "type": "string"
+                    },
+                    "sourceId": {
+                        "description": "Optional active Push Source id. Omitted uses the Saved links Source.",
+                        "type": "string"
+                    },
+                    "title": {
+                        "description": "Overrides the fetched page title. Omitted or blank uses the fetched title.",
+                        "maxLength": 255,
+                        "minLength": 3,
                         "type": "string"
                     }
                 },
