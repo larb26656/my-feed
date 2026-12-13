@@ -104,6 +104,20 @@ func (mr *MockRepositoryMockRecorder) CreateEntryForActivePush(ctx, e any) *gomo
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateEntryForActivePush", reflect.TypeOf((*MockRepository)(nil).CreateEntryForActivePush), ctx, e)
 }
 
+// DeleteEntry mocks base method.
+func (m *MockRepository) DeleteEntry(ctx context.Context, id uuid.UUID) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteEntry", ctx, id)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteEntry indicates an expected call of DeleteEntry.
+func (mr *MockRepositoryMockRecorder) DeleteEntry(ctx, id any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteEntry", reflect.TypeOf((*MockRepository)(nil).DeleteEntry), ctx, id)
+}
+
 // DeleteForSource mocks base method.
 func (m *MockRepository) DeleteForSource(ctx context.Context, id uuid.UUID) error {
 	m.ctrl.T.Helper()
@@ -178,21 +192,6 @@ func (mr *MockRepositoryMockRecorder) ListEntries(ctx, after, criteria, sort, li
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEntries", reflect.TypeOf((*MockRepository)(nil).ListEntries), ctx, after, criteria, sort, limit)
 }
 
-// SnapshotBoundary mocks base method.
-func (m *MockRepository) SnapshotBoundary(ctx context.Context, sourceID uuid.UUID) (int64, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SnapshotBoundary", ctx, sourceID)
-	ret0, _ := ret[0].(int64)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// SnapshotBoundary indicates an expected call of SnapshotBoundary.
-func (mr *MockRepositoryMockRecorder) SnapshotBoundary(ctx, sourceID any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SnapshotBoundary", reflect.TypeOf((*MockRepository)(nil).SnapshotBoundary), ctx, sourceID)
-}
-
 // ListRecentActivity mocks base method.
 func (m *MockRepository) ListRecentActivity(ctx context.Context, since time.Time) ([]repository.EntryActivity, error) {
 	m.ctrl.T.Helper()
@@ -206,6 +205,21 @@ func (m *MockRepository) ListRecentActivity(ctx context.Context, since time.Time
 func (mr *MockRepositoryMockRecorder) ListRecentActivity(ctx, since any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecentActivity", reflect.TypeOf((*MockRepository)(nil).ListRecentActivity), ctx, since)
+}
+
+// SnapshotBoundary mocks base method.
+func (m *MockRepository) SnapshotBoundary(ctx context.Context, sourceID uuid.UUID) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SnapshotBoundary", ctx, sourceID)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SnapshotBoundary indicates an expected call of SnapshotBoundary.
+func (mr *MockRepositoryMockRecorder) SnapshotBoundary(ctx, sourceID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SnapshotBoundary", reflect.TypeOf((*MockRepository)(nil).SnapshotBoundary), ctx, sourceID)
 }
 
 // UpdateEntry mocks base method.

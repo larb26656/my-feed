@@ -223,6 +223,10 @@ func (s *Service) upsertEntry(ctx context.Context, sourceID uuid.UUID, in entryM
 	return &IngestEntryResult{Entry: updated, Created: false}, nil
 }
 
+func (s *Service) DeleteEntry(ctx context.Context, id uuid.UUID) error {
+	return s.repo.DeleteEntry(ctx, id)
+}
+
 func (s *Service) GetEntry(ctx context.Context, id uuid.UUID) (*domain.Entry, error) {
 	return s.repo.GetEntryByID(ctx, id)
 }

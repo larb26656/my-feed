@@ -12,6 +12,7 @@ import { SourceTypeBadge } from "#/components/SourceTypeBadge";
 import { Button } from "#/components/ui/button";
 import { formatDate } from "#/lib/date";
 import { cn } from "#/lib/utils";
+import { EntryActions } from "./EntryActions";
 import { RichDescription } from "./RichDescription";
 import type { Entry, Source } from "./types";
 
@@ -259,6 +260,7 @@ export function FeedItem(props: Props) {
 									fill={saved ? "currentColor" : "none"}
 								/>
 							</Button>
+							<EntryActions entry={entry as Entry} />
 						</div>
 					)}
 				</div>

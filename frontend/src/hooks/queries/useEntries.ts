@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import type { Entry, EntryFilters, EntryPage } from "#/features/feed/types";
 import { api } from "#/lib/api";
-import { entryKeys } from "#/lib/query-keys";
+import { entryKeys, sourceStoryKey } from "#/lib/query-keys";
 
 export function useEntries(filters: EntryFilters, refetchOnMount = false) {
 	return useInfiniteQuery({
@@ -159,5 +159,42 @@ export function useSaveLink() {
 		},
 		onSuccess: () =>
 			queryClient.invalidateQueries({ queryKey: entryKeys.root }),
+	});
+}
+
+export function useDeleteEntry(onDeleted?: () => void) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (id: string) => {
+			await api(`/entries/${id}`, { method: "DELETE" });
+		},
+		onSuccess: async (_data, id) => {
+			onDeleted?.();
+			queryClient.setQueriesData<InfiniteData<EntryPage>>(
+				{ queryKey: entryKeys.root },
+				(data) =>
+					data?.pages
+						? {
+								...data,
+								pages: data.pages.map((page) => ({
+									...page,
+									data: page.data.filter((entry) => entry.id !== id),
+								})),
+							}
+						: data,
+			);
+			queryClient.removeQueries({
+				queryKey: entryKeys.detail(id),
+				exact: true,
+			});
+			await Promise.all([
+				queryClient.invalidateQueries({
+					queryKey: entryKeys.root,
+					predicate: (query) =>
+						query.queryKey[1] !== "feed" && query.queryKey[1] !== "detail",
+				}),
+				queryClient.invalidateQueries({ queryKey: sourceStoryKey }),
+			]);
+		},
 	});
 }

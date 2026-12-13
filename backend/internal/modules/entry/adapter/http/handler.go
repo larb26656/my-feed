@@ -30,6 +30,7 @@ func (h *Handler) RegisterRoutes(r *gin.RouterGroup) {
 	r.GET("", h.listEntries)
 	r.GET("/saved-count", h.savedCount)
 	r.GET("/:id", h.getEntry)
+	r.DELETE("/:id", h.deleteEntry)
 	r.PUT("/:id/body", h.replaceEntryBody)
 	r.POST("/:id/read", h.markEntryRead)
 	r.POST("/:id/clear-read", h.clearEntryRead)
@@ -209,6 +210,27 @@ func (h *Handler) ingestEntry(c *gin.Context) {
 		status = http.StatusCreated
 	}
 	c.JSON(status, httpx.Success(toEntryResponse(result.Entry)))
+}
+
+// @Summary Delete Entry
+// @Tags Entries
+// @Param id path string true "Resource ID" format(uuid)
+// @Success 204
+// @Failure 400 {object} httpx.ErrorResponse
+// @Failure 404 {object} httpx.ErrorResponse
+// @Failure 500 {object} httpx.ErrorResponse
+// @Router /api/v1/entries/{id} [delete]
+func (h *Handler) deleteEntry(c *gin.Context) {
+	id, err := parseID(c, "invalid entry id")
+	if err != nil {
+		_ = c.Error(err)
+		return
+	}
+	if err := h.svc.DeleteEntry(c.Request.Context(), id); err != nil {
+		_ = c.Error(err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 // @Summary Get Entry

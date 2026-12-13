@@ -223,6 +223,21 @@ func (r *Repository) CountForSourceDeletion(ctx context.Context, sourceID uuid.U
 	return count, err
 }
 
+func (r *Repository) DeleteEntry(ctx context.Context, id uuid.UUID) error {
+	result, err := r.q.ExecContext(ctx, `DELETE FROM entries WHERE id = ?`, id.String())
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return apperr.ResourceNotFound.New("entry not found")
+	}
+	return nil
+}
+
 func (r *Repository) DeleteForSource(ctx context.Context, id uuid.UUID) error {
 	_, err := r.q.ExecContext(ctx, `DELETE FROM entries WHERE source_id = ?`, id.String())
 	return err
