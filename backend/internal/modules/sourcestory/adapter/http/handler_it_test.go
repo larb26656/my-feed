@@ -27,6 +27,36 @@ func TestStoriesShowRecentActiveSources(t *testing.T) {
 	require.Equal(t, "Recent", stories[0].Name)
 }
 
+func TestStoriesIncludeSavedLinksAfterALinkIsRecorded(t *testing.T) {
+	// Arrange
+	router := api.New(t)
+	sources := testkit.DecodeSuccess[[]struct {
+		ID   string
+		Name string
+		Type string
+	}](t, testkit.Request(t, router, "GET", "/api/v1/sources/", nil, 200))
+	var savedID string
+	for _, src := range sources {
+		if src.Type == "manual" {
+			savedID = src.ID
+			require.Equal(t, "Saved links", src.Name)
+		}
+	}
+	require.NotEmpty(t, savedID)
+	testkit.Request(t, router, "POST", "/api/v1/entries/save-link", map[string]string{"title": "Collected", "link": "https://example.test/collected"}, 201)
+	// Act
+	stories := testkit.DecodeSuccess[[]struct {
+		ID             string
+		Name           string
+		ProfileImageID string
+	}](t, testkit.Request(t, router, "GET", "/api/v1/source-stories", nil, 200))
+	// Assert
+	require.Len(t, stories, 1)
+	require.Equal(t, savedID, stories[0].ID)
+	require.Equal(t, "Saved links", stories[0].Name)
+	require.Empty(t, stories[0].ProfileImageID)
+}
+
 func TestStoriesExcludeExpiredAndDeactivatedSources(t *testing.T) {
 	// Arrange
 	router := api.New(t)

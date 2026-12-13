@@ -122,6 +122,29 @@ test("keeps the Story when the Seen request fails", async ({
 	await expect(feedPage.stories.story("Quiet Source")).toBeVisible();
 });
 
+test("opens the Saved links Source Feed from its Source Story", async ({
+	feedPage,
+	sourceFeedPage,
+	network,
+	page,
+}) => {
+	// Arrange
+	const scenario = storyScenario({
+		stories: [{ id: "saved", name: "Saved links", type: "manual" }],
+	});
+	network.use(...scenario.handlers);
+	// Act
+	await feedPage.open();
+	await expect(feedPage.stories.story("Saved links")).toBeVisible();
+	await feedPage.stories.open("Saved links");
+	// Assert
+	await expect(sourceFeedPage.sourceHeading("Saved links")).toBeVisible();
+	await expect(page.getByText("Manual", { exact: true })).toBeVisible();
+	await expect
+		.poll(() => scenario.acknowledgments)
+		.toEqual([{ watermark: 42 }]);
+});
+
 test("opens a Source Story on mobile", async ({
 	feedPage,
 	sourceFeedPage,

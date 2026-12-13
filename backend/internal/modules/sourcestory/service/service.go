@@ -73,7 +73,7 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 		if !ok {
 			continue
 		}
-		if !src.Active || (!src.Type.IsFetchable() && !src.Type.IsPush()) {
+		if !storyEligible(src) {
 			continue
 		}
 		stories = append(stories, Story{ID: id, Name: src.Name, ProfileImageID: src.ProfileImageID, recordedAt: recorded})
@@ -85,6 +85,15 @@ func (s *Service) List(ctx context.Context, now time.Time) ([]Story, error) {
 		return stories[i].recordedAt.After(stories[j].recordedAt)
 	})
 	return stories, nil
+}
+
+// storyEligible reports whether a Source can appear as a Source Story.
+// Active Fetchable Sources, Push Sources, and Saved links qualify.
+func storyEligible(src sourceapi.SourceRef) bool {
+	if !src.Active || src.Type == "" {
+		return false
+	}
+	return src.Type.IsFetchable() || src.Type.IsPush() || src.Type == sourceapi.SourceTypeManual
 }
 
 func (s *Service) Acknowledge(ctx context.Context, sourceID uuid.UUID, watermark int64) error {
