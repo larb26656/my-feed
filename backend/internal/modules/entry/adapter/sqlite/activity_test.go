@@ -81,3 +81,27 @@ func TestSnapshotBoundaryExcludesLaterEntryWithSameRecordedTime(t *testing.T) {
 	}
 	require.Equal(t, 1, after)
 }
+
+func TestDeletingEntryPreservesIssuedSnapshotBoundary(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	pool := testkit.NewDatabase(t)
+	src := sourcefix.New(t, pool).Push("News")
+	repo := entrysqlite.NewRepository(pool)
+	entry, err := domain.NewEntry(src.ID, domain.EntryMetadata{Title: "Latest"})
+	require.NoError(t, err)
+	_, err = repo.CreateEntry(ctx, entry)
+	require.NoError(t, err)
+	boundary, err := repo.SnapshotBoundary(ctx, src.ID)
+	require.NoError(t, err)
+	require.Positive(t, boundary)
+	// Act
+	require.NoError(t, repo.DeleteEntry(ctx, entry.ID))
+	// Assert
+	after, err := repo.SnapshotBoundary(ctx, src.ID)
+	require.NoError(t, err)
+	require.Equal(t, boundary, after)
+	var count int
+	require.NoError(t, pool.QueryRowContext(ctx, `SELECT COUNT(*) FROM entry_record_sequence WHERE entry_id = ?`, entry.ID.String()).Scan(&count))
+	require.Zero(t, count)
+}

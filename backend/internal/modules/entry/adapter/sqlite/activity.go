@@ -39,7 +39,7 @@ func (r *Repository) ListRecentActivity(ctx context.Context, since time.Time) ([
 
 func (r *Repository) SnapshotBoundary(ctx context.Context, sourceID uuid.UUID) (int64, error) {
 	var n int64
-	err := r.q.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence),0) FROM entry_record_sequence WHERE source_id = ?`, sourceID.String()).Scan(&n)
+	err := r.q.QueryRowContext(ctx, `SELECT COALESCE((SELECT boundary FROM source_entry_sequence WHERE source_id = ?), 0)`, sourceID.String()).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("get snapshot boundary: %w", err)
 	}

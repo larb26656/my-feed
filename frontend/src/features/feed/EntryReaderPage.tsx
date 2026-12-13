@@ -30,7 +30,11 @@ export function EntryReaderPage({ entryId }: { entryId: string }) {
 						<ArrowLeft />
 					</AppBarButton>
 				}
-				right={query.data ? <EntryActions entry={query.data} /> : null}
+				right={
+					query.data ? (
+						<EntryActions entry={query.data} onDeleted={goBack} />
+					) : null
+				}
 			/>
 			<article className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 md:py-10">
 				<ReaderBody query={query} />
