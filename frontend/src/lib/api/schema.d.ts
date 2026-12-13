@@ -2296,7 +2296,13 @@ export interface components {
             success?: boolean;
         };
         "internal_modules_entry_adapter_http.bookmarkLinkRequest": {
+            /** @description Overrides the fetched page description. Omitted or blank uses the fetched description. */
+            description?: string;
             link: string;
+            /** @description Optional active Push Source id. Omitted uses the Saved links Source. */
+            sourceId?: string;
+            /** @description Overrides the fetched page title. Omitted or blank uses the fetched title. */
+            title?: string;
         };
         "internal_modules_entry_adapter_http.entryResponse": {
             body?: string | null;
