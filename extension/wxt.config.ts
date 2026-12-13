@@ -28,17 +28,4 @@ export default defineConfig({
 			"128": "/icon-128.png",
 		},
 	},
-	hooks: {
-		"build:manifestGenerated": (_wxt, manifest) => {
-			manifest.optional_host_permissions = [...optionalHostPermissions];
-			delete manifest.host_permissions;
-			delete manifest.content_scripts;
-			if (manifest.action) {
-				manifest.action.default_title = "Save to My Feed";
-			}
-			if (manifest.options_ui && typeof manifest.options_ui === "object") {
-				manifest.options_ui.open_in_tab = true;
-			}
-		},
-	},
 });
