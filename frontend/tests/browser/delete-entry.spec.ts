@@ -11,6 +11,51 @@ const entry = {
 	createdAt: "2025-06-01T08:00:00Z",
 };
 
+for (const viewport of [
+	{ name: "mobile", width: 390, height: 844 },
+	{ name: "desktop", width: 1280, height: 900 },
+]) {
+	test(`places Entry actions at the top on ${viewport.name}`, async ({
+		page,
+		network,
+		feedPage,
+	}) => {
+		// Arrange
+		await page.setViewportSize(viewport);
+		network.use(
+			http.get("*/api/v1/feed", () =>
+				HttpResponse.json({
+					success: true,
+					data: [entry],
+					meta: { pageSize: 10 },
+				}),
+			),
+		);
+		await feedPage.open();
+		const card = page.getByRole("article");
+		const menu = card.getByRole("button", { name: "More actions" });
+		const save = card.getByRole("button", { name: `Save ${entry.title}` });
+
+		// Act
+		await menu.click();
+
+		// Assert
+		await expect(
+			page.getByRole("menuitem", { name: "Delete entry" }),
+		).toBeVisible();
+		const cardBox = await card.boundingBox();
+		const menuBox = await menu.boundingBox();
+		const saveBox = await save.boundingBox();
+		if (!cardBox || !menuBox || !saveBox)
+			throw new Error("Entry controls are not visible");
+		expect(menuBox.y - cardBox.y).toBeLessThan(25);
+		expect(cardBox.x + cardBox.width - menuBox.x - menuBox.width).toBeLessThan(
+			25,
+		);
+		expect(saveBox.y).toBeGreaterThan(menuBox.y + menuBox.height);
+	});
+}
+
 test("confirms permanent deletion from the Feed", async ({
 	page,
 	network,
