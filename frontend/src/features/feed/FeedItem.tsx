@@ -115,7 +115,12 @@ export function FeedItem(props: Props) {
 	) : null;
 
 	return (
-		<article className="flex gap-3 bg-card p-4 sm:gap-4 md:rounded-xl md:border md:border-border">
+		<article className="relative flex gap-3 bg-card p-4 sm:gap-4 md:rounded-xl md:border md:border-border">
+			{!preview && (
+				<div className="absolute right-4 top-4 text-muted-foreground">
+					<EntryActions entry={entry as Entry} />
+				</div>
+			)}
 			{preview ? (
 				source && "image" in source && source.image ? (
 					<img
@@ -147,7 +152,7 @@ export function FeedItem(props: Props) {
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
 					<div className="min-w-0 flex-1 mb-1">
-						<div className="min-w-0">
+						<div className={cn("min-w-0", !preview && "pr-12")}>
 							{preview ? (
 								<span className="block truncate text-sm font-semibold">
 									{source?.name || "Source"}
@@ -185,7 +190,11 @@ export function FeedItem(props: Props) {
 							/>
 						)}
 					</div>
-					{thumbnailNode}
+					{thumbnailNode && (
+						<div className={cn("shrink-0", !preview && "sm:mt-11")}>
+							{thumbnailNode}
+						</div>
+					)}
 				</div>
 				<div className="mt-3 flex items-center text-muted-foreground">
 					{description && overflowing && (
@@ -260,7 +269,6 @@ export function FeedItem(props: Props) {
 									fill={saved ? "currentColor" : "none"}
 								/>
 							</Button>
-							<EntryActions entry={entry as Entry} />
 						</div>
 					)}
 				</div>
