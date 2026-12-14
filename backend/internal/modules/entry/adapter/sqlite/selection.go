@@ -34,7 +34,7 @@ func (r *Repository) PickEntries(ctx context.Context, f repository.SelectionFilt
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	result := make([]*domain.Entry, 0, limit)
 	for rows.Next() {
 		e, err := scanEntry(rows)
@@ -64,7 +64,7 @@ func (r *Repository) ListSourceEntryCounts(ctx context.Context, f repository.Sel
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	result := make([]repository.SourceEntryCount, 0, limit)
 	for rows.Next() {
 		var id string

@@ -65,7 +65,7 @@ func (in selectionInput) parse() (service.SelectionInput, error) {
 }
 
 func (h *entryTools) pickEntries(ctx context.Context, _ *mcp.CallToolRequest, in pickInput) (*mcp.CallToolResult, pickOutput, error) {
-	f, err := in.selectionInput.parse()
+	f, err := in.parse()
 	if err != nil {
 		return nil, pickOutput{}, err
 	}
@@ -90,7 +90,7 @@ func (h *entryTools) pickEntries(ctx context.Context, _ *mcp.CallToolRequest, in
 }
 
 func (h *entryTools) listSourceEntryCounts(ctx context.Context, _ *mcp.CallToolRequest, in countInput) (*mcp.CallToolResult, countsOutput, error) {
-	f, err := in.selectionInput.parse()
+	f, err := in.parse()
 	if err != nil {
 		return nil, countsOutput{}, err
 	}
