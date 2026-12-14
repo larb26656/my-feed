@@ -31,6 +31,14 @@ pre-commit:
       glob: "frontend/**/*.{js,jsx,ts,tsx,json,jsonc,css,yaml,yml}"
       root: frontend/
       run: pnpm test
+    - name: extension-check
+      glob: "extension/**/*.{js,jsx,ts,tsx,json,jsonc,css}"
+      root: extension/
+      run: pnpm exec biome check .
+    - name: extension-test
+      glob: "extension/**/*.{js,jsx,ts,tsx,json,jsonc,css}"
+      root: extension/
+      run: pnpm test
     - name: check-api-client
       glob: "{backend/internal/platform/apidocs/swagger.json,frontend/src/lib/api/schema.d.ts,frontend/package.json}"
       run: make check-api-client
