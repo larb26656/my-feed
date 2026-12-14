@@ -4,7 +4,7 @@
   <img src="frontend/public/my-feed-logo.png" alt="My feed logo" width="180" />
 </p>
 
-A self-hosted reader that brings RSS Sources and links you collect into one place. Read Entries, track what is unread, and bookmark favorites in Saved.
+A self-hosted, single-user reader that brings Sources and links you collect into one place. Read Entries, track what is unread, and bookmark favorites in Saved.
 
 ![My feed showing the main stream and Source navigation](docs/images/my-feed.png)
 
@@ -12,16 +12,16 @@ A self-hosted reader that brings RSS Sources and links you collect into one plac
 
 ## Features
 
-- **One reading stream** — browse Entries newest first, filter unread Entries, or open a single Source.
+- **One reading stream** — browse Entries, filter unread Entries, or open a single Source.
 - **Read and Saved state** — mark Entries as read and bookmark them in Saved.
 - **Save Link** — record a URL in the built-in Saved links Source.
-- **Source management** — add RSS Sources, edit their configuration, deactivate them, and reactivate them later. Existing Entries remain available.
+- **Source management** — follow RSS/Atom feeds, YouTube channels, Bluesky profiles, Medium profiles or publications, and DEV.to accounts or tags; create Push Sources for external submissions. Edit configuration, deactivate or reactivate Sources, or permanently delete a Source and its Entries.
 - **Fetch Jobs** — fetch automatically on a fixed interval or trigger a Source manually; inspect active work and job history.
 - **Local persistence** — keep Entries, Sources, and Fetch Jobs in a SQLite database.
 
 ## Quick start
 
-Run commands from the repository root. You need Node.js compatible with Vite 8 (20.19+ or 22.12+), pnpm, and Docker Compose for the backend option below. Local backend development requires Go 1.25.7 or newer and Make.
+Run commands from the repository root. The Compose quick start requires Docker Compose and Make. For frontend development, also install pnpm and Node.js compatible with Vite 8 (20.19+ or 22.12+). Local backend development requires Go 1.25.7 or newer.
 
 If upgrading from the former `backend/docker-compose.yml`, stop the old Compose project first (its default project name was `backend`):
 
@@ -49,25 +49,28 @@ pnpm dev
 
 Open **http://localhost:3000/**. The Vite dev server proxies `/api` to `http://localhost:8080`. Check backend health at `http://localhost:8080/healthz`.
 
-To begin, open **Manage Sources** and add an RSS Source. View **Fetch Jobs** to inspect fetching, or use **Save Link** to record a URL yourself. A fresh database does not include the example Sources shown in the screenshot.
+Sign in using the configured credentials. To begin, open **Manage Sources** and add a Source. View **Fetch Jobs** to inspect fetching, or use **Save Link** to record a URL yourself. A fresh database does not include the example Sources shown in the screenshot.
 
 ### Run the backend without Docker
 
 ```bash
+cp backend/.env.example backend/.env
+# Edit backend/.env and set your own credentials and JWT secret.
 make backend:migrate
-make backend:backend
+make backend:dev
 ```
 
-Both commands default to `backend/data/my-feed.db`. Stop the API with Ctrl-C. Stop the Compose backend with `make backend:down` before running a local backend on the same port.
+Both commands default to `backend/data/my-feed.db`; if you change `DATABASE_PATH` in `backend/.env`, export the same value before running migrations. Stop the API with Ctrl-C. Stop the Compose backend with `make backend:down` before running a local backend on the same port.
 
 ## Configuration
 
-The backend reads environment variables; defaults are listed in [backend/.env.example](backend/.env.example). For local `make backend:dev`, copy that file to `backend/.env` — the Makefile loads it before starting the API. You can also export overrides in your shell. For Docker, configure the service environment in [docker-compose.yml](docker-compose.yml).
+The backend reads environment variables; defaults are listed in [backend/.env.example](backend/.env.example). For local `make backend:dev`, copy that file to `backend/.env` — the Makefile loads it before starting the API. Values in `backend/.env` take precedence over exported shell values for `make backend:dev`. The migration commands do not load that file; export `DATABASE_PATH` separately when using a non-default path. For Docker, Compose passes only the variables listed in [docker-compose.yml](docker-compose.yml); add other backend settings to its `environment` section to override them.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `DATABASE_PATH` | `data/my-feed.db` | SQLite path relative to the backend working directory; Compose uses `/data/my-feed.db` |
 | `HTTP_ADDR` | `:8080` | HTTP listen address |
+| `UPLOADS_DIR` | `data/uploads` | Source Profile Image storage; Compose uses `/data/uploads` |
 | `WEB_ROOT` | _(empty)_ | Frontend build directory; the release image sets `/app/web` |
 | `MY_FEED_USERNAME` | _(required)_ | Reader login username |
 | `MY_FEED_PASSWORD` | _(required)_ | Reader login password |
@@ -122,23 +125,24 @@ The included Compose configuration builds and runs the application on a host wit
 
 ### Back up and restore
 
-For a consistent backup while the app is running, use the SQLite CLI's online backup command on the host:
+Stop the application and any other writers, then back up the database and uploaded Source Profile Images together. For example, copy the entire persistent directory to a safe location outside `backend/data`:
 
 ```bash
-sqlite3 backend/data/my-feed.db ".backup 'my-feed-backup.db'"
+docker compose down
+cp -a backend/data my-feed-backup
+docker compose up -d
 ```
 
-Store the resulting file somewhere safe outside `backend/data`. To restore, stop the app, preserve the current data directory, and restore the backup before starting it again:
+To restore, stop the app, preserve the current directory, and restore the matching database and uploads from the backup:
 
 ```bash
 docker compose down
 mv backend/data backend/data-before-restore
-mkdir -p backend/data
-cp my-feed-backup.db backend/data/my-feed.db
+cp -a my-feed-backup backend/data
 docker compose up -d
 ```
 
-Ensure the restored file and directory are writable by the container. Startup applies any pending migrations, so keep a backup before upgrading or restoring.
+Ensure the restored files and directory are writable by the container. Startup applies pending migrations, so keep a backup before upgrading or restoring. Restoring the database without its matching uploads can leave images missing or unreferenced.
 
 ## MCP
 
@@ -212,12 +216,8 @@ API resources live under `/api/v1/sources`, `/api/v1/entries`, and `/api/v1/fetc
 - [Architecture decisions](docs/adr/) — module boundaries, fetching, and SQLite deployment.
 - [Backend patterns](docs/patterns/architecture.md) — implementation conventions.
 
-### Backing up Source Profile Images
+### Source Profile Images
 
-Uploaded files are stored in `UPLOADS_DIR` (default `data/uploads` when running the backend locally). Docker Compose sets it to `/data/uploads` in the same persistent volume as the SQLite database.
+Uploaded files are stored in `UPLOADS_DIR` (default `data/uploads` locally, `/data/uploads` in Compose). Back them up together with the database as described above.
 
-All files in this directory are public at `/media/{key}` without authentication. Directory listings are disabled. Keys are relative paths, such as `source-images/{uuid}.jpg`; existing extensionless files remain at their original keys and need no migration. Objects use a one-year immutable cache, so use a new key for changed content. Deleting a file does not revoke copies already cached by browsers or proxies.
-
-Source Profile Image uploads still require authentication and accept only valid JPEG data up to 2 MB. The frontend crops images to 512 × 512 and converts them to JPEG before uploading; transparent areas use a white background. These restrictions belong to Source uploads, not the shared file storage. The authenticated legacy GET profile-image endpoint remains available for older clients.
-
-Stop the application and any other writers before copying the SQLite database and uploads directory together. Keep both copies as one backup. To restore, stop the application, replace both the database and uploads with the matching copies from that backup, and then restart the application. Restoring only one of the pair can leave images missing or unreferenced.
+Files are public at `/media/{key}` without authentication; directory listings are disabled. Objects use a one-year immutable cache, so use a new key for changed content. Deleting a file does not revoke cached copies. Source image uploads require authentication and accept valid JPEG data up to 2 MB; the frontend crops images to 512 × 512 and converts them to JPEG.
