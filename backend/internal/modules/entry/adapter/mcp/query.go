@@ -93,6 +93,7 @@ func (h *entryTools) listEntries(ctx context.Context, _ *mcp.CallToolRequest, in
 	}
 	return nil, out, nil
 }
+
 func (h *entryTools) getEntry(ctx context.Context, _ *mcp.CallToolRequest, in getEntryInput) (*mcp.CallToolResult, entryOutput, error) {
 	id, err := uuid.Parse(strings.TrimSpace(in.EntryID))
 	if err != nil {
