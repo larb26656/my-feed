@@ -58,6 +58,7 @@ func (s *Service) selectionFilter(ctx context.Context, in SelectionInput) (repos
 	}
 	return f, nil
 }
+
 func (s *Service) PickEntries(ctx context.Context, in SelectionInput, count int) ([]*domain.Entry, error) {
 	if count < 1 || count > 100 {
 		return nil, apperr.InvalidInput.New("count must be between 1 and 100")
@@ -68,6 +69,7 @@ func (s *Service) PickEntries(ctx context.Context, in SelectionInput, count int)
 	}
 	return s.repo.PickEntries(ctx, f, count)
 }
+
 func (s *Service) ListSourceEntryCounts(ctx context.Context, in SelectionInput, size int, token string) (*SourceCountsResult, error) {
 	if size < 1 || size > 100 {
 		return nil, apperr.InvalidInput.New("pageSize must be between 1 and 100")

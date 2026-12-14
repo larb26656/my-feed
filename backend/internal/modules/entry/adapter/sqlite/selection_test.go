@@ -49,6 +49,7 @@ func TestSelectionUsesFixedSourceRoundsAndFilters(t *testing.T) {
 	require.Len(t, got, 2)
 	require.Equal(t, a2.ID, got[0].ID)
 }
+
 func TestSourceCountsIncludeEmptySourcesAndPaginate(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
