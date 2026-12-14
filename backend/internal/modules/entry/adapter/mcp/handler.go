@@ -95,6 +95,8 @@ func NewStreamableHandler(server *mcp.Server) *Handler {
 // RegisterTools adds Entry-owned MCP tools to server.
 func RegisterTools(server *mcp.Server, entries *service.Service) {
 	h := &entryTools{svc: entries}
+	mcp.AddTool(server, &mcp.Tool{Name: "list_entries", Description: "List Entries with optional Source, unread and Saved filters, sorting and cursor pagination. Defaults to publishedAt descending; use the same filters and sort on continuation."}, h.listEntries)
+	mcp.AddTool(server, &mcp.Tool{Name: "get_entry", Description: "Read an Entry by UUID, including its Body and reader state."}, h.getEntry)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "save_link",
 		Description: "Record a link as an Entry on the manual Saved links Source. Does not mark the Entry as Saved (bookmarked).",
