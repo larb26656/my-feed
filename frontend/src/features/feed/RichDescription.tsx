@@ -96,7 +96,7 @@ export function RichDescription({
 		if (!content) return;
 		const measure = () => {
 			const limit = parseFloat(getComputedStyle(content).lineHeight) * 5;
-			const isOverflowing = content.scrollHeight > limit + 1;
+			const isOverflowing = content.scrollHeight > Math.round(limit);
 			setOverflowing(isOverflowing);
 			onOverflowChange?.(isOverflowing);
 		};
@@ -113,7 +113,7 @@ export function RichDescription({
 				ref={contentRef}
 				className={cn(
 					"space-y-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5",
-					!expanded && "max-h-[7.5em] overflow-hidden",
+					!expanded && "max-h-[5lh] overflow-hidden",
 					overflowing &&
 						!expanded &&
 						"[mask-image:linear-gradient(to_bottom,black_65%,transparent_100%)]",
