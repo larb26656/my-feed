@@ -207,6 +207,36 @@ func (mr *MockRepositoryMockRecorder) ListRecentActivity(ctx, since any) *gomock
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRecentActivity", reflect.TypeOf((*MockRepository)(nil).ListRecentActivity), ctx, since)
 }
 
+// ListSourceEntryCounts mocks base method.
+func (m *MockRepository) ListSourceEntryCounts(ctx context.Context, filter repository.SelectionFilter, after string, limit int) ([]repository.SourceEntryCount, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListSourceEntryCounts", ctx, filter, after, limit)
+	ret0, _ := ret[0].([]repository.SourceEntryCount)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListSourceEntryCounts indicates an expected call of ListSourceEntryCounts.
+func (mr *MockRepositoryMockRecorder) ListSourceEntryCounts(ctx, filter, after, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSourceEntryCounts", reflect.TypeOf((*MockRepository)(nil).ListSourceEntryCounts), ctx, filter, after, limit)
+}
+
+// PickEntries mocks base method.
+func (m *MockRepository) PickEntries(ctx context.Context, filter repository.SelectionFilter, limit int) ([]*domain.Entry, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PickEntries", ctx, filter, limit)
+	ret0, _ := ret[0].([]*domain.Entry)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PickEntries indicates an expected call of PickEntries.
+func (mr *MockRepositoryMockRecorder) PickEntries(ctx, filter, limit any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PickEntries", reflect.TypeOf((*MockRepository)(nil).PickEntries), ctx, filter, limit)
+}
+
 // SnapshotBoundary mocks base method.
 func (m *MockRepository) SnapshotBoundary(ctx context.Context, sourceID uuid.UUID) (int64, error) {
 	m.ctrl.T.Helper()

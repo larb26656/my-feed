@@ -12,3 +12,9 @@ type EntryActivity struct {
 	PublishedAt *time.Time
 	Sequence    int64
 }
+
+type SourceEntryCount struct {
+	SourceID uuid.UUID
+	Name     string
+	Count    int
+}

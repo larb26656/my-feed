@@ -11,6 +11,8 @@ import (
 //go:generate go run go.uber.org/mock/mockgen@v0.6.0 -destination=mocks/mock_repository.go -package=mocks . Repository
 
 type Repository interface {
+	PickEntries(ctx context.Context, filter SelectionFilter, limit int) ([]*domain.Entry, error)
+	ListSourceEntryCounts(ctx context.Context, filter SelectionFilter, after string, limit int) ([]SourceEntryCount, error)
 	CreateEntry(ctx context.Context, e *domain.Entry) (*domain.Entry, error)
 	// CreateEntryForActivePush inserts only when sources.id is an active push destination.
 	CreateEntryForActivePush(ctx context.Context, e *domain.Entry) (*domain.Entry, error)

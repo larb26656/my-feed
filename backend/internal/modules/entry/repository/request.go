@@ -41,3 +41,10 @@ type BalancedRow struct {
 	Entry    *domain.Entry
 	Position BalancedFeedCursor
 }
+
+// SelectionFilter defines the shared eligibility rules for agent discovery and picks.
+type SelectionFilter struct {
+	Start, End time.Time
+	SourceIDs  []uuid.UUID
+	UnreadOnly bool
+}
