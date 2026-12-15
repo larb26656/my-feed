@@ -23,9 +23,10 @@ type EntryListSort struct {
 }
 
 type EntryListCriteria struct {
-	SourceID  *uuid.UUID `json:"sourceId"`
-	Unread    bool       `json:"unread"`
-	SavedOnly bool       `json:"savedOnly"`
+	SourceID   *uuid.UUID `json:"sourceId"`
+	SourceType *string    `json:"sourceType"`
+	Unread     bool       `json:"unread"`
+	SavedOnly  bool       `json:"savedOnly"`
 }
 
 // BalancedFeedCursor is the decoded position and snapshot of the balanced Feed.

@@ -17,9 +17,20 @@ const (
 	SourceTypeYouTube SourceType = SourceType(domain.TypeYouTube)
 	SourceTypeMedium  SourceType = SourceType(domain.TypeMedium)
 	SourceTypeBluesky SourceType = SourceType(domain.TypeBluesky)
+	SourceTypeDevto   SourceType = "devto"
 	SourceTypePush    SourceType = SourceType(domain.TypePush)
 	SourceTypeManual  SourceType = SourceType(domain.TypeManual)
 )
+
+// Known reports whether value is a Source type the product can filter on.
+func (t SourceType) Known() bool {
+	switch t {
+	case SourceTypeRSS, SourceTypeYouTube, SourceTypeMedium, SourceTypeBluesky, SourceTypeDevto, SourceTypePush, SourceTypeManual:
+		return true
+	default:
+		return false
+	}
+}
 
 // IsPush reports whether this is the fixed Push Source Type.
 func (t SourceType) IsPush() bool {

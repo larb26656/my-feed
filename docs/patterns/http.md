@@ -63,6 +63,8 @@ Each field may have its own direction. Define a fixed priority for the fields in
 
 The Entry list accepts `createdAtSort`, `publishedAtSort`, and `savedAtSort`, in that priority order. For example, `publishedAtSort=desc&savedAtSort=asc` orders by publication time descending, then saved time ascending when publication times match, then ID ascending. If no sort is supplied, the default is `publishedAtSort=desc`. Entries without a publication or saved time sort last for that field; the default does not substitute creation time for a missing publication time.
 
+The Entry list also accepts `sourceId` and `sourceType`. `sourceType` is one of `rss`, `youtube`, `medium`, `bluesky`, `devto`, `push`, or `manual`; any other value is invalid input. It keeps Entries whose Source has that type, including together with `savedOnly`, the sort, and `cursor`. The cursor stores both filters and rejects a token that was issued for a different `sourceId` or `sourceType`.
+
 The repository adapter maps the supported fields and directions to known SQL expressions; never interpolate a client-provided column name or direction into SQL. Changing an existing sort contract is a breaking API change and requires an explicit migration decision and client updates.
 
 ### Page numbers

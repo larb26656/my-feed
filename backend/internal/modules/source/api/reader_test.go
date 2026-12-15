@@ -10,6 +10,22 @@ import (
 	"github.com/larb26656/my-feed/backend/internal/platform/apperr"
 )
 
+func TestKnownSourceTypes(t *testing.T) {
+	for _, code := range []sourceapi.SourceType{
+		sourceapi.SourceTypeRSS,
+		sourceapi.SourceTypeYouTube,
+		sourceapi.SourceTypeMedium,
+		sourceapi.SourceTypeBluesky,
+		sourceapi.SourceTypeDevto,
+		sourceapi.SourceTypePush,
+		sourceapi.SourceTypeManual,
+	} {
+		require.True(t, code.Known(), string(code))
+	}
+	require.False(t, sourceapi.SourceType("custom").Known())
+	require.False(t, sourceapi.SourceType("").Known())
+}
+
 func TestAcceptsPushSubmission(t *testing.T) {
 	// Arrange
 	t.Run("active push", func(t *testing.T) {

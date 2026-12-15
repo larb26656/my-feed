@@ -8,6 +8,8 @@ import {
 export const Route = createFileRoute("/_app/_shell/_main/saved")({
 	validateSearch: (search: Record<string, unknown>): SavedCriteria =>
 		normalizeSavedCriteria({
+			sourceType:
+				typeof search.sourceType === "string" ? search.sourceType : undefined,
 			sourceId:
 				typeof search.sourceId === "string" ? search.sourceId : undefined,
 		}),

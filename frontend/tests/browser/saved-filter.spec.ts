@@ -16,6 +16,12 @@ const sources = [
 		type: "rss",
 		active: false,
 	},
+	{
+		id: "clips",
+		name: "Channel Clips",
+		type: "youtube",
+		active: true,
+	},
 	...Array.from({ length: 30 }, (_, index) => ({
 		id: `channel-${index + 1}`,
 		name: `Channel ${String(index + 1).padStart(2, "0")}`,
@@ -55,6 +61,16 @@ const entries = [
 		publishedAt: "2025-05-01T00:00:00Z",
 		savedAt: "2025-05-02T00:00:00Z",
 	},
+	{
+		id: "e4",
+		sourceId: "clips",
+		title: "Channel clip",
+		link: "https://example.com/clip",
+		description: "A saved clip from the channel.",
+		createdAt: "2025-06-03T08:00:00Z",
+		publishedAt: "2025-06-03T08:00:00Z",
+		savedAt: "2025-06-03T09:00:00Z",
+	},
 ];
 
 function savedFeed() {
@@ -68,11 +84,20 @@ function savedFeed() {
 			return HttpResponse.json({ success: true, data });
 		}),
 		http.get("*/api/v1/entries/", ({ request }) => {
-			const sourceId = new URL(request.url).searchParams.get("sourceId");
+			const params = new URL(request.url).searchParams;
+			const sourceId = params.get("sourceId");
+			const sourceType = params.get("sourceType");
+			const allowed = new Set(
+				sources
+					.filter((source) => !sourceType || source.type === sourceType)
+					.map((source) => source.id),
+			);
 			return HttpResponse.json({
 				success: true,
 				data: entries.filter(
-					(entry) => !sourceId || entry.sourceId === sourceId,
+					(entry) =>
+						allowed.has(entry.sourceId) &&
+						(!sourceId || entry.sourceId === sourceId),
 				),
 				meta: { pageSize: 10 },
 			});
@@ -101,36 +126,57 @@ test("filters Saved entries by one source", async ({
 	// Act
 	await savedPage.filter.click();
 	await savedPage.sourceSelect.click();
-	await savedPage.sourceSearch.fill("morn");
-	await expect(savedPage.sourceOption("Morning News")).toBeVisible();
-	await expect(
-		savedPage.sourceOption("Morning News").locator("img"),
-	).toBeVisible();
-	await expect(savedPage.sourceOption("Quiet Blog")).toHaveCount(0);
+	await expect(savedPage.sourceSearch).toBeFocused();
+	await expect
+		.poll(async () =>
+			savedPage.sourceSearch.evaluate((input) =>
+				Number.parseFloat(getComputedStyle(input).fontSize),
+			),
+		)
+		.toBeGreaterThanOrEqual(16);
+	await expect
+		.poll(async () =>
+			savedPage.sourceTypeSelect.evaluate((input) =>
+				Number.parseFloat(getComputedStyle(input).fontSize),
+			),
+		)
+		.toBeGreaterThanOrEqual(16);
+	await savedPage.sourceTypeSelect.selectOption("youtube");
+	await expect(savedPage.sourceOption("Channel Clips")).toBeVisible();
+	await expect(savedPage.sourceOption("Channel Clips")).toContainText(
+		"YouTube",
+	);
+	await expect(savedPage.sourceOption("Morning News")).toHaveCount(0);
+	await expect(savedPage.sourceOption("All sources")).toBeVisible();
+	await savedPage.sourceSearch.fill("youtube");
+	await expect(savedPage.sourceOption("Channel Clips")).toHaveCount(0);
+	await savedPage.sourceSearch.fill("");
+	await expect(savedPage.sourceOption("Channel Clips")).toBeVisible();
 	await expect(savedPage.apply).toBeVisible();
 	await expect(savedPage.cancel).toBeVisible();
 	await expect(savedPage.filterActive).toHaveCount(0);
-	await expect(page).not.toHaveURL(/sourceId=/);
-	await shot(page, "saved-filter-mobile-panel");
+	await expect(page).not.toHaveURL(/sourceType=/);
+	await shot(page, "saved-filter-type-mobile-panel");
 
 	const filtered = page.waitForRequest(
 		(request) =>
 			request.url().includes("/entries/") &&
-			request.url().includes("sourceId=news") &&
-			request.url().includes("savedOnly=true"),
+			request.url().includes("sourceType=youtube") &&
+			request.url().includes("savedOnly=true") &&
+			!request.url().includes("sourceId="),
 	);
-	await savedPage.sourceOption("Morning News").click();
 	await savedPage.apply.click();
 	await filtered;
 
 	// Assert
 	await expect(savedPage.filterActive).toBeVisible();
-	await expect(savedPage.entry("Morning headline")).toBeVisible();
-	await expect(savedPage.entry("Second briefing")).toBeVisible();
+	await expect(savedPage.entry("Channel clip")).toBeVisible();
+	await expect(savedPage.entry("Morning headline")).toBeHidden();
 	await expect(savedPage.entry("Blog note")).toBeHidden();
-	await expect(page).toHaveURL(/sourceId=news/);
+	await expect(page).toHaveURL(/sourceType=youtube/);
+	await expect(page).not.toHaveURL(/sourceId=/);
 	await expect(savedPage.apply).toBeHidden();
-	await shot(page, "saved-filter-mobile-applied");
+	await shot(page, "saved-filter-type-mobile-applied");
 });
 
 test("opens the source filter in a desktop popover", async ({
@@ -146,16 +192,17 @@ test("opens the source filter in a desktop popover", async ({
 
 	// Act
 	await savedPage.filter.click();
+	await savedPage.sourceTypeSelect.selectOption("youtube");
 	await savedPage.sourceSelect.click();
-	await savedPage.sourceSearch.fill("ch");
 
 	// Assert
 	await expect(savedPage.apply).toBeVisible();
-	await expect(savedPage.sourceOption("Channel 02")).toBeVisible();
+	await expect(savedPage.sourceOption("Channel Clips")).toBeVisible();
 	await expect(
-		savedPage.sourceOption("Channel 02").locator("img"),
+		savedPage.sourceOption("Channel Clips").locator("img"),
 	).toBeVisible();
 	await expect(savedPage.sourceOption("Morning News")).toHaveCount(0);
-	await expect(page).not.toHaveURL(/sourceId=/);
-	await shot(page, "saved-filter-desktop-popover");
+	await expect(savedPage.sourceOption("All sources")).toBeVisible();
+	await expect(page).not.toHaveURL(/sourceType=/);
+	await shot(page, "saved-filter-type-desktop-popover");
 });

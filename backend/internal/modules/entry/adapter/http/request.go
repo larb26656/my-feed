@@ -122,6 +122,7 @@ func (req listFeedQuery) input() service.ListFeedInput {
 type listEntriesQuery struct {
 	httpx.CursorPageOption
 	SourceID        *queryUUID           `form:"sourceId"`
+	SourceType      string               `form:"sourceType"`
 	Unread          bool                 `form:"unread"`
 	SavedOnly       bool                 `form:"savedOnly"`
 	CreatedAtSort   sortoption.Direction `form:"createdAtSort"`
@@ -146,6 +147,10 @@ func (req listEntriesQuery) input() service.ListEntriesInput {
 	in.Sort.SavedAtSort = req.SavedAtSort
 	if req.SourceID != nil {
 		in.Criteria.SourceID = &req.SourceID.UUID
+	}
+	if req.SourceType != "" {
+		sourceType := req.SourceType
+		in.Criteria.SourceType = &sourceType
 	}
 	if req.Cursor != "" {
 		in.Cursor = &req.Cursor

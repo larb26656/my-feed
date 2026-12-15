@@ -360,6 +360,37 @@ func TestSQLiteListsEntriesNewestFirst(t *testing.T) {
 	require.Equal(t, ids[0], entries[1].ID)
 }
 
+func TestSQLiteListsSavedEntriesOfOneSourceType(t *testing.T) {
+	// Arrange
+	repo, rss, sources := entryRepository(t)
+	push := sources.Push("Workflow")
+	published := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	savedEarly := time.Date(2024, 2, 1, 0, 0, 0, 0, time.UTC)
+	savedLate := time.Date(2024, 8, 1, 0, 0, 0, 0, time.UTC)
+	later := insertEntry(t, repo, rss.ID, "Later RSS", "https://example.test/later", &published, &savedLate, savedLate)
+	earlier := insertEntry(t, repo, rss.ID, "Earlier RSS", "https://example.test/earlier", &published, &savedEarly, savedEarly)
+	insertEntry(t, repo, rss.ID, "Unsaved RSS", "https://example.test/unsaved", &published, nil, published)
+	insertEntry(t, repo, push.ID, "Push note", "https://example.test/push", &published, &savedLate, savedLate)
+	rssType := "rss"
+	criteria := repository.EntryListCriteria{SourceType: &rssType, SavedOnly: true}
+	sort := repository.EntryListSort{SavedAtSort: "desc"}
+
+	// Act
+	page, err := repo.ListEntries(context.Background(), nil, criteria, sort, 1)
+	require.NoError(t, err)
+	next, err := repo.ListEntries(context.Background(), &repository.EntryListCursor{CreatedAt: page[0].CreatedAt, SavedAt: page[0].SavedAt, ID: page[0].ID}, criteria, sort, 10)
+
+	// Assert
+	require.NoError(t, err)
+	require.Equal(t, []uuid.UUID{later.ID}, []uuid.UUID{page[0].ID})
+	require.Equal(t, []uuid.UUID{earlier.ID}, []uuid.UUID{next[0].ID})
+	require.Len(t, next, 1)
+	youtube := "youtube"
+	empty, err := repo.ListEntries(context.Background(), nil, repository.EntryListCriteria{SourceType: &youtube, SavedOnly: true}, sort, 10)
+	require.NoError(t, err)
+	require.Empty(t, empty)
+}
+
 func TestSQLiteListsSavedEntriesBySavedTimeInsteadOfPublicationTime(t *testing.T) {
 	// Arrange
 	repo, source, _ := entryRepository(t)

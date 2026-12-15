@@ -65,25 +65,47 @@ func (r *Repository) GetEntryByLink(ctx context.Context, link string) (*domain.E
 	return scanEntry(r.q.QueryRowContext(ctx, `SELECT `+entryColumns+` FROM entries WHERE link = ?`, link))
 }
 
+func entrySelectList(qualify bool) string {
+	if !qualify {
+		return entryColumns
+	}
+	parts := strings.Split(entryColumns, ", ")
+	for i, part := range parts {
+		parts[i] = "entries." + part
+	}
+	return strings.Join(parts, ", ")
+}
+
 func (r *Repository) ListEntries(ctx context.Context, after *repository.EntryListCursor, criteria repository.EntryListCriteria, sort repository.EntryListSort, limit int) ([]*domain.Entry, error) {
-	query := `SELECT ` + entryColumns + ` FROM entries WHERE 1=1`
+	qualify := criteria.SourceType != nil
+	col := func(name string) string {
+		if qualify {
+			return "entries." + name
+		}
+		return name
+	}
+	query := `SELECT ` + entrySelectList(qualify) + ` FROM entries WHERE 1=1`
 	args := []any{}
+	if criteria.SourceType != nil {
+		query = `SELECT ` + entrySelectList(true) + ` FROM entries INNER JOIN sources ON sources.id = entries.source_id WHERE sources.type = ?`
+		args = append(args, *criteria.SourceType)
+	}
 	if criteria.SourceID != nil {
-		query += ` AND source_id = ?`
+		query += ` AND ` + col("source_id") + ` = ?`
 		args = append(args, criteria.SourceID.String())
 	}
 	if criteria.SavedOnly {
-		query += ` AND saved_at IS NOT NULL`
+		query += ` AND ` + col("saved_at") + ` IS NOT NULL`
 	}
 	if criteria.Unread {
-		query += ` AND read_at IS NULL`
+		query += ` AND ` + col("read_at") + ` IS NULL`
 	}
 	type sortField struct {
 		column    string
 		direction sortoption.Direction
 		value     *time.Time
 	}
-	fields := []sortField{{"created_at", sort.CreatedAtSort, nil}, {"published_at", sort.PublishedAtSort, nil}, {"saved_at", sort.SavedAtSort, nil}}
+	fields := []sortField{{col("created_at"), sort.CreatedAtSort, nil}, {col("published_at"), sort.PublishedAtSort, nil}, {col("saved_at"), sort.SavedAtSort, nil}}
 	if after != nil {
 		fields[0].value = &after.CreatedAt
 		fields[1].value = after.PublishedAt
@@ -122,9 +144,9 @@ func (r *Repository) ListEntries(ctx context.Context, after *repository.EntryLis
 			equalArgs = append(equalArgs, field.value.UTC().UnixNano())
 		}
 	}
-	orders = append(orders, "id ASC")
+	orders = append(orders, col("id")+" ASC")
 	if after != nil {
-		alternatives = append(alternatives, "("+strings.Join(append(equal, "id > ?"), " AND ")+")")
+		alternatives = append(alternatives, "("+strings.Join(append(equal, col("id")+" > ?"), " AND ")+")")
 		seekArgs = append(seekArgs, equalArgs...)
 		seekArgs = append(seekArgs, after.ID.String())
 		query += " AND (" + strings.Join(alternatives, " OR ") + ")"
