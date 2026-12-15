@@ -73,7 +73,7 @@ func newBlueskyHarness(t *testing.T) *blueskyHarness {
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
 	sourceRepo := sourcesqlite.NewRepository(pool)
-	sources := sourcesvc.New(sourceRepo)
+	sources := sourcesvc.New(sourceRepo, pool)
 	h := &blueskyHarness{
 		ctx:        ctx,
 		pool:       pool,

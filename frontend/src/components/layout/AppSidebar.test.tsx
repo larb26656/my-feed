@@ -71,10 +71,11 @@ function render(ui: React.ReactElement) {
 
 afterEach(() => {
 	cleanup();
+	vi.unstubAllGlobals();
 	feedState.sources = [];
 });
 
-test("puts Manage Sources in the main menu and lists sources returned by the sidebar query", () => {
+test("puts Manage Sources in the main menu and lists pinned sources", async () => {
 	feedState.sources = [
 		...Array.from({ length: 10 }, (_, index) => ({
 			id: `source-${index + 1}`,
@@ -83,7 +84,19 @@ test("puts Manage Sources in the main menu and lists sources returned by the sid
 		})),
 	];
 
+	vi.stubGlobal(
+		"fetch",
+		vi.fn(async () => ({
+			ok: true,
+			status: 200,
+			json: async () => ({
+				success: true,
+				data: { sources: feedState.sources, revision: 1 },
+			}),
+		})),
+	);
 	render(<AppSidebar />);
+	await screen.findByRole("link", { name: "Source 1" });
 
 	const mainNav = screen.getByRole("navigation", { name: "Main navigation" });
 	expect(

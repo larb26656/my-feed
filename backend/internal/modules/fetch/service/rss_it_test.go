@@ -44,7 +44,7 @@ func TestFetchJobLoadsStoredConfigAndRejectsPrivateRedirect(t *testing.T) {
 	registry, err := typesvc.New(rss.Definition(client))
 	require.NoError(t, err)
 	h := newHarness(t)
-	sourceReader := sourcesvc.New(repo)
+	sourceReader := sourcesvc.New(repo, pool)
 	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourceReader, registry, &linkIngest{createdByLink: map[string]bool{}}, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
@@ -73,7 +73,7 @@ func TestFetchJobRecordsEntriesFromStoredRSSConfig(t *testing.T) {
 	require.NoError(t, err)
 	h := newHarness(t)
 	ingest := &linkIngest{createdByLink: map[string]bool{"https://example.test/entry": true}}
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo, pool), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	_, err = pool.Exec(`UPDATE sources SET config = ? WHERE id = ?`, `{"url":"https://new.example/feed"}`, src.ID.String())
@@ -103,7 +103,7 @@ func TestFetchJobObtainsYouTubeEntriesThroughRegistry(t *testing.T) {
 	require.NoError(t, err)
 	h := newHarness(t)
 	ingest := &linkIngest{createdByLink: map[string]bool{"https://www.youtube.com/watch?v=video1": true}}
-	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
+	h.svc = service.New(wireJobRepo(h.ctrl, h.jobs, nil), sourcesvc.New(repo, pool), registry, ingest, h.clock, service.DefaultRetryBackoff, service.DefaultScheduleInterval)
 	job, err := h.svc.CreateManualFetchJob(ctx, src.ID)
 	require.NoError(t, err)
 	result, err := h.svc.ExecuteFetchJob(ctx, job.ID)
@@ -122,7 +122,7 @@ func TestFetchAttemptsUseConfigLoadedAtTheirStart(t *testing.T) {
 	src, err := sourcedomain.NewRSSSource("Feed", "https://old.example/feed")
 	require.NoError(t, err)
 	require.NoError(t, repo.CreateSource(ctx, src))
-	sourceService := sourcesvc.New(repo)
+	sourceService := sourcesvc.New(repo, pool)
 	var requested []string
 	client := outbound.NewClient(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		requested = append(requested, r.URL.String())
@@ -150,7 +150,7 @@ func TestFetchJobObtainsRegisteredTypeConfig(t *testing.T) {
 	// Arrange
 	ctx := context.Background()
 	pool := testkit.NewDatabase(t)
-	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool))
+	sourceService := sourcesvc.New(sourcesqlite.NewRepository(pool), pool)
 	definition := customtype.Definition(t)
 	registry, err := typesvc.New(definition)
 	require.NoError(t, err)

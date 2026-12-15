@@ -34,3 +34,8 @@ type previewSourceRequest struct {
 	Config map[string]any `json:"config" binding:"required"`
 	Type   string         `json:"type" binding:"required"`
 }
+
+type replacePinsRequest struct {
+	SourceIDs []string `json:"sourceIds" binding:"required,dive,uuid"`
+	Revision  *int64   `json:"revision" binding:"required,gte=0"`
+}

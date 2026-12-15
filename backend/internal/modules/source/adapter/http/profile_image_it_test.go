@@ -227,7 +227,7 @@ func TestReplacementStorageFailurePreservesExistingImage(t *testing.T) {
 func TestReplacementDatabaseFailurePreservesExistingImage(t *testing.T) {
 	// Arrange
 	pool := testkit.NewDatabase(t)
-	svc := sourcesvc.New(sourcesqlite.NewRepository(pool))
+	svc := sourcesvc.New(sourcesqlite.NewRepository(pool), pool)
 	registry, err := typesvc.New(rss.Definition(nil))
 	require.NoError(t, err)
 	svc.SetSourceTypes(registry)

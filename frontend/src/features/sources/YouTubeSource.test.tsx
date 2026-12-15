@@ -60,6 +60,8 @@ function renderPage() {
 
 test("adds a YouTube Source using its channel ID", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST") {
 			return okJson({
 				id: "yt",
@@ -98,6 +100,8 @@ test("adds a YouTube Source using its channel ID", async () => {
 
 test("accepts a canonical channel URL", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST") {
 			return okJson({
 				id: "yt",
@@ -128,7 +132,9 @@ test("accepts a canonical channel URL", async () => {
 
 test("explains supported inputs and rejects a handle", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
-		emptyList(url, init),
+		url.endsWith("/sources/pins")
+			? okJson({ sources: [], revision: 0 })
+			: emptyList(url, init),
 	);
 	vi.stubGlobal("fetch", withSourceTypes(fetchMock));
 	renderPage();
@@ -158,6 +164,8 @@ test("shows duplicate channel conflict", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.includes("/source-types")) return sourceTypesResponse();
 			if (init?.method === "POST") {
 				return failJson(409, {
@@ -185,6 +193,8 @@ test("shows duplicate channel conflict", async () => {
 
 test("previews an RSS entry without a Source name and clears it when the URL changes", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.endsWith("/sources/preview"))
 			return okJson({
 				entry: {
@@ -221,6 +231,8 @@ test("previews an RSS entry without a Source name and clears it when the URL cha
 test("discards a late preview even after the URL changes back", async () => {
 	let resolvePreview!: (value: ReturnType<typeof okJson>) => void;
 	const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return Promise.resolve(okJson({ sources: [], revision: 0 }));
 		if (url.endsWith("/sources/preview"))
 			return new Promise<ReturnType<typeof okJson>>((resolve) => {
 				resolvePreview = resolve;
@@ -248,6 +260,8 @@ test("discards a late preview even after the URL changes back", async () => {
 
 test("previews a canonical YouTube channel without a Source name and clears on channel edit", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.endsWith("/sources/preview"))
 			return okJson({
 				entry: {
@@ -291,6 +305,8 @@ test("discards a YouTube preview after switching Source Type away and back", asy
 	vi.stubGlobal(
 		"fetch",
 		vi.fn((url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return Promise.resolve(okJson({ sources: [], revision: 0 }));
 			if (url.includes("/source-types")) return sourceTypesResponse();
 			if (url.endsWith("/sources/preview"))
 				return new Promise<ReturnType<typeof okJson>>((resolve) => {
@@ -327,6 +343,8 @@ test.each([
 ])("allows retry and creating a Source after an %s preview", async (outcome) => {
 	let attempts = 0;
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.endsWith("/sources/preview")) {
 			attempts++;
 			if (attempts === 1)
@@ -369,6 +387,8 @@ test.each([
 	"failure",
 ])("saves directly after an %s preview", async (outcome) => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.endsWith("/sources/preview"))
 			return outcome === "empty"
 				? okJson({ entry: null })
@@ -400,6 +420,8 @@ test.each([
 
 test("renders a discovered type with defaults and submits its config", async () => {
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (url.includes("/source-types"))
 			return okJson({
 				types: [

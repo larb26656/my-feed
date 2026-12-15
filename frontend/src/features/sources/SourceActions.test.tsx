@@ -56,3 +56,31 @@ test("Copy Source ID is available for Push Sources and hidden for fetchable Sour
 		screen.getByRole("menuitem", { name: "Change profile image" }),
 	).toBeTruthy();
 });
+
+test("Saved links exposes pin controls without lifecycle actions", async () => {
+	const onTogglePin = vi.fn();
+	const user = userEvent.setup();
+	const source = {
+		id: "manual",
+		name: "Saved links",
+		type: "manual",
+		active: true,
+	} as Source;
+	render(
+		<SourceActions
+			source={source}
+			activationPending={false}
+			onEdit={vi.fn()}
+			onImage={vi.fn()}
+			onToggleActive={vi.fn()}
+			onDelete={vi.fn()}
+			pinning={{ ids: [], pending: false, onToggle: onTogglePin }}
+		/>,
+	);
+	await user.click(
+		screen.getByRole("button", { name: "Actions for Saved links" }),
+	);
+	await user.click(await screen.findByRole("menuitem", { name: "Pin source" }));
+	expect(onTogglePin).toHaveBeenCalledWith(source);
+	expect(screen.queryByRole("menuitem", { name: "Delete source" })).toBeNull();
+});

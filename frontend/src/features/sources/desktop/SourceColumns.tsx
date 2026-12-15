@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { CellContext, ColumnDef } from "@tanstack/react-table";
+import { createContext, useContext } from "react";
 import { SourceAvatar } from "#/components/SourceAvatar";
 import { SourceTypeBadge } from "#/components/SourceTypeBadge";
 import type { Source } from "#/features/feed/types";
@@ -23,9 +24,15 @@ function sourceDetail(source: Source) {
 	return "—";
 }
 
-export function sourceColumns(
-	actions: SourceActionHandlers,
-): ColumnDef<Source, unknown>[] {
+export const SourceActionsContext = createContext<SourceActionHandlers | null>(
+	null,
+);
+function SourceActionCell({ row }: CellContext<Source, unknown>) {
+	const actions = useContext(SourceActionsContext);
+	return actions ? <SourceActions source={row.original} {...actions} /> : null;
+}
+
+export function sourceColumns(): ColumnDef<Source, unknown>[] {
 	return [
 		{
 			accessorKey: "name",
@@ -82,7 +89,7 @@ export function sourceColumns(
 			id: "actions",
 			enableSorting: false,
 			header: () => <span className="sr-only">Actions</span>,
-			cell: ({ row }) => <SourceActions source={row.original} {...actions} />,
+			cell: SourceActionCell,
 		},
 	];
 }

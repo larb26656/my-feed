@@ -26,6 +26,8 @@ test("opens the Source Feed when a Reader selects a Source Story", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (url.endsWith("/source-stories"))
 				return okJson([{ id: "news", name: "Quiet Source" }]);
 			if (url.endsWith("/seen")) {

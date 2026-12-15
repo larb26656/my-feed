@@ -86,6 +86,22 @@ func (mr *MockRepositoryMockRecorder) GetManualSource(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetManualSource", reflect.TypeOf((*MockRepository)(nil).GetManualSource), ctx)
 }
 
+// GetPins mocks base method.
+func (m *MockRepository) GetPins(arg0 context.Context) ([]uuid.UUID, int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPins", arg0)
+	ret0, _ := ret[0].([]uuid.UUID)
+	ret1, _ := ret[1].(int64)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// GetPins indicates an expected call of GetPins.
+func (mr *MockRepositoryMockRecorder) GetPins(arg0 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPins", reflect.TypeOf((*MockRepository)(nil).GetPins), arg0)
+}
+
 // GetSourceByID mocks base method.
 func (m *MockRepository) GetSourceByID(ctx context.Context, id uuid.UUID) (*domain.Source, error) {
 	m.ctrl.T.Helper()
@@ -130,6 +146,20 @@ func (m *MockRepository) ListSourcesPage(ctx context.Context, criteria repositor
 func (mr *MockRepositoryMockRecorder) ListSourcesPage(ctx, criteria, sort, page any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListSourcesPage", reflect.TypeOf((*MockRepository)(nil).ListSourcesPage), ctx, criteria, sort, page)
+}
+
+// SavePins mocks base method.
+func (m *MockRepository) SavePins(arg0 context.Context, arg1 []uuid.UUID, arg2 int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SavePins", arg0, arg1, arg2)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SavePins indicates an expected call of SavePins.
+func (mr *MockRepositoryMockRecorder) SavePins(arg0, arg1, arg2 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SavePins", reflect.TypeOf((*MockRepository)(nil).SavePins), arg0, arg1, arg2)
 }
 
 // SetProfileImage mocks base method.

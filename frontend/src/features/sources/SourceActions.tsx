@@ -1,4 +1,13 @@
-import { Camera, Copy, Ellipsis, Pencil, Power, Trash2 } from "lucide-react";
+import {
+	Camera,
+	Copy,
+	Ellipsis,
+	Pencil,
+	Pin,
+	PinOff,
+	Power,
+	Trash2,
+} from "lucide-react";
 import { Button } from "#/components/ui/button";
 import {
 	DropdownMenu,
@@ -11,6 +20,11 @@ import type { Source } from "#/features/feed/types";
 import { copySourceId } from "./copySourceId";
 
 export type SourceActionHandlers = {
+	pinning?: {
+		ids: string[];
+		pending: boolean;
+		onToggle: (source: Source) => void;
+	};
 	activationPending: boolean;
 	activationSourceId?: string;
 	onEdit: (source: Source) => void;
@@ -26,6 +40,7 @@ type SourceActionsProps = SourceActionHandlers & {
 
 export function SourceActions({
 	source,
+	pinning,
 	activationPending,
 	activationSourceId,
 	onEdit,
@@ -34,7 +49,8 @@ export function SourceActions({
 	onDelete,
 	appearance = "outline",
 }: SourceActionsProps) {
-	if (source.type === "manual") return null;
+	if (source.type === "manual" && !pinning) return null;
+	const pinned = pinning?.ids.includes(source.id) ?? false;
 
 	const pendingHere = activationPending && activationSourceId === source.id;
 	const activationLabel = pendingHere
@@ -64,34 +80,47 @@ export function SourceActions({
 				aria-label={`${source.name} actions`}
 			>
 				<DropdownMenuGroup>
-					<DropdownMenuItem onClick={() => onEdit(source)}>
-						<Pencil />
-						Edit source
-					</DropdownMenuItem>
-					{source.type === "push" && (
-						<DropdownMenuItem onClick={() => copySourceId(source.id)}>
-							<Copy />
-							Copy Source ID
+					{pinning && source.active && (
+						<DropdownMenuItem
+							disabled={pinning.pending}
+							onClick={() => pinning.onToggle(source)}
+						>
+							{pinned ? <PinOff /> : <Pin />}
+							{pinned ? "Unpin source" : "Pin source"}
 						</DropdownMenuItem>
 					)}
-					<DropdownMenuItem onClick={() => onImage(source)}>
-						<Camera />
-						Change profile image
-					</DropdownMenuItem>
-					<DropdownMenuItem
-						disabled={activationPending}
-						onClick={() => onToggleActive(source)}
-					>
-						<Power />
-						{activationLabel}
-					</DropdownMenuItem>
-					<DropdownMenuItem
-						variant="destructive"
-						onClick={() => onDelete(source)}
-					>
-						<Trash2 />
-						Delete source
-					</DropdownMenuItem>
+					{source.type !== "manual" && (
+						<>
+							<DropdownMenuItem onClick={() => onEdit(source)}>
+								<Pencil />
+								Edit source
+							</DropdownMenuItem>
+							{source.type === "push" && (
+								<DropdownMenuItem onClick={() => copySourceId(source.id)}>
+									<Copy />
+									Copy Source ID
+								</DropdownMenuItem>
+							)}
+							<DropdownMenuItem onClick={() => onImage(source)}>
+								<Camera />
+								Change profile image
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								disabled={activationPending}
+								onClick={() => onToggleActive(source)}
+							>
+								<Power />
+								{activationLabel}
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								variant="destructive"
+								onClick={() => onDelete(source)}
+							>
+								<Trash2 />
+								Delete source
+							</DropdownMenuItem>
+						</>
+					)}
 				</DropdownMenuGroup>
 			</DropdownMenuContent>
 		</DropdownMenu>

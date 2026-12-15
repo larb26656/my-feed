@@ -61,7 +61,7 @@ func TestDeactivateSourceRollsBackAcrossModules(t *testing.T) {
 	failure := errors.New("injected fetch failure")
 	api := sourcelifecycle.New(
 		pool,
-		sourcesvc.New(sourceRepo),
+		sourcesvc.New(sourceRepo, pool),
 		failingFetchLifecycle{Service: fetchsvc.New(fetchRepo, nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval), err: failure},
 	)
 
@@ -98,8 +98,8 @@ func TestDeleteSourceCommitsAcrossModules(t *testing.T) {
 
 	del := sourcelifecycle.NewDeletion(
 		pool,
-		sourcesvc.New(sourceRepo),
-		entrysvc.New(entryRepo, sourcesvc.New(sourceRepo), pool),
+		sourcesvc.New(sourceRepo, pool),
+		entrysvc.New(entryRepo, sourcesvc.New(sourceRepo, pool), pool),
 		fetchsvc.New(fetchRepo, nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval),
 	)
 	require.NoError(t, del.DeleteSource(ctx, source.ID))
@@ -134,7 +134,7 @@ func TestDeleteSourceRollsBackWhenLaterModuleFails(t *testing.T) {
 	failure := errors.New("injected entry delete failure")
 	del := sourcelifecycle.NewDeletion(
 		pool,
-		sourcesvc.New(sourceRepo),
+		sourcesvc.New(sourceRepo, pool),
 		failingEntryDeletion{err: failure},
 		fetchsvc.New(fetchRepo, nil, nil, nil, nil, fetchsvc.DefaultRetryBackoff, fetchsvc.DefaultScheduleInterval),
 	)
@@ -166,7 +166,7 @@ func TestDeleteSourceRunsProfileImageCleanupAfterCommit(t *testing.T) {
 	require.NoError(t, sourceRepo.CreateSource(ctx, source))
 	require.NoError(t, sourceRepo.SetProfileImage(ctx, source.ID, imageID))
 
-	sourceService := sourcesvc.New(sourceRepo)
+	sourceService := sourcesvc.New(sourceRepo, pool)
 	sourceService.SetFileStorage(storage)
 	del := sourcelifecycle.NewDeletion(
 		pool,
@@ -194,7 +194,7 @@ func TestDeleteSourceSkipsCleanupWhenTransactionRollsBack(t *testing.T) {
 	require.NoError(t, sourceRepo.CreateSource(ctx, source))
 	require.NoError(t, sourceRepo.SetProfileImage(ctx, source.ID, imageID))
 
-	sourceService := sourcesvc.New(sourceRepo)
+	sourceService := sourcesvc.New(sourceRepo, pool)
 	sourceService.SetFileStorage(storage)
 	failure := errors.New("injected entry delete failure")
 	del := sourcelifecycle.NewDeletion(

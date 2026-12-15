@@ -10,6 +10,8 @@ import (
 )
 
 type Repository interface {
+	SavePins(context.Context, []uuid.UUID, int64) error
+	GetPins(context.Context) ([]uuid.UUID, int64, error)
 	CreateSource(ctx context.Context, s *domain.Source) error
 	GetSourceByID(ctx context.Context, id uuid.UUID) (*domain.Source, error)
 	GetManualSource(ctx context.Context) (*domain.Source, error)

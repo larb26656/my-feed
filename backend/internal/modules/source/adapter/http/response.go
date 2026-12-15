@@ -77,3 +77,8 @@ func toPreviewResponse(e *sourceapi.PreviewEntry) previewResponse {
 type deletionPreviewResponse struct {
 	EntryCount int `json:"entryCount"`
 }
+
+type pinsResponse struct {
+	Sources  []sourceResponse `json:"sources"`
+	Revision int64            `json:"revision"`
+}

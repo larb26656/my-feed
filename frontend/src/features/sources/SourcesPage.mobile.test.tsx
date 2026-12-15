@@ -160,6 +160,8 @@ test("mounts the card list on a phone and the table on a wide screen", async () 
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (isSourcesList(url, init)) {
 				const page = filterSources(url, sources);
 				return okJson(page.data, page.meta);
@@ -186,6 +188,8 @@ test("debounces name search and applies the type filter without a Search button"
 	stubViewport(true);
 	const sources = [source(1, { name: "Engineering Blog", type: "rss" })];
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (isSourcesList(url, init)) {
 			const page = filterSources(url, sources);
 			return okJson(page.data, page.meta);
@@ -231,6 +235,8 @@ test("sorts the card list and shows the count with the current sort", async () =
 	stubViewport(true);
 	const sources = [source(1), source(2), source(3)];
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (isSourcesList(url, init)) {
 			const page = filterSources(url, sources);
 			return okJson(page.data, page.meta);
@@ -266,6 +272,8 @@ test("loads the next page when the list reaches the end", async () => {
 		releaseSecond = resolve;
 	});
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (isSourcesList(url, init)) {
 			if (listParams(url).get("page") === "2") await secondPage;
 			const page = filterSources(url, sources);
@@ -295,13 +303,15 @@ test("loads the next page when the list reaches the end", async () => {
 	).toBe(false);
 });
 
-test("keeps row actions on a card and hides them for the manual Source", async () => {
+test("keeps row actions on a card including pin controls for the manual Source", async () => {
 	stubViewport(true);
 	let sources = [
 		{ id: "rss-1", name: "Engineering Blog", type: "rss", active: true },
 		{ id: "manual-1", name: "Saved links", type: "manual", active: true },
 	];
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (init?.method === "POST" && url.includes("/deactivate")) {
 			sources = sources.map((item) =>
 				item.id === "rss-1" ? { ...item, active: false } : item,
@@ -321,7 +331,7 @@ test("keeps row actions on a card and hides them for the manual Source", async (
 	expect(await screen.findByRole("link", { name: "Saved links" })).toBeTruthy();
 	expect(
 		screen.queryByRole("button", { name: "Actions for Saved links" }),
-	).toBeNull();
+	).toBeTruthy();
 	await user.click(
 		screen.getByRole("button", { name: "Actions for Engineering Blog" }),
 	);
@@ -346,6 +356,8 @@ test("opens management focused on one Source in the card list", async () => {
 	vi.stubGlobal(
 		"fetch",
 		vi.fn(async (url: string, init?: RequestInit) => {
+			if (url.endsWith("/sources/pins"))
+				return okJson({ sources: [], revision: 0 });
 			if (isSourcesList(url, init)) {
 				const page = filterSources(url, sources);
 				return okJson(page.data, page.meta);
@@ -370,6 +382,8 @@ test("shows a retry when the card list fails to load", async () => {
 	stubViewport(true);
 	let fail = true;
 	const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+		if (url.endsWith("/sources/pins"))
+			return okJson({ sources: [], revision: 0 });
 		if (isSourcesList(url, init)) {
 			if (fail) return failJson(503);
 			return okJson([source(1, { name: "Recovered" })], listMeta(1));
