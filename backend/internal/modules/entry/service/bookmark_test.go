@@ -709,8 +709,14 @@ func TestBookmarkLinkWithoutMarkSavedPreservesDuplicatesAndRaceWinners(t *testin
 		name                    string
 		race, sameSource, saved bool
 	}{
-		{"other unsaved", false, false, false}, {"other saved", false, false, true}, {"target unsaved", false, true, false}, {"target saved", false, true, true},
-		{"race other saved", true, false, true}, {"race other unsaved", true, false, false}, {"race target saved", true, true, true}, {"race target unsaved", true, true, false},
+		{"other unsaved", false, false, false},
+		{"other saved", false, false, true},
+		{"target unsaved", false, true, false},
+		{"target saved", false, true, true},
+		{"race other saved", true, false, true},
+		{"race other unsaved", true, false, false},
+		{"race target saved", true, true, true},
+		{"race target unsaved", true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// Arrange
