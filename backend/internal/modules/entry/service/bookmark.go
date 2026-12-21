@@ -52,13 +52,13 @@ func NormalizeBookmarkLink(raw string) (string, error) {
 }
 
 // BookmarkLink fetches metadata for a link, records it on the target Source when
-// the link is new, and marks the Entry Saved.
+// the link is new, and marks the Entry Saved by default. MarkSaved=false preserves Saved state.
 // The target is the manual Saved links Source, or an active Push Source when SourceID is set.
 // A link owned by another Source stays on that Source. Its metadata is left
-// unchanged and the Entry is marked Saved. The page is not fetched in that case.
-// A link already on the target Source is refreshed when the page is fetched, then marked Saved.
+// unchanged, and the page is not fetched in that case.
+// A link already on the target Source is refreshed when the page is fetched.
 // A non-empty Title or Description replaces the fetched value, including when the fetch fails.
-// Fetch failures still create or mark the Entry Saved. A new Entry uses the link as its title
+// Fetch failures still record the Entry. A new Entry uses the link as its title
 // when no title override is supplied. An existing target Entry keeps its metadata when the
 // fetch fails and no override is supplied.
 func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*BookmarkLinkResult, error) {
@@ -73,6 +73,7 @@ func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*Book
 	if s.pages == nil {
 		return nil, fmt.Errorf("bookmark page metadata reader is not configured")
 	}
+	markSaved := in.MarkSaved == nil || *in.MarkSaved
 	target, err := s.resolveBookmarkSource(ctx, in.SourceID)
 	if err != nil {
 		return nil, err
@@ -83,7 +84,7 @@ func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*Book
 		return nil, fmt.Errorf("look up entry by link: %w", err)
 	}
 	if err == nil && existing.SourceID != target.ID {
-		saved, err := s.markBookmarked(ctx, existing)
+		saved, err := s.markBookmarked(ctx, existing, markSaved)
 		if err != nil {
 			return nil, err
 		}
@@ -96,14 +97,14 @@ func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*Book
 	}
 	meta = applyBookmarkOverrides(meta, overrides)
 	if existing != nil {
-		saved, err := s.refreshBookmarked(ctx, existing, meta, overrides)
+		saved, err := s.refreshBookmarked(ctx, existing, meta, overrides, markSaved)
 		if err != nil {
 			return nil, err
 		}
 		return &BookmarkLinkResult{Entry: saved, Created: false}, nil
 	}
 
-	created, err := s.insertBookmark(ctx, target.ID, link, meta)
+	created, err := s.insertBookmark(ctx, target.ID, link, meta, markSaved)
 	if err == nil {
 		return &BookmarkLinkResult{Entry: created, Created: true}, nil
 	}
@@ -116,13 +117,13 @@ func (s *Service) BookmarkLink(ctx context.Context, in BookmarkLinkInput) (*Book
 		return nil, fmt.Errorf("look up entry by link after conflict: %w", err)
 	}
 	if winner.SourceID != target.ID {
-		saved, err := s.markBookmarked(ctx, winner)
+		saved, err := s.markBookmarked(ctx, winner, markSaved)
 		if err != nil {
 			return nil, err
 		}
 		return &BookmarkLinkResult{Entry: saved, Created: false}, nil
 	}
-	saved, err := s.refreshBookmarked(ctx, winner, meta, overrides)
+	saved, err := s.refreshBookmarked(ctx, winner, meta, overrides, markSaved)
 	if err != nil {
 		return nil, err
 	}
@@ -194,12 +195,14 @@ func (s *Service) readBookmarkMetadata(ctx context.Context, link string) (PageMe
 	return meta, nil
 }
 
-func (s *Service) insertBookmark(ctx context.Context, sourceID uuid.UUID, link string, meta PageMetadata) (*domain.Entry, error) {
+func (s *Service) insertBookmark(ctx context.Context, sourceID uuid.UUID, link string, meta PageMetadata, markSaved bool) (*domain.Entry, error) {
 	entry, err := domain.NewEntry(sourceID, bookmarkEntryMetadata(link, meta))
 	if err != nil {
 		return nil, err
 	}
-	entry.MarkSaved(time.Now().UTC())
+	if markSaved {
+		entry.MarkSaved(time.Now().UTC())
+	}
 	created, err := s.repo.CreateEntry(ctx, entry)
 	if err != nil {
 		return nil, fmt.Errorf("create bookmarked entry: %w", err)
@@ -207,7 +210,7 @@ func (s *Service) insertBookmark(ctx context.Context, sourceID uuid.UUID, link s
 	return created, nil
 }
 
-func (s *Service) refreshBookmarked(ctx context.Context, entry *domain.Entry, meta PageMetadata, overrides bookmarkOverrides) (*domain.Entry, error) {
+func (s *Service) refreshBookmarked(ctx context.Context, entry *domain.Entry, meta PageMetadata, overrides bookmarkOverrides, markSaved bool) (*domain.Entry, error) {
 	if meta.Resolved || overrides.hasTitle || overrides.hasDescription {
 		md := bookmarkEntryMetadata(entry.Link, meta)
 		if !meta.Resolved {
@@ -226,10 +229,20 @@ func (s *Service) refreshBookmarked(ctx context.Context, entry *domain.Entry, me
 			return nil, err
 		}
 	}
-	return s.markBookmarked(ctx, entry)
+	if markSaved {
+		entry.MarkSaved(time.Now().UTC())
+	}
+	updated, err := s.repo.UpdateEntry(ctx, entry)
+	if err != nil {
+		return nil, fmt.Errorf("mark bookmarked entry saved: %w", err)
+	}
+	return updated, nil
 }
 
-func (s *Service) markBookmarked(ctx context.Context, entry *domain.Entry) (*domain.Entry, error) {
+func (s *Service) markBookmarked(ctx context.Context, entry *domain.Entry, markSaved bool) (*domain.Entry, error) {
+	if !markSaved {
+		return entry, nil
+	}
 	entry.MarkSaved(time.Now().UTC())
 	updated, err := s.repo.UpdateEntry(ctx, entry)
 	if err != nil {

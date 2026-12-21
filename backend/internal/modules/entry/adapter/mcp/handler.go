@@ -35,6 +35,7 @@ type saveLinkOutput struct {
 }
 
 type bookmarkLinkInput struct {
+	MarkSaved   *bool  `json:"markSaved,omitempty" jsonschema:"Optional; defaults to true. False preserves existing Saved state"`
 	Link        string `json:"link" jsonschema:"required,HTTP or HTTPS URL to bookmark"`
 	Title       string `json:"title,omitempty" jsonschema:"Optional title. When non-empty, overrides the title fetched from the page"`
 	Description string `json:"description,omitempty" jsonschema:"Optional description. When non-empty, overrides the description fetched from the page"`
@@ -45,7 +46,7 @@ type bookmarkLinkOutput struct {
 	ID      string `json:"id" jsonschema:"Stable Entry id"`
 	Title   string `json:"title" jsonschema:"Entry title"`
 	Link    string `json:"link" jsonschema:"Bookmarked URL"`
-	Created bool   `json:"created" jsonschema:"True when a new Entry was created; false when an existing Entry was marked Saved"`
+	Created bool   `json:"created" jsonschema:"True when a new Entry was created; false when an existing Entry was found"`
 }
 
 type submitToPushSourceInput struct {
@@ -116,7 +117,7 @@ func RegisterTools(server *mcp.Server, entries *service.Service) {
 	}, h.saveLink)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "bookmark_link",
-		Description: "Bookmark an http(s) URL. Fetches the page title, description, and thumbnail, creates an Entry on the manual Saved links Source when the link is new, and marks the Entry Saved. Optional title and description override the fetched page metadata. Optional sourceId records a new Entry on an active Push Source instead of Saved links. Fetch failures still save the Entry, using the link as its title unless a title override is supplied. A link owned by another Source stays there and is marked Saved without metadata changes. A link already on the target Source is refreshed when the page is fetched.",
+		Description: "Bookmark an http(s) URL. Fetches the page title, description, and thumbnail, creates an Entry on the manual Saved links Source when the link is new, and marks the Entry Saved by default. Set markSaved to false to leave new Entries unsaved and preserve existing Saved state. Optional title and description override the fetched page metadata. Optional sourceId records a new Entry on an active Push Source instead of Saved links. Fetch failures still record the Entry, using the link as its title unless a title override is supplied. A link owned by another Source stays there without metadata changes. A link already on the target Source is refreshed when the page is fetched.",
 		InputSchema: &jsonschema.Schema{
 			Type:     "object",
 			Required: []string{"link"},
@@ -125,6 +126,7 @@ func RegisterTools(server *mcp.Server, entries *service.Service) {
 				"title":       {Type: "string", Description: "Optional title. When non-empty, overrides the title fetched from the page"},
 				"description": {Type: "string", Description: "Optional description. When non-empty, overrides the description fetched from the page"},
 				"sourceId":    {Type: "string", Description: "Optional active Push Source id. When omitted, the Entry is recorded on Saved links"},
+				"markSaved":   {Type: "boolean", Description: "Optional; defaults to true. False preserves existing Saved state"},
 			},
 		},
 	}, h.bookmarkLink)
@@ -262,6 +264,7 @@ func (h *entryTools) bookmarkLink(ctx context.Context, _ *mcp.CallToolRequest, i
 		sourceID = parsed
 	}
 	result, err := h.svc.BookmarkLink(ctx, service.BookmarkLinkInput{
+		MarkSaved:   in.MarkSaved,
 		SourceID:    sourceID,
 		Title:       in.Title,
 		Link:        in.Link,

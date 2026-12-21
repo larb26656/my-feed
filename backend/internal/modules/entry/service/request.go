@@ -17,11 +17,13 @@ type SaveLinkInput struct {
 	PublishedAt *time.Time
 }
 
-// BookmarkLinkInput is a link to fetch, record on the target Source when new, and mark Saved.
+// BookmarkLinkInput is a link to fetch and record on the target Source when new.
+// MarkSaved defaults to true; false preserves existing Saved state.
 // Title and Description override fetched page metadata when non-empty after trimming.
 // A zero SourceID records the Entry on the manual Saved links Source.
 // A non-zero SourceID must name an active Push Source.
 type BookmarkLinkInput struct {
+	MarkSaved   *bool
 	SourceID    uuid.UUID
 	Title       string
 	Link        string

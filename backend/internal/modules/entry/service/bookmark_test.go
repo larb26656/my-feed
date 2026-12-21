@@ -703,3 +703,92 @@ func (p *pageStub) Fetch(_ context.Context, link string) (service.PageMetadata, 
 	}
 	return p.meta, nil
 }
+
+func TestBookmarkLinkWithoutMarkSavedPreservesDuplicatesAndRaceWinners(t *testing.T) {
+	for _, tc := range []struct {
+		name                    string
+		race, sameSource, saved bool
+	}{
+		{"other unsaved", false, false, false}, {"other saved", false, false, true}, {"target unsaved", false, true, false}, {"target saved", false, true, true},
+		{"race other saved", true, false, true}, {"race other unsaved", true, false, false}, {"race target saved", true, true, true}, {"race target unsaved", true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Arrange
+			ctrl := gomock.NewController(t)
+			repo := entryrepomocks.NewMockRepository(ctrl)
+			sources := sourceapimocks.NewMockEntryReader(ctrl)
+			targetID, ownerID := uuid.New(), uuid.New()
+			if tc.sameSource {
+				ownerID = targetID
+			}
+			link := "https://example.test/duplicate"
+			existing, err := domain.NewEntry(ownerID, domain.EntryMetadata{Title: "Original", Link: link, Description: "Original description"})
+			require.NoError(t, err)
+			savedAt := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+			if tc.saved {
+				existing.MarkSaved(savedAt)
+			}
+			pages := &pageStub{meta: service.PageMetadata{Title: "Fetched", Resolved: true}}
+			sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(targetID), nil)
+			if tc.race {
+				gomock.InOrder(repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("missing")),
+					repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) {
+						require.Nil(t, e.SavedAt)
+						return nil, apperr.ResourceConflict.New("race")
+					}),
+					repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(existing, nil))
+			} else {
+				repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(existing, nil)
+			}
+			if tc.sameSource {
+				repo.EXPECT().UpdateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) { return e, nil })
+			}
+			svc := service.New(repo, sources, nil)
+			svc.SetPageMetadata(pages)
+			markSaved := false
+			// Act
+			result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{Link: link, Title: "Override title", Description: "Override description", MarkSaved: &markSaved})
+			// Assert
+			require.NoError(t, err)
+			require.False(t, result.Created)
+			require.Equal(t, existing.ID, result.Entry.ID)
+			if tc.saved {
+				require.Equal(t, savedAt, *result.Entry.SavedAt)
+			} else {
+				require.Nil(t, result.Entry.SavedAt)
+			}
+			if tc.sameSource {
+				require.Equal(t, "Override title", result.Entry.Title)
+				require.Equal(t, "Override description", result.Entry.Description)
+			} else {
+				require.Equal(t, "Original", result.Entry.Title)
+				require.Equal(t, "Original description", result.Entry.Description)
+			}
+			if !tc.race && !tc.sameSource {
+				require.Zero(t, pages.calls)
+			}
+		})
+	}
+}
+
+func TestBookmarkLinkWithoutMarkSavedCreatesAnUnsavedEntry(t *testing.T) {
+	// Arrange
+	ctrl := gomock.NewController(t)
+	repo := entryrepomocks.NewMockRepository(ctrl)
+	sources := sourceapimocks.NewMockEntryReader(ctrl)
+	targetID := uuid.New()
+	link := "https://example.test/new"
+	markSaved := false
+	sources.EXPECT().GetManual(gomock.Any()).Return(manualSource(targetID), nil)
+	repo.EXPECT().GetEntryByLink(gomock.Any(), link).Return(nil, apperr.ResourceNotFound.New("missing"))
+	repo.EXPECT().CreateEntry(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, e *domain.Entry) (*domain.Entry, error) { return e, nil })
+	svc := service.New(repo, sources, nil)
+	svc.SetPageMetadata(&pageStub{meta: service.PageMetadata{Title: "Fetched", Resolved: true}})
+	// Act
+	result, err := svc.BookmarkLink(context.Background(), service.BookmarkLinkInput{Link: link, MarkSaved: &markSaved})
+	// Assert
+	require.NoError(t, err)
+	require.True(t, result.Created)
+	require.Nil(t, result.Entry.SavedAt)
+	require.Equal(t, targetID, result.Entry.SourceID)
+}
