@@ -478,3 +478,63 @@ type bookmarkLinkOut struct {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestBookmarkLinkToolCanCreateAnUnsavedEntryWithOverrides(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, `<title>Fetched</title>`)
+	}))
+	t.Cleanup(srv.Close)
+	entries, _, pool := newEntryService(t)
+	entries.SetPageMetadata(pagemeta.New(srv.Client()))
+	pushSrc := sourcefix.New(t, pool).Push("Daily briefing")
+	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
+	tool := mcptest.RequireTool(t, session, "bookmark_link")
+	schema, err := json.Marshal(tool.InputSchema)
+	require.NoError(t, err)
+	require.Contains(t, string(schema), `"markSaved"`)
+	require.Contains(t, string(schema), `defaults to true`)
+	// Act
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "bookmark_link", Arguments: map[string]any{"link": srv.URL + "/article", "sourceId": pushSrc.ID.String(), "title": "Caller title", "description": "Caller summary", "markSaved": false}})
+	// Assert
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+	out := mcptest.DecodeOutput[bookmarkLinkOut](t, result)
+	require.True(t, out.Created)
+	stored, err := entries.GetEntry(ctx, uuid.MustParse(out.ID))
+	require.NoError(t, err)
+	require.Equal(t, pushSrc.ID, stored.SourceID)
+	require.Equal(t, "Caller title", stored.Title)
+	require.Equal(t, "Caller summary", stored.Description)
+	require.Nil(t, stored.SavedAt)
+}
+
+func TestBookmarkLinkToolWithoutMarkSavedKeepsSavedDuplicate(t *testing.T) {
+	// Arrange
+	ctx := context.Background()
+	entries, _, _ := newEntryService(t)
+	entries.SetPageMetadata(pagemeta.New(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, errors.New("timeout") })}))
+	session := mcptest.Connect(t, entrymcp.NewHandler(entries))
+	link := "https://example.test/saved"
+	first, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "bookmark_link", Arguments: map[string]any{"link": link}})
+	require.NoError(t, err)
+	require.False(t, first.IsError)
+	original := mcptest.DecodeOutput[bookmarkLinkOut](t, first)
+	before, err := entries.GetEntry(ctx, uuid.MustParse(original.ID))
+	require.NoError(t, err)
+	require.NotNil(t, before.SavedAt)
+	// Act
+	result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "bookmark_link", Arguments: map[string]any{"link": link, "markSaved": false, "title": "Updated title"}})
+	// Assert
+	require.NoError(t, err)
+	require.False(t, result.IsError)
+	out := mcptest.DecodeOutput[bookmarkLinkOut](t, result)
+	require.False(t, out.Created)
+	require.Equal(t, original.ID, out.ID)
+	stored, err := entries.GetEntry(ctx, uuid.MustParse(out.ID))
+	require.NoError(t, err)
+	require.Equal(t, before.SavedAt, stored.SavedAt)
+	require.Equal(t, "Updated title", stored.Title)
+}
