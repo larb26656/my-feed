@@ -22,10 +22,15 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            extension/pnpm-lock.yaml
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
         working-directory: frontend
+      - name: Install extension dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: extension
       - name: Backend tests and OpenAPI check
         run: make backend:test
       - name: Backend format check
@@ -53,3 +58,14 @@ jobs:
         working-directory: frontend
       - name: Check API client
         run: make check-api-client
+      - name: Extension tests
+        run: pnpm test
+        working-directory: extension
+      - name: Extension typecheck
+        run: pnpm typecheck
+        working-directory: extension
+      - name: Extension lint and format check
+        run: pnpm check .
+        working-directory: extension
+      - name: Extension build
+        run: make extension-build
