@@ -1,0 +1,30 @@
+---
+const rows = [
+	{ name: "RSS / Atom", state: "Succeeded" },
+	{ name: "YouTube", state: "Pending" },
+	{ name: "Push", state: "Active" },
+	{ name: "Saved links", state: "Manual" },
+];
+---
+
+<div class="surface rounded-2xl p-4 sm:p-5" aria-hidden="true">
+	<div class="flex items-center justify-between">
+		<p class="text-sm font-medium">Manage Sources</p>
+		<p class="text-xs text-muted">Fetch every 15 min</p>
+	</div>
+	<div class="mt-4 flex gap-4 border-b border-white/8 text-sm">
+		<span class="border-b-2 border-accent pb-2 font-medium">Active</span>
+		<span class="pb-2 text-muted">Inactive</span>
+	</div>
+	<ul class="mt-2">
+		{
+			rows.map((row) => (
+				<li class="flex items-center justify-between gap-3 border-b border-white/8 py-3 text-sm last:border-b-0">
+					<span class="text-zinc-100">{row.name}</span>
+					<span class="text-xs text-muted">{row.state}</span>
+				</li>
+			))
+		}
+	</ul>
+	<p class="mt-2 text-xs leading-relaxed text-muted">Retries stay on the same Fetch Job, up to 3 attempts.</p>
+</div>
